@@ -1,0 +1,86 @@
+# Build log
+
+What was done, in order. Times are IST, taken from the session records. The newest entries are at the end.
+
+Tests against T3 Code and OpenCode ran on separate copies with their own data and ports, unless an entry says otherwise.
+
+## 25 December 2026: research and connection tests
+
+| Time | What was done | Result |
+| --- | --- | --- |
+| 12:05 | Read the first idea and looked at Sarvam's, T3 Code's and OpenCode's docs | First architecture and drawing |
+| 12:43 | Looked for similar tools and T3 Code's own voice plans | No two-way voice for coding agents in Indian languages found |
+| 12:55 | Collected Sarvam's published speeds | Estimated about 1 second to the first word |
+| 13:12 | Tested controlling T3 Code 0.1.17 from outside | Start, follow, approve, deny, cancel and follow up worked |
+| 13:11 | Tested OpenCode 2.6.6 the same way | All worked. Shell commands run without asking unless told to ask |
+| 13:32 | Updated the drawing and the research summary | |
+| 22:19 | Read the kickoff transcript | Checkpoints, points and rules added to the summary |
+| 23:33 | Chose the name Rightu and made the repo | |
+| 23:44 | **Commit `4e763e7`**: README, sketch and connection tests | Pushed at 23:45 |
+
+## 26 December 2026: sketches and first Sarvam calls
+
+| Time | What was done | Result |
+| --- | --- | --- |
+| 00:26 | Redrew the main screen in the simple style | |
+| 00:52 | Ran real tasks in both apps for a sketch with their real screens | `sketch-real.png` |
+| 02:05 | First Sarvam calls: Saaras, Prism, 105B and Bulbul in one spoken turn | About 0.64 s from the end of speech to the first sound |
+| 02:05 | Compared automatic language detection with Hindi | Auto heard "one और two" as "1 OR 2". Hindi was set as the default |
+| 02:27 | Read Sarvam's guides for realtime speech, voices and voice agents | |
+| 02:28 | Tested code words, meaning and approvals | 7 of 9 code words with a word list, 14 of 14 meanings, 10 of 10 approvals |
+
+## 26 December 2026: the app
+
+| Time | What was done | Result |
+| --- | --- | --- |
+| 03:28 | Set up the project with Electron and TypeScript | |
+| 03:29 | Wrote the shared types that every part uses | |
+| 03:30 | Gave the OpenCode connector to Gemini Helium | Draft at 03:33 |
+| 03:31 | Wrote the T3 Code connector | |
+| 03:32 | Tested it live with four threads at once | Deny, question, change of plan and stop passed. Two small faults fixed, approval passed at 03:33 |
+| 03:33 | Wrote the Sarvam parts: listening, speaking, writing and deciding | |
+| 03:35 | Gave key terms and the `rightu` command to GPT-6 Luna | Done at 03:38, one fault with split Hindi letters fixed |
+| 03:35 | Wrote the director, which works out what was meant and words the replies | 22 of 25 test sentences right, then 25 of 25 after fixes |
+| 03:37 | Wrote the controller, which acts on it and tells the news | |
+| 03:38 | Gave the controller's behaviour tests to Gemini Helium | 21 tests |
+| 03:39 | Wrote the window, widget, sound, settings and saved keys | |
+| 03:41 | First run, on a hidden screen with a recorded voice and no sound | Worked. Position and size fixed |
+| 03:42 | Rightu named states that were not true when asked for status | Counts are now made in code. 20 of 20 answers right |
+| 03:42 | First full spoken task in T3 Code | Task, question, answer and approval worked |
+| 03:44 | Listened back to the voice and tested cutting in | Clear, and silent at once |
+| 03:45 | Measured the word list | 12 words work better than 50. 105B corrects the rest |
+| 03:46 | Recorded real OpenCode events and sent them to Helium | Connector corrected by 03:53 |
+| 03:47 | **Commit `9143114`**: the app with T3 Code | |
+| 03:47 | First review by Claude Opus | 18 findings, among them a "yes" that could reach the wrong request |
+| 03:49 | Tested the hold key, first run, a wrong key and connecting T3 Code | A refused key could not be replaced. Fixed |
+| 03:53 | Fixed the review's findings and added tests | 45 tests |
+| 03:54 | Tested OpenCode live with the same checks as T3 Code | Both pass |
+| 03:54 | **Commit `77fbf74`**: OpenCode and safer approvals | |
+| 03:55 | Ran both apps from one widget | New tasks now go to the main app unless another is named |
+| 03:56 | Built packages for Linux, Mac and Windows | They build. Only Linux was run |
+| 04:01 | Added follow-ups to "which project?" and "which thread?" | |
+| 04:04 | Set rules for commands OpenCode may run without asking | |
+| 04:08 | Full session across both apps, spoken | Worked. Picture taken for the README |
+| 04:10 | **Commit `0ea8a30`**: packages, README and everyday fixes | |
+| 04:11 | Tested a long pause and T3 Code restarting on another port | Both fine |
+| 04:11 | Second review by Claude Opus | 13 findings, among them ways around the command rules |
+| 04:15 | Added Tamil, Telugu, Kannada, Bengali and Marathi | 30 of 30 test sentences understood |
+| 04:17 | Replaced the command rules with a short list of allowed commands, and fixed the other findings | 58 tests |
+| 04:20 | Measured how requests are described before a yes | 35 of 40 right. Prism now checks the command first, and one was wrong out of about 50 |
+| 04:23 | **Commit `c7135ef`**: languages and safer requests | |
+| 04:23 | Approved a real command by voice, and tried the same by typing | The spoken yes worked, the typed one did nothing |
+| 04:25 | **Commit `3e7ac80`**: never take over a key Sway already uses | 59 tests |
+
+## 26 December 2026: first use by a person
+
+Tried with a real microphone and the T3 Code used for daily work.
+
+| Time | What happened |
+| --- | --- |
+| 04:44 | Connected to T3 Code and answered |
+| about 05:00 | Asked for the last update of an OpenCode session. Rightu started a new T3 Code thread, and that agent asked OpenCode |
+| about 05:00 | Results were read out without some of the important parts |
+| about 05:00 | Asked about the server config status in a project. Rightu said it didn't know instead of reading or asking the thread |
+| about 05:00 | English speech showed up in Hindi letters first and changed to English after |
+| about 05:00 | Holding a key gets in the way. It should listen all the time |
+| about 05:00 | The look is still the sketch. It should be minimal and modern |
