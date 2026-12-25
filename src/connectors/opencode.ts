@@ -58,6 +58,25 @@ const BACKOFF_MAX_MS = 30_000;
 const REDIRECT_WAIT_MS = 5000;
 const RECENT_SESSION_LIMIT = 50;
 
+const ask = (resource: string) => ({ resource, effect: "ask" as const });
+const allow = (resource: string) => ({ resource, effect: "allow" as const });
+
+/**
+ * Commands need permission, except plain reading inside the project. The last matching rule wins, and
+ * OpenCode checks each part of a joined command on its own. Tested against 2.6.6, including ways around it.
+ */
+const SHELL_RULES = ["shell", "bash"].flatMap((action) =>
+  [
+    ask("*"),
+    ...["pwd", "cat *", "head *", "tail *", "wc *", "grep *", "rg *", "git status", "git status *", "git diff", "git diff *", "git log", "git log *"].map(allow),
+    ask("* /*"),
+    // These only show names, so any folder is fine.
+    ...["ls", "ls *", "find *"].map(allow),
+    // Ways to write, delete, run something else, or read secrets.
+    ...["*>*", "*$*", "*`*", "*~*", "*..*", "*.env*", "*--output*", "*--pre*", "*--hostname-bin*", "*-delete*", "*-exec*", "*-ok*", "*-fprint*", "*-fls*"].map(ask),
+  ].map((rule) => ({ action, ...rule })),
+);
+
 export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Connector {
   readonly agent = "opencode" as const;
   readonly label = "OpenCode";
@@ -126,8 +145,7 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
       title: input.title,
       location: { directory: project.path },
       permissions: [
-        { action: "shell", resource: "*", effect: "ask" },
-        { action: "bash", resource: "*", effect: "ask" },
+        ...SHELL_RULES,
       ],
     };
     if (this.#model) body.model = { providerID: this.#model.providerID, id: this.#model.id };
@@ -345,10 +363,12 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
   }
 
   async #reloadState(): Promise<{ changed: ThreadState[]; goneIds: string[] }> {
-    const [projectsRaw, sessionsRaw, activeRaw] = await Promise.all([
+    const [projectsRaw, sessionsRaw, activeRaw, here] = await Promise.all([
       this.#requestJson("GET", "/api/project"),
       this.#requestJson("GET", `/api/session?limit=${RECENT_SESSION_LIMIT}&order=desc`),
       this.#requestJson("GET", "/api/session/active"),
+      // Any answer tells which folder OpenCode was started in. A new OpenCode knows no other project.
+      this.#requestJson("GET", "/api/shell").catch(() => null),
     ]);
 
     const projects: Project[] = [];
@@ -363,9 +383,10 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
     }
 
     const sessions = isRecord(sessionsRaw) ? asArray(sessionsRaw.data).filter(isRecord) : [];
-    for (const raw of sessions) {
+    const home = isRecord(here) && isRecord(here.location) ? asString(here.location.directory) : null;
+    for (const raw of [...sessions, ...(home ? [{ location: { directory: home } }] : [])]) {
       const dir = sessionDirectory(raw);
-      const pid = asString(raw.projectID);
+      const pid = "projectID" in raw ? asString(raw.projectID) : null;
       if (!dir || (pid && byId.has(pid)) || byPath.has(normalizeDir(dir))) continue;
       const fallback: Project = { id: dir, name: baseName(dir), path: dir };
       projects.push(fallback);

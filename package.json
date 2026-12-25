@@ -15,12 +15,59 @@
     "build": "node build.mjs",
     "start": "node build.mjs && electron .",
     "check": "tsc --noEmit",
-    "test": "node --test \"test/*.test.ts\""
+    "test": "node --test \"test/*.test.ts\"",
+    "pack": "node build.mjs && electron-builder --publish never"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "typescript": "^7.1.2"
-  }
+  },
+  "homepage": "https://github.com/Nxrnoob/rightu",
+  "build": {
+    "appId": "dev.rightu.app",
+    "productName": "Rightu",
+    "executableName": "rightu",
+    "files": [
+      "dist/**/*",
+      "!dist/**/*.map",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "bin",
+        "to": "bin"
+      }
+    ],
+    "icon": "assets/icon.png",
+    "directories": {
+      "output": "release"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Development",
+      "syncDesktopName": true
+    },
+    "mac": {
+      "target": [
+        "zip"
+      ],
+      "category": "public.app-category.developer-tools",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Rightu listens while you hold the talk key.",
+        "LSUIElement": true
+      }
+    },
+    "win": {
+      "target": [
+        "zip"
+      ]
+    }
+  },
+  "desktopName": "rightu.desktop",
+  "author": "Rightu"
 }

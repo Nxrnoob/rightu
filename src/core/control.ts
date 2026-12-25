@@ -6,7 +6,7 @@ import path from "node:path";
 export function controlPath(platform = process.platform, env: NodeJS.ProcessEnv = process.env): string {
   if (env.RIGHTU_SOCKET) return env.RIGHTU_SOCKET;
   if (platform === "win32") return `\\\\.\\pipe\\rightu-${env.USERNAME || env.USER || "user"}`;
-  if (env.XDG_RUNTIME_DIR) return path.join(env.XDG_RUNTIME_DIR, "rightu.sock");
+  if (env.XDG_RUNTIME_DIR) return path.posix.join(env.XDG_RUNTIME_DIR, "rightu.sock");
   return path.join(os.tmpdir(), `rightu-${typeof process.getuid === "function" ? process.getuid() : "user"}.sock`);
 }
 

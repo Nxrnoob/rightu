@@ -90,6 +90,7 @@ const URGENCY: Record<News["type"], number> = { approval: 0, question: 0, failed
 const SURE_ENOUGH = 0.5;
 /** More than about this many and Saaras starts missing them again (see test/live/terms.ts). */
 const EAR_TERMS = 12;
+const UNFINISHED_MS = 60_000;
 /** A press shorter than this only silences Rightu. */
 const TAP_MS = 250;
 
@@ -122,6 +123,8 @@ export class Rightu extends Emitter<RightuEvents> {
   /** Goes up on every "stop", so work that was still being written down is dropped. */
   #stops = 0;
   #writing = 0;
+  /** A request that Rightu answered with "which project?" or "which thread?". */
+  #unfinished: { kind: "new_task" | "stop"; text: string; at: number } | null = null;
   #closed = false;
   /** When the key went up, until the first sound comes back. */
   #waitingSince = 0;
@@ -296,6 +299,13 @@ export class Rightu extends Emitter<RightuEvents> {
   async #act(text: string, decision: Decision, asked: Asked | null, history: ChatMessage[]): Promise<void> {
     const focus = this.#focused();
     if (decision.kind === "talk" && !decision.toRightu) return;
+    // "In the shop app" finishes the request from a moment ago.
+    const earlier = this.#unfinished;
+    this.#unfinished = null;
+    if (earlier && Date.now() - earlier.at < UNFINISHED_MS) {
+      if (earlier.kind === "new_task" && decision.project && text.length < 60) return this.#start(earlier.text, decision, history);
+      if (earlier.kind === "stop" && (decision.thread || decision.all) && text.length < 60) return this.#stop(decision, focus, earlier.text);
+    }
     if (decision.sure < SURE_ENOUGH) return this.#speak("notSure");
 
     // "Allow the payments one" is about that thread, not the one on screen.
@@ -343,7 +353,7 @@ export class Rightu extends Emitter<RightuEvents> {
         return this.#show();
       }
       case "stop":
-        return this.#stop(decision, focus);
+        return this.#stop(decision, focus, text);
       case "repeat":
         return this.#speakText(this.#lastSaid() ?? phrase("nothingRunning", this.#style));
       case "status":
@@ -354,7 +364,10 @@ export class Rightu extends Emitter<RightuEvents> {
 
   async #start(text: string, decision: Decision, history: ChatMessage[]): Promise<void> {
     const place = this.#place(decision);
-    if (typeof place === "string") return this.#speak(place);
+    if (typeof place === "string") {
+      if (place === "whichProject") this.#unfinished = { kind: "new_task", text, at: Date.now() };
+      return this.#speak(place);
+    }
     this.#acknowledge("started");
     const written = await this.#write(() =>
       Promise.all([this.#o.director.instruction(text, history, this.#terms), this.#o.director.title(text).catch(() => "Voice task")]),
@@ -383,25 +396,31 @@ export class Rightu extends Emitter<RightuEvents> {
     }
   }
 
-  /** Where new work goes: what the user named, else where they are now, else where they were last. */
+  /** Where new work goes: the app and project the user named, else their main app and the project they are in. */
   #place(decision: Decision): { connector: Connector; project: Project } | Phrase {
     const all = this.#projects();
     if (!all.length) return [...this.#connectors.values()].some(({ up }) => up) ? "noProject" : "notConnected";
-    const agent = decision.agent ?? this.#focused()?.agent ?? this.#o.defaultAgent;
-    const best = <T extends { connector: Connector }>(list: T[]) => list.find(({ connector }) => connector.agent === agent) ?? (decision.agent ? undefined : list[0]);
+    const agent = decision.agent ?? this.#o.defaultAgent;
+    const main = all.filter(({ connector }) => connector.agent === agent);
+    // An app the user asked for by name is never swapped for another one.
+    const places = decision.agent ? main : [...main, ...all.filter((place) => !main.includes(place))];
+    const at = (path: string | undefined) => places.find(({ project }) => project.path === path);
+
     if (decision.project) {
       const { name, path } = decision.project;
-      const match = best(all.filter(({ project }) => project.path === path || project.name === name));
-      if (match) return match;
+      const named = at(path) ?? places.find(({ project }) => project.name === name);
+      if (named) return named;
     }
-    const recent = [this.#focused(), ...this.#recent()].find((thread) => thread && (!decision.agent || thread.agent === decision.agent));
-    const current = recent && all.find(({ connector, project }) => connector.agent === recent.agent && project.id === recent.projectId);
-    if (current) return current;
-    const choices = decision.agent ? all.filter(({ connector }) => connector.agent === decision.agent) : all;
-    return choices.length === 1 ? choices[0]! : choices.length ? "whichProject" : "noProject";
+    const pathOf = (thread: Thread | null) => all.find(({ connector, project }) => connector.agent === thread?.agent && project.id === thread.projectId)?.project.path;
+    const latest = [...this.#threads.values()].sort((a, b) => b.updatedAt - a.updatedAt);
+    const inMain = latest.find((thread) => thread.agent === agent);
+    const place = at(pathOf(this.#focused())) ?? at(pathOf(inMain ?? null)) ?? at(pathOf(latest[0] ?? null));
+    if (place) return place;
+    if (main.length === 1) return main[0]!;
+    return places.length === 1 ? places[0]! : places.length ? "whichProject" : "noProject";
   }
 
-  async #stop(decision: Decision, focus: Thread | null): Promise<void> {
+  async #stop(decision: Decision, focus: Thread | null, text: string): Promise<void> {
     const busy = (thread: Thread | null | undefined) => thread?.status === "running" || thread?.status === "waiting";
     const running = [...this.#threads.values()].filter(busy);
     const wasWriting = this.#writing > 0;
@@ -409,13 +428,17 @@ export class Rightu extends Emitter<RightuEvents> {
     if (!running.length) return this.#speak(wasWriting ? "stopped" : "nothingRunning");
     const named = decision.thread ?? (busy(focus) ? focus : running.length === 1 ? running[0]! : null);
     const targets = decision.all ? running : named ? [named] : [];
-    if (!targets.length) return this.#speak(wasWriting ? "stopped" : "whichThread");
+    if (!targets.length) {
+      if (!wasWriting) this.#unfinished = { kind: "stop", text, at: Date.now() };
+      return this.#speak(wasWriting ? "stopped" : "whichThread");
+    }
     if (!targets.some(busy)) return this.#speak("nothingRunning");
     await Promise.all(targets.map((thread) => (this.#dropNews(thread.key), this.#connector(thread.agent).stop(thread.id))));
     return this.#speak("stopped");
   }
 
   async #status(text: string, decision: Decision, history: ChatMessage[]): Promise<void> {
+    if (decision.kind === "status" && ![...this.#connectors.values()].some(({ up }) => up)) return this.#speak("notConnected");
     const thread = decision.thread ?? this.#focused();
     if (decision.thread) this.#setFocus(decision.thread);
     if (thread && !thread.lastReply && thread.status !== "running") {

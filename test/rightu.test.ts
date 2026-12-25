@@ -1123,3 +1123,59 @@ test("29. a failure after saying okay is said aloud", async () => {
   assert.equal(voice.sayCalls.at(-1), phrase("failed", "english"));
   await waitIdle(rightu);
 });
+
+test("30. a new task goes to the main app unless another is named, even if something waits elsewhere", async () => {
+  const t3 = new FakeConnector([makeProject("shop", "shop-app", "/w/shop")], "t3code", "T3 Code");
+  const oc = new FakeConnector([makeProject("oc-shop", "shop-app", "/w/shop"), makeProject("oc-blog", "blog", "/w/blog")], "opencode", "OpenCode");
+  const director = makeDirector();
+  const ears = new FakeEars();
+  const rightu = new Rightu({ ears, voice: new FakeVoice(), director: director as unknown as Director, connectors: [oc, t3], defaultAgent: "t3code", pace: PACE });
+  oc.emitThread(makeThread({ id: "old", agent: "opencode", projectId: "oc-shop", status: "waiting", pending: { kind: "approval", id: "x", title: "Run", detail: "ls" } }));
+  t3.emitThread(makeThread({ id: "a", projectId: "shop", status: "finished", updatedAt: 1 }));
+  oc.emitConnection(true);
+  t3.emitConnection(true);
+
+  const project = (connector: FakeConnector) => (connector.callsFor("start").at(-1)?.args[0] as { projectId: string } | undefined)?.projectId;
+  director.nextDecision(makeDecision({ kind: "new_task" }));
+  await holdAndRelease(rightu, ears, "add a clear button");
+  assert.equal(project(t3), "shop");
+  assert.equal(oc.callsFor("start").length, 0);
+
+  director.nextDecision(makeDecision({ kind: "new_task", agent: "opencode" }));
+  await holdAndRelease(rightu, ears, "in OpenCode, update the readme");
+  assert.equal(project(oc), "oc-shop");
+
+  // Only OpenCode knows the blog.
+  director.nextDecision(makeDecision({ kind: "new_task", project: makeProject("oc-blog", "blog", "/w/blog") }));
+  await holdAndRelease(rightu, ears, "in the blog, add an RSS feed");
+  assert.equal(project(oc), "oc-blog");
+  assert.equal(t3.callsFor("start").length, 1);
+});
+
+test("31. answering 'which project?' carries on with the task that was asked for", async () => {
+  const alpha = makeProject("p1", "alpha");
+  const beta = makeProject("p2", "beta");
+  const { connector, director, rightu, ears } = setup({ projects: [alpha, beta] });
+  director.nextDecision(makeDecision({ kind: "new_task" }));
+  await holdAndRelease(rightu, ears, "add a login page");
+  assert.equal(rightu.view.said, phrase("whichProject", "english"));
+  director.nextDecision(makeDecision({ kind: "talk", project: beta }));
+  await holdAndRelease(rightu, ears, "beta");
+  const started = connector.callsFor("start")[0]?.args[0] as { projectId: string; text: string };
+  assert.equal(started.projectId, "p2");
+  assert.equal(started.text, "Do: add a login page");
+});
+
+test("32. answering 'which thread?' stops that one", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const a = makeThread({ id: "a", status: "running" });
+  const b = makeThread({ id: "b", status: "running" });
+  connector.emitThread(a);
+  connector.emitThread(b);
+  director.nextDecision(makeDecision({ kind: "stop" }));
+  await holdAndRelease(rightu, ears, "stop");
+  assert.equal(connector.callsFor("stop").length, 0);
+  director.nextDecision(makeDecision({ kind: "status", thread: b }));
+  await holdAndRelease(rightu, ears, "the search one");
+  assert.deepEqual(connector.callsFor("stop").map((call) => call.args[0]), ["b"]);
+});

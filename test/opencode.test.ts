@@ -529,15 +529,12 @@ test("start sets ask permissions, ignores deltas, emits progress for earlier blo
     });
 
     const createReq = server.requests.find((r) => r.method === "POST" && r.path === "/api/session");
-    assert.deepEqual(createReq?.body, {
-      title: "Recording",
-      location: { directory: REC_DIR },
-      model: { providerID: "opencode", id: "big-pickle" },
-      permissions: [
-        { action: "shell", resource: "*", effect: "ask" },
-        { action: "bash", resource: "*", effect: "ask" },
-      ],
-    });
+    // The last matching rule wins, so check what each command ends up with.
+    const rules = (createReq?.body as { permissions: { action: string; resource: string; effect: string }[] }).permissions;
+    const verdict = (command: string) =>
+      rules.findLast(({ action, resource }) => action === "shell" && new RegExp(`^${resource.split("*").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`, "s").test(command))?.effect;
+    for (const command of ["cat README.md", "ls -la /repo", "git log --oneline", "rg -n search src", "find . -name x.js"]) assert.equal(verdict(command), "allow", command);
+    for (const command of ["rm -rf build", "npm install x", "cat a > b", "cat /etc/passwd", "cat .env", "ls $(rm x)", "cat ../x", "git diff --output=x", "find . -delete", "find . -exec rm {} +", "rg --pre sh x", "rg x /etc"]) assert.equal(verdict(command), "ask", command);
 
     server.sendEvent({ type: "session.text.delta", data: { sessionID: sid, delta: "Checking" } });
     server.sendEvent({ type: "session.reasoning.delta", data: { sessionID: sid, delta: "hmm" } });

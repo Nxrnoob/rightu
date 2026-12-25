@@ -22,6 +22,14 @@
 - News that is cut off is told again, and a failure is said aloud.
 - A refused Sarvam key or T3 Code token can be replaced in the widget.
 
+### Easier to live with
+
+- New tasks go to your main app unless you name another one.
+- If Rightu asks "which project?" or "which thread?", your answer carries on with the same request.
+- OpenCode no longer asks before plain reading inside the project. Anything that writes, deletes, runs something else or touches secrets still asks.
+- Updates are two sentences at most.
+- Packages for Linux, Mac and Windows, and a build that tests on all three.
+
 ### Tests
 
 - Sarvam voice loop timed: about 0.64 seconds from the end of speech to the first sound.

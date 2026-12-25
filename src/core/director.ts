@@ -38,8 +38,8 @@ export interface Decision {
 }
 
 const KINDS: Record<Exclude<Kind, "approval" | "answer">, string> = {
-  new_task: "Asks for a new piece of coding work that is separate from the current thread, or asks for a new thread",
-  follow_up: "Adds to or continues the work of a thread, without saying the agent is doing it wrong",
+  new_task: "Asks for coding work that has nothing to do with the current thread's title, or asks for a new thread. They may also say how to do it, such as to ask them something first",
+  follow_up: "Asks for more work on the same thing a thread is about, without saying the agent is doing it wrong",
   redirect: "Says the agent is doing it the wrong way, or should not do it like that, and says what to do instead",
   stop: "Wants a running task stopped or cancelled, and gives no new approach",
   status: "Asks a question about a task: how it is going, what happened or changed, whether it is finished, or what the action it is waiting to do would do",
@@ -177,7 +177,16 @@ export class Director {
   }
 
   /** Something happened in a thread. Says it in one or two short sentences. */
-  announce(event: Announcement, style: Style, signal?: AbortSignal): AsyncGenerator<string> {
+  async *announce(event: Announcement, style: Style, signal?: AbortSignal): AsyncGenerator<string> {
+    // The model sometimes runs on. Whatever comes first is what matters most.
+    let left = event.type === "question" ? 3 : 2;
+    for await (const sentence of this.#announcement(event, style, signal)) {
+      yield sentence;
+      if (--left === 0) return;
+    }
+  }
+
+  #announcement(event: Announcement, style: Style, signal?: AbortSignal): AsyncGenerator<string> {
     return this.#api.sentences(
       [
         { role: "system", content: `${VOICE}\n${WRITING[style]}\n\n${ANNOUNCE[event.type]}` },

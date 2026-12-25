@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, net, protocol, screen, session } from "electron";
+import { app, BrowserWindow, ipcMain, Menu, net, protocol, screen, session, systemPreferences } from "electron";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -34,7 +34,8 @@ if (process.platform === "linux") app.commandLine.appendSwitch("enable-features"
 
 const dir = configDir();
 app.setPath("userData", join(dir, "window"));
-for (const file of [join(app.getAppPath(), ".env"), join(dir, ".env")]) if (existsSync(file)) process.loadEnvFile(file);
+// The project's own .env is only for running from source.
+for (const file of [...(app.isPackaged ? [] : [join(app.getAppPath(), ".env")]), join(dir, ".env")]) if (existsSync(file)) process.loadEnvFile(file);
 const config = loadConfig(dir);
 
 let window: BrowserWindow | null = null;
@@ -120,7 +121,7 @@ function begin(): void {
   const connectors: Connector[] = [];
   const token = t3Token();
   if (config.t3code.enabled && token) {
-    connectors.push(new T3CodeConnector({ access: async () => ({ url: await t3Url(config.t3code.home), token }), permissions: config.t3code.permissions }));
+    connectors.push(new T3CodeConnector({ access: async () => ({ url: await t3Url(config.t3code.home), token }), permissions: config.t3code.permissions, ...(config.t3code.model && { model: config.t3code.model }) }));
   }
   const password = process.env.OPENCODE_SERVER_PASSWORD || secrets.get("opencode");
   if (config.opencode.enabled && password) {
@@ -256,6 +257,12 @@ function listenToWidget(): void {
   });
 }
 
+/** How another program can run the `rightu` command. A packaged app brings its own Node. */
+function cliCommand(): string {
+  if (!app.isPackaged) return join(app.getAppPath(), "bin", "rightu.mjs");
+  return `env ELECTRON_RUN_AS_NODE=1 '${process.execPath}' '${join(process.resourcesPath, "bin", "rightu.mjs")}'`;
+}
+
 async function command(name: string, rest: string): Promise<string> {
   if (name === "quit") return setTimeout(() => app.quit(), 50), "";
   if (!rightu) throw new Error("Rightu needs a Sarvam key first. Add it in the widget.");
@@ -295,7 +302,9 @@ else {
       allow(permission === "media" && "mediaTypes" in details && !details.mediaTypes?.includes("video"));
     });
     secrets = await Secrets.load(dir);
-    desktop = openDesktop(config, talk, join(app.getAppPath(), "bin", "rightu.mjs"));
+    desktop = openDesktop(config, talk, cliCommand());
+    // macOS asks once. Asking now means the first sentence is not lost to the question.
+    if (process.platform === "darwin") void systemPreferences.askForMediaAccess("microphone");
     try {
       const control = await serveControl(controlPath(), command);
       app.on("will-quit", () => void control.close());

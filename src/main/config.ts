@@ -15,7 +15,8 @@ export interface Config {
   /** Sway only: hold this key to talk, for example "Mod4+grave". Set while Rightu runs, never saved in Sway's config. */
   holdKey: string | null;
   defaultAgent: AgentName;
-  t3code: { enabled: boolean; home: string; permissions: "auto" | "approval-required" };
+  /** `model` is for new threads. Without it, Rightu uses the project's default or the model used last. */
+  t3code: { enabled: boolean; home: string; permissions: "auto" | "approval-required"; model?: { instanceId: string; model: string } };
   opencode: { enabled: boolean; url: string; username: string };
 }
 

@@ -49,6 +49,9 @@ const cases: [string, Want, Partial<Heard>?][] = [
   ["बस Google", { kind: "answer", picked: ["Google OAuth"] }, { asked: ask(login) }],
   ["passkey use करो", { kind: "answer", picked: [], own: true }, { asked: ask(login) }],
   ["दूसरा वाला", { kind: "answer", picked: ["SQLite"] }, { asked: ask(db) }],
+  ["एक login page add करो। पहले मुझसे पूछो कि कौन से login options चाहिए: Google, phone OTP, या email link।", { kind: "new_task", allow: "unclear" }, { asked: askA, focus: threads[2]!, lastSpoken: "Search API वाला task build folder delete करना चाहता है, क्या मैं इसे allow करूँ?" }],
+  ["header में एक settings button लगाओ", { kind: "new_task", allow: "unclear" }, { asked: askA, focus: threads[2]!, lastSpoken: "Search API वाला task build folder delete करना चाहता है, क्या मैं इसे allow करूँ?" }],
+  ["एक test भी लिख दो इसके लिए", { kind: "follow_up" }],
   ["कौन सा better है?", { picked: [] }, { asked: ask(db) }],
 ];
 

@@ -1,47 +1,91 @@
 # Rightu
 
-Talk to your coding agent, and hear it talk back.
+Talk to your coding agents and hear them talk back, in English, Hindi or a mix.
 
-Rightu is a small desktop app that sits on top of the coding agents you already use. You give it a task by voice, in English or mixed Hindi and English. It passes the task to your agent, tells you how the work is going, and asks you before the agent does something that needs approval.
+<img src="docs/rightu.png" width="420" alt="The Rightu widget with a question from T3 Code, what the user said, what Rightu said, and two threads" />
 
-Built for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
+You run a few agents at once and can't watch all of them. Rightu tells you when one is done, stuck or waiting for you, and you answer by voice. It works with T3 Code, which also runs Claude Code and Codex, and with OpenCode.
 
-![Sketch of the main screen](main-screen-sketch.png)
+## What you can say
+
+| You say | What happens |
+| --- | --- |
+| "Login page पे Google sign in add करो" | Starts a new thread with a clear written instruction |
+| "OpenCode में README update करने का task शुरू करो" | Starts it in the app you named |
+| "One और two add करो" | Answers the agent's question |
+| "हाँ, कर दो" / "नहीं, मत करो" | Allows or refuses what the agent wants to do |
+| "नहीं ऐसे नहीं, mock clock use करो" | Stops and starts again with the new plan |
+| "उसके बाद linter भी चला देना" | Adds to the same thread |
+| "रुको" / "सब रोक दो" | Stops one thread, or all of them |
+| "Dark mode का क्या हुआ?" | Tells you how it is going |
+
+A yes only counts for a request Rightu has read out to you. If it isn't clear, it asks again.
+
+## Run it
+
+Needs Node 22.18 or newer and a [Sarvam API key](https://indus.sarvam.ai).
+
+```bash
+git clone https://github.com/Nxrnoob/rightu.git
+cd rightu
+npm install
+npm start
+```
+
+Paste the key into the widget, then click **Connect T3 Code**. Rightu gets access to threads only, not to settings, files or terminals.
+
+### The talk key
+
+- **Mac, Windows and most Linux desktops:** press Ctrl or ⌘ + Shift + Space to talk, and again when you're done.
+- **Sway:** set `"holdKey": "Mod4+grave"` in the config file, then hold it while you talk.
+- **Any desktop:** hold the round button, or bind your own keys to `bin/rightu.mjs talk start` and `talk stop`.
+
+### OpenCode
+
+```bash
+OPENCODE_SERVER_PASSWORD=choose-one opencode serve --port 4096
+```
+
+Set `"enabled": true` under `opencode` in the config file, and start Rightu with the same `OPENCODE_SERVER_PASSWORD`.
+
+### Config file
+
+`~/.config/rightu/config.json` on Linux, `~/Library/Application Support/Rightu/config.json` on Mac, `%APPDATA%\Rightu\config.json` on Windows. It holds the language, voice, shortcut, main app and permission mode.
+
+## Built with Sarvam
+
+| Model | What it does here |
+| --- | --- |
+| **Saaras v4** | Turns speech into text while you talk. Gets the project's own names to listen for |
+| **Sarvam Prism** | Works out what you meant: new task, answer, yes, no, stop, change of plan or a question |
+| **Sarvam 105B Conversations** | Writes the instruction for the agent, and turns its updates into a sentence or two |
+| **Bulbul v4 Flash** | Speaks |
+
+The first sound comes 0.55 to 0.75 seconds after the end of your sentence in normal use.
+
+## How it fits together
+
+```
+ you ── widget ── Rightu ── Sarvam
+                    │
+             ┌──────┴──────┐
+          T3 Code       OpenCode
+```
+
+- `src/core` listens, decides, speaks and keeps track of every thread. It doesn't depend on Electron.
+- `src/connectors` has one file per coding app. A new app needs one more.
+- `src/main` is the app itself: window, talk key and saved keys.
+- `src/widget` is what you see.
+
+## Tests
+
+```bash
+npm run check   # types
+npm test        # no network needed
+```
+
+`test/live` runs against Sarvam and against separate copies of T3 Code and OpenCode. The first timings are in [sarvam-tests](sarvam-tests/README.md).
 
 ## Status
 
-Early work, started on December 25, 2026. The app itself isn't built yet. The connections to T3 Code and OpenCode have been tested, and the test scripts are in [connection-tests](connection-tests).
-
-## What it will do
-
-- Take a task by voice and send it to your coding agent
-- Speak short updates while the agent works
-- Let you interrupt, stop or redirect the agent
-- Let you approve or deny an action by voice
-- Tell you how your other threads are doing
-
-## How it works
-
-1. You hold a key and talk.
-2. Your speech is turned into text and cleaned up into a clear instruction.
-3. A connector sends it to the coding agent.
-4. The agent's progress comes back as events, and Rightu speaks the ones that matter.
-
-The full picture is in [architecture.excalidraw](architecture.excalidraw), which opens on [excalidraw.com](https://excalidraw.com).
-
-## Sarvam models
-
-| Model | Used for |
-| --- | --- |
-| Saaras v4 | Turning your speech into text |
-| Sarvam 105B Conversations | Writing the instruction and the spoken replies |
-| Sarvam Prism | Deciding what you meant and which updates to speak |
-| Bulbul v4 Flash | Speaking the replies |
-
-## Coding agents
-
-The first version connects to T3 Code and OpenCode. T3 Code also reaches Claude Code, Codex and Pi.
-
-## Your API key
-
-Rightu will use your own Sarvam API key, read from `SARVAM_API_KEY`. Your audio, your words and the agent's replies are sent to Sarvam. Replies can contain code.
+Day 2 of the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon). Used on Linux so far. Mac and Windows packages build but have not been tried on those systems yet. What changed and when is in the [changelog](CHANGELOG.md).
