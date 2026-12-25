@@ -39,6 +39,7 @@
 - In threads Rightu starts in OpenCode, it says yes to plain reading by itself, such as `ls` or `cat README.md`. Only commands on a short, strict list count. Everything else is asked about.
 - Updates are two sentences at most.
 - Packages for Linux, Mac and Windows, and a build that tests on all three.
+- On Sway, Rightu never takes over a key that is already in use.
 
 ### Tests
 

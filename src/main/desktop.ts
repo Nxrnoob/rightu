@@ -1,6 +1,10 @@
 // Everything that differs between desktops: the talk key and keeping the widget on top.
 import { execFile } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { globalShortcut } from "electron";
+import { keyTaken } from "./swaykeys.ts";
 import type { Config } from "./config.ts";
 
 export interface Desktop {
@@ -20,10 +24,13 @@ export function openDesktop(config: Config, talk: { toggle: () => void }, cli: s
   if (onSway()) {
     if (config.holdKey) {
       const key = config.holdKey;
-      void sway(`bindsym --no-repeat ${key} exec ${cli} talk start`);
-      void sway(`bindsym --release ${key} exec ${cli} talk stop`);
-      cleanup.push(() => (void sway(`unbindsym ${key}`), void sway(`unbindsym --release ${key}`)));
-      hints.push(`Hold ${key} to talk`);
+      if (keyTaken(swayConfig(), key)) hints.push(`${key} is already used in Sway`);
+      else {
+        void sway(`bindsym --no-repeat ${key} exec ${cli} talk start`);
+        void sway(`bindsym --release ${key} exec ${cli} talk stop`);
+        cleanup.push(() => (void sway(`unbindsym ${key}`), void sway(`unbindsym --release ${key}`)));
+        hints.push(`Hold ${key} to talk`);
+      }
     }
   } else if (globalShortcut.register(config.shortcut, talk.toggle)) {
     cleanup.push(() => globalShortcut.unregisterAll());
@@ -41,6 +48,25 @@ export function openDesktop(config: Config, talk: { toggle: () => void }, cli: s
       for (const undo of cleanup.splice(0)) undo();
     },
   };
+}
+
+/** Sway's own config, with the files it includes when they are in the usual place. */
+function swayConfig(): string {
+  const dir = join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "sway");
+  const read = (file: string) => {
+    try {
+      return readFileSync(file, "utf8");
+    } catch {
+      return "";
+    }
+  };
+  let extra: string[] = [];
+  try {
+    extra = readdirSync(join(dir, "config.d")).map((name) => join(dir, "config.d", name));
+  } catch {
+    // Most setups have no such folder.
+  }
+  return [join(dir, "config"), ...extra].map(read).join("\n");
 }
 
 function readable(shortcut: string): string {

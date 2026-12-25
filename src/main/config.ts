@@ -12,7 +12,7 @@ export interface Config {
   pace: number;
   /** Press once to talk, press again to finish. Works on Mac, Windows and most Linux desktops. */
   shortcut: string;
-  /** Sway only: hold this key to talk, for example "Mod4+grave". Set while Rightu runs, never saved in Sway's config. */
+  /** Sway only: hold this key to talk, for example "Mod4+z". Set while Rightu runs, never saved in Sway's config. */
   holdKey: string | null;
   defaultAgent: AgentName;
   /** `model` is for new threads. Without it, Rightu uses the project's default or the model used last. */

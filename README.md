@@ -39,7 +39,7 @@ Paste the key into the widget, then click **Connect T3 Code**. Rightu gets acces
 ### The talk key
 
 - **Mac, Windows and most Linux desktops:** press Ctrl or ⌘ + Shift + Space to talk, and again when you're done.
-- **Sway:** set `"holdKey": "Mod4+grave"` in the config file, then hold it while you talk.
+- **Sway:** set `"holdKey"` in the config file to a free key, such as `"Mod4+z"`, then hold it while you talk.
 - **Any desktop:** hold the round button, or bind your own keys to `bin/rightu.mjs talk start` and `talk stop`.
 
 ### OpenCode
