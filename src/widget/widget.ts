@@ -78,6 +78,7 @@ function draw(): void {
     if (problem) parts.push(make("p", "problem", problem));
     return parts;
   });
+  $("talk").scrollTop = $("talk").scrollHeight; // the newest words are at the bottom
 
   const shown = lively || asking ? (view?.threads ?? []).slice(0, open ? 8 : 4) : [];
   fill("threads", shown.length > 0 && shown, () => shown.map(drawThread));

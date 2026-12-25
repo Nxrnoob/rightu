@@ -8,6 +8,7 @@ import { T3_REFUSED } from "../connectors/t3rpc.ts";
 import { controlPath, serveControl } from "../core/control.ts";
 import { Director } from "../core/director.ts";
 import { pickTerms, projectTerms } from "../core/keyterms.ts";
+import { languageFor } from "../core/languages.ts";
 import { Rightu } from "../core/rightu.ts";
 import { problem, SarvamApi } from "../core/sarvam/api.ts";
 import { Ears } from "../core/sarvam/ears.ts";
@@ -37,6 +38,7 @@ app.setPath("userData", join(dir, "window"));
 // The project's own .env is only for running from source.
 for (const file of [...(app.isPackaged ? [] : [join(app.getAppPath(), ".env")]), join(dir, ".env")]) if (existsSync(file)) process.loadEnvFile(file);
 const config = loadConfig(dir);
+const language = languageFor(config.language);
 
 let window: BrowserWindow | null = null;
 let rightu: Rightu | null = null;
@@ -77,7 +79,10 @@ const talk = {
     longest = setTimeout(() => talk.stop(), LONGEST_MS);
   },
   stop() {
-    if (rightu?.view.state !== "listening") return void (strayStop = Date.now());
+    if (rightu?.view.state !== "listening") {
+      strayStop = Date.now();
+      return void send("mic", false);
+    }
     // A tap only silences Rightu.
     if (Date.now() - pressedAt < TAP_MS) return talk.cancel();
     clearTimeout(longest);
@@ -111,13 +116,14 @@ function setup(): Setup {
 
 /** Builds Rightu from the current keys. Runs again when a key or connection is added. */
 function begin(): void {
+  talk.cancel();
   for (const stop of closing.splice(0)) stop();
   rightu = null;
   const key = sarvamKey();
   if (!key) return void send("setup", setup());
 
-  const ears = new Ears({ key, language: config.language });
-  const voice = new Voice({ key, speaker: config.voice, language: config.language, pace: config.pace });
+  const ears = new Ears({ key, language: language.code });
+  const voice = new Voice({ key, speaker: config.voice ?? language.voice, language: language.code, pace: config.pace });
   const connectors: Connector[] = [];
   const token = t3Token();
   if (config.t3code.enabled && token) {
@@ -131,7 +137,8 @@ function begin(): void {
   const made = new Rightu({
     ears,
     voice,
-    director: new Director(new SarvamApi(key)),
+    director: new Director(new SarvamApi(key), language),
+    lines: language.lines,
     connectors,
     defaultAgent: config.defaultAgent,
     termsFor: async (project, titles, names) => pickTerms({ titles, names, project: project ? await projectTerms(project.path) : [] }),

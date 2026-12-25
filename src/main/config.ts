@@ -5,10 +5,10 @@ import { join } from "node:path";
 import type { AgentName } from "../core/types.ts";
 
 export interface Config {
-  /** Speech language. "hi-IN" also hears English and Hinglish. */
+  /** hi-IN, ta-IN, te-IN, kn-IN, bn-IN, mr-IN or en-IN. The Indian ones also understand English and the mix. */
   language: string;
-  /** A Bulbul v4 Flash voice. */
-  voice: string;
+  /** A Bulbul v4 Flash voice. Null picks one that suits the language. */
+  voice: string | null;
   pace: number;
   /** Press once to talk, press again to finish. Works on Mac, Windows and most Linux desktops. */
   shortcut: string;
@@ -22,7 +22,7 @@ export interface Config {
 
 const DEFAULTS: Config = {
   language: "hi-IN",
-  voice: "simran_enhi_companion",
+  voice: null,
   pace: 1.05,
   shortcut: "CommandOrControl+Shift+Space",
   holdKey: null,

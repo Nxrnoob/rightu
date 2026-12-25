@@ -1,4 +1,5 @@
 import { Emitter } from "../core/emitter.ts";
+import { onlyReads } from "../core/safe.ts";
 import type {
   Answers,
   Connector,
@@ -58,24 +59,9 @@ const BACKOFF_MAX_MS = 30_000;
 const REDIRECT_WAIT_MS = 5000;
 const RECENT_SESSION_LIMIT = 50;
 
-const ask = (resource: string) => ({ resource, effect: "ask" as const });
-const allow = (resource: string) => ({ resource, effect: "allow" as const });
-
-/**
- * Commands need permission, except plain reading inside the project. The last matching rule wins, and
- * OpenCode checks each part of a joined command on its own. Tested against 2.6.6, including ways around it.
- */
-const SHELL_RULES = ["shell", "bash"].flatMap((action) =>
-  [
-    ask("*"),
-    ...["pwd", "cat *", "head *", "tail *", "wc *", "grep *", "rg *", "git status", "git status *", "git diff", "git diff *", "git log", "git log *"].map(allow),
-    ask("* /*"),
-    // These only show names, so any folder is fine.
-    ...["ls", "ls *", "find *"].map(allow),
-    // Ways to write, delete, run something else, or read secrets.
-    ...["*>*", "*$*", "*`*", "*~*", "*..*", "*.env*", "*--output*", "*--pre*", "*--hostname-bin*", "*-delete*", "*-exec*", "*-ok*", "*-fprint*", "*-fls*"].map(ask),
-  ].map((rule) => ({ action, ...rule })),
-);
+/** Every command is asked about. Rightu itself says yes to plain reading (see safe.ts). */
+const ASK_FIRST = ["shell", "bash"].map((action) => ({ action, resource: "*", effect: "ask" as const }));
+const REQUEST_TIMEOUT_MS = 15_000;
 
 export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Connector {
   readonly agent = "opencode" as const;
@@ -89,6 +75,8 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
   #projects: Project[] = [];
   #states = new Map<string, ThreadState>();
   #shellToSession = new Map<string, string>();
+  /** Sessions Rightu started. Others follow the rules their user chose. */
+  #started = new Set<string>();
   #emittedSnapshots = new Map<string, string>();
   #runWaiters = new Map<string, Set<RunWaiter>>();
 
@@ -144,9 +132,7 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
     const body: Record<string, unknown> = {
       title: input.title,
       location: { directory: project.path },
-      permissions: [
-        ...SHELL_RULES,
-      ],
+      permissions: ASK_FIRST,
     };
     if (this.#model) body.model = { providerID: this.#model.providerID, id: this.#model.id };
 
@@ -154,6 +140,7 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
     const sessionId = isRecord(res) && isRecord(res.data) ? asString(res.data.id) : null;
     if (!sessionId) throw new Error("OpenCode did not return a session id");
 
+    this.#started.add(sessionId);
     const state = this.#ensureState(sessionId, project.path, project.id, input.title);
     state.unflushedText = null;
     state.thread.status = "running";
@@ -174,13 +161,23 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
   }
 
   async send(threadId: string, text: string): Promise<void> {
-    await this.#requestJson("POST", `/api/session/${encodeURIComponent(threadId)}/prompt`, { text });
+    // Set first: a run can fail before the answer to this request is read.
     const state = this.#states.get(threadId);
-    if (state && state.thread.status !== "waiting") {
+    const before = state?.thread.status;
+    if (state && before !== "waiting") {
       state.unflushedText = null;
       state.thread.status = "running";
       state.thread.lastError = null;
       this.#emitThread(state);
+    }
+    try {
+      await this.#requestJson("POST", `/api/session/${encodeURIComponent(threadId)}/prompt`, { text });
+    } catch (error) {
+      if (state && before && state.thread.status === "running") {
+        state.thread.status = before;
+        this.#emitThread(state);
+      }
+      throw error;
     }
   }
 
@@ -253,14 +250,16 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
       return state.thread.lastReply;
     }
 
-    const path = `/api/session/${encodeURIComponent(threadId)}/message?type=assistant&order=desc&limit=10`;
-    const messages = await this.#fetchDataArray(path);
-    const reply = extractLastAssistantText(messages);
+    const reply = await this.#fetchLastReply(threadId);
     if (reply !== null && state) {
       state.thread.lastReply = reply;
       this.#emitThread(state);
     }
     return reply;
+  }
+
+  async #fetchLastReply(threadId: string): Promise<string | null> {
+    return extractLastAssistantText(await this.#fetchDataArray(`/api/session/${encodeURIComponent(threadId)}/message?type=assistant&order=desc&limit=10`));
   }
 
   async #openAndReload(): Promise<{ res: Response | null; changed: ThreadState[]; goneIds: string[] }> {
@@ -426,6 +425,17 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
       }),
     ]);
 
+    // A run that ended while disconnected needs its own last words, not the ones from before.
+    const ended = new Map<string, string | null>();
+    await Promise.all(
+      sessions.map(async (raw) => {
+        const id = asString(raw.id);
+        const known = id ? this.#states.get(id)?.thread.status : undefined;
+        if (!id || (known !== "running" && known !== "waiting") || activeIds.has(id)) return;
+        ended.set(id, await this.#fetchLastReply(id).catch(() => null));
+      }),
+    );
+
     const seenIds = new Set<string>();
     const changed: ThreadState[] = [];
     for (const raw of sessions) {
@@ -460,6 +470,10 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
           : activeIds.has(id)
             ? "running"
             : parseOutcome(raw.outcome);
+      if (ended.has(id)) {
+        state.thread.lastReply = ended.get(id) ?? null;
+        state.unflushedText = null;
+      }
       changed.push(state);
     }
 
@@ -604,6 +618,12 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
       case "permission.asked": {
         const pending = parseApproval(data);
         if (!pending) return;
+        if (this.#started.has(sessionID) && justReads(data, state.directory)) {
+          this.#requestJson("POST", `/api/session/${encodeURIComponent(sessionID)}/permission/${encodeURIComponent(pending.id)}/reply`, { decision: "once" }).catch(() => {
+            this.#addPending(state, pending);
+          });
+          return;
+        }
         this.#flushProgress(state);
         this.#addPending(state, pending);
         return;
@@ -795,6 +815,7 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
         method,
         headers,
         body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch (error) {
       throw new Error(this.#redact(`OpenCode request ${method} ${path} failed: ${rawErrorText(error)}`));
@@ -808,7 +829,8 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
     return parseJson(text);
   }
 
-  #httpErrorMessage(method: string, path: string, status: number, body: string): string {
+  #httpErrorMessage(method: string, path: string, status: number, raw: string): string {
+    const body = this.#redact(raw); // before cutting, so that no part of a secret is left
     const parsed = parseJson(body);
     const detail = isRecord(parsed)
       ? nonEmpty(parsed.message) ?? nonEmpty(parsed.error) ?? body.trim().slice(0, 300)
@@ -821,6 +843,15 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
     for (const secret of this.#secrets) out = out.split(secret).join("[redacted]");
     return out;
   }
+}
+
+function justReads(request: Record<string, unknown>, directory: string): boolean {
+  const commands = asArray(request.resources);
+  return (
+    (request.action === "shell" || request.action === "bash") &&
+    commands.length > 0 &&
+    commands.every((command) => typeof command === "string" && onlyReads(command, directory))
+  );
 }
 
 function threadSnapshot(t: Thread): string {

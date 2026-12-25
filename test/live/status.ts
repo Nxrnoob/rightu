@@ -22,7 +22,7 @@ const lines = await Promise.all(
     ["सब कैसा चल रहा है?", "What's going on?"].flatMap((text, i) =>
       [0, 1].map(async () => {
         const said: string[] = [];
-        for await (const part of director.reply(text, threads, threads[0] ?? null, [], i ? "english" : "hinglish")) said.push(part);
+        for await (const part of director.reply(text, threads, threads[0] ?? null, [], i ? "english" : "local")) said.push(part);
         return `${name.padEnd(12)} ${said.join(" ")}`;
       }),
     ),

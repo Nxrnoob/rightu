@@ -1,7 +1,7 @@
 // The thinking part: what did the user mean, what should the agent be told, what is worth saying aloud.
 // It only decides and writes. Rightu (rightu.ts) does the acting.
-import type { Style } from "./phrases.ts";
-import type { ChatMessage, PrismQuestion, SarvamApi } from "./sarvam/api.ts";
+import { ENGLISH, languageFor, type Language, type Style } from "./languages.ts";
+import type { ChatMessage, PrismAnswer, PrismQuestion, SarvamApi } from "./sarvam/api.ts";
 import type { AgentName, Pending, Project, Question, Thread } from "./types.ts";
 
 export type Kind = "new_task" | "follow_up" | "redirect" | "stop" | "status" | "repeat" | "talk" | "approval" | "answer";
@@ -53,9 +53,18 @@ const MAX_THREADS = 12;
 
 export class Director {
   #api: SarvamApi;
+  #writing: Record<Style, string>;
+  #allowIt: Record<Style, string>;
 
-  constructor(api: SarvamApi) {
+  constructor(api: SarvamApi, language: Language = languageFor("hi-IN")) {
     this.#api = api;
+    this.#allowIt = { local: language.lines.allowIt, english: ENGLISH.allowIt };
+    this.#writing = {
+      local: language.lines === ENGLISH ? "Speak simple English." :
+        `Speak the everyday ${language.name} that developers speak with each other, mixed with English. ` +
+        `Write ${language.name} words in their own script and English or technical words in Latin letters, for example: ${language.example}`,
+      english: "Speak simple English.",
+    };
   }
 
   async understand(heard: Heard): Promise<Decision> {
@@ -148,7 +157,7 @@ export class Director {
         {
           role: "system",
           content:
-            "The user speaks English, Hindi or a mix. Translate what they said into one clear written instruction for a coding agent, in English only. " +
+            "The user speaks English, an Indian language, or a mix. Translate what they said into one clear written instruction for a coding agent, in English only. " +
             "Keep every detail, name, number and limit they gave. Do not add steps, advice or details they did not say. " +
             "Leave out words that only talk to the assistant, such as 'tell it to' or 'start a new thread'. " +
             "The words come from speech recognition. If one was clearly a misheard name from this project, write the real name. " +
@@ -178,6 +187,14 @@ export class Director {
 
   /** Something happened in a thread. Says it in one or two short sentences. */
   async *announce(event: Announcement, style: Style, signal?: AbortSignal): AsyncGenerator<string> {
+    if (event.type === "approval") {
+      const effect = await this.#effect(event.title, event.detail);
+      for await (const sentence of this.#announcement({ ...event, effect }, style, signal)) {
+        yield sentence;
+        break;
+      }
+      return yield this.#allowIt[style];
+    }
     // The model sometimes runs on. Whatever comes first is what matters most.
     let left = event.type === "question" ? 3 : 2;
     for await (const sentence of this.#announcement(event, style, signal)) {
@@ -186,10 +203,30 @@ export class Director {
     }
   }
 
+  /**
+   * What an action really does. Prism decides this on its own, because a model that is busy
+   * wording a sentence tends to make up a deletion, or to leave one out.
+   */
+  async #effect(title: string, detail: string): Promise<string> {
+    const ask = (instructions: string): PrismQuestion => ({ type: "noul", instructions });
+    const { deletes, changes, sends, installs } = await this.#api.decide(
+      { action: title, exactly: detail.slice(0, 2000) },
+      {
+        deletes: ask("Does this delete or throw away files, data, changes or history? A forced push does."),
+        changes: ask("Does this itself create, edit or overwrite files or data?"),
+        sends: ask("Does this send or publish something to another computer or service?"),
+        installs: ask("Does this install packages or programs?"),
+      } as Record<"deletes" | "changes" | "sends" | "installs", PrismQuestion>,
+    );
+    const yes = (answer: PrismAnswer) => answer.type === "noul" && answer.noul > 0.5;
+    const effects = [yes(deletes) && "deletes something", yes(changes) && "changes files or data", yes(sends) && "sends something out", yes(installs) && "installs something"].filter(Boolean);
+    return effects.length ? effects.join(", ") : "deletes nothing, changes nothing and sends nothing";
+  }
+
   #announcement(event: Announcement, style: Style, signal?: AbortSignal): AsyncGenerator<string> {
     return this.#api.sentences(
       [
-        { role: "system", content: `${VOICE}\n${WRITING[style]}\n\n${ANNOUNCE[event.type]}` },
+        { role: "system", content: `${VOICE}\n${this.#writing[style]}\n\n${ANNOUNCE[event.type]}` },
         { role: "user", content: JSON.stringify(facts(event)) },
       ],
       { maxTokens: event.type === "question" ? 220 : 140, ...(signal && { signal }) },
@@ -204,7 +241,7 @@ export class Director {
         {
           role: "system",
           content:
-            `${VOICE}\n${WRITING[style]}\n\nAnswer the user in one or two short sentences, using only the facts below. ` +
+            `${VOICE}\n${this.#writing[style]}\n\nAnswer the user in one or two short sentences, using only the facts below. ` +
             "You may explain in plain words what a command in the facts does. If the facts don't have the answer, say you don't know. Never say something is done unless its status is finished. " +
             "If they ask how things are in general, say the first line of the facts in your own words, then name only the threads that are waiting or working, or the latest one if there are none.\n\n" +
             `Facts, where "you" is the user:\n${report}` +
@@ -218,7 +255,7 @@ export class Director {
 }
 
 export type Announcement =
-  | { type: "approval"; thread: Thread; title: string; detail: string }
+  | { type: "approval"; thread: Thread; title: string; detail: string; effect?: string }
   | { type: "question"; thread: Thread; question: Question }
   | { type: "finished"; thread: Thread }
   | { type: "failed"; thread: Thread }
@@ -228,14 +265,10 @@ const VOICE =
   "You are Rightu, a voice that keeps a developer up to date on their coding agents. Your words are spoken aloud, so they must be short, plain and natural, like a teammate talking. " +
   "No lists, no symbols, no code, no file paths longer than a file name. Never invent anything.";
 
-const WRITING: Record<Style, string> = {
-  hinglish: "Speak everyday Hinglish. Write Hindi words in Devanagari and English or technical words in Latin letters, for example: Login page बन गया है, सारे tests pass हैं।",
-  english: "Speak simple English.",
-};
-
 const ANNOUNCE: Record<Announcement["type"], string> = {
   approval:
-    "The agent wants to do something and is waiting for permission. In one sentence of at most 20 words, name the task briefly and say in plain words what it wants to do, including anything it will delete, install, send or overwrite. Then ask if you should allow it.",
+    "The agent wants to do something and is waiting for permission. In one sentence of at most 20 words, name the task briefly and say in plain words what it wants to do and to what. " +
+    "'effect' is checked and true. If it deletes, changes, sends or installs something, say what. If it does none of these, don't mention deleting or changing at all. Don't ask a question.",
   question: "The agent is asking the user something. Say the question, then the options with their numbers, like 1 Postgres, 2 SQLite, in at most two sentences. Keep option names exactly as written.",
   finished: "The agent finished. In at most 25 words, say what is done and anything the user should know, such as failing tests or a next step it asked about.",
   failed: "The agent failed. In at most 20 words, say which task failed and why.",
@@ -246,7 +279,7 @@ function facts(event: Announcement): object {
   const thread = { task: event.thread.title, project: event.thread.projectName };
   switch (event.type) {
     case "approval":
-      return { ...thread, wants_to: event.title, exactly: event.detail.slice(0, 800) };
+      return { ...thread, wants_to: event.title, exactly: event.detail.slice(0, 800), effect: event.effect };
     case "question":
       return { ...thread, question: event.question.text, options: event.question.options.map((option, i) => `${i + 1}. ${option.label}`), can_pick_several: event.question.multiple };
     case "finished":

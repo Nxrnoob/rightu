@@ -89,11 +89,11 @@ const events: Announcement[] = [
   { type: "progress", thread: threads[0]!, text: "The failure is a race: the test reads the session before the token refresh resolves. I'm updating tests/login.test.ts to await it." },
 ];
 const spoken = await Promise.all([
-  ...events.map(async (event) => `${event.type.padEnd(9)} ${await join(director.announce(event, "hinglish"))}`),
+  ...events.map(async (event) => `${event.type.padEnd(9)} ${await join(director.announce(event, "local"))}`),
   join(director.announce(events[3]!, "english")).then((text) => `english   ${text}`),
-  join(director.reply("सब कैसा चल रहा है?", threads, threads[0]!, [], "hinglish")).then((text) => `status    ${text}`),
+  join(director.reply("सब कैसा चल रहा है?", threads, threads[0]!, [], "local")).then((text) => `status    ${text}`),
   join(director.reply("What did dark mode change?", threads, threads[1]!, [], "english")).then((text) => `status    ${text}`),
-  join(director.reply("इससे क्या delete होगा?", [{ ...threads[0]!, status: "waiting", pending: approval }], threads[0]!, [], "hinglish")).then((text) => `status    ${text}`),
+  join(director.reply("इससे क्या delete होगा?", [{ ...threads[0]!, status: "waiting", pending: approval }], threads[0]!, [], "local")).then((text) => `status    ${text}`),
   director.instruction("login page पे Google sign in add करो और use auth hook में मत छेड़ना", [], ["useAuth", "LoginPage.tsx"]).then((text) => `agent     ${text}`),
   director.title("login page पे Google sign in add करो").then((text) => `title     ${text}`),
 ]);

@@ -1,6 +1,6 @@
 # Rightu
 
-Talk to your coding agents and hear them talk back, in English, Hindi or a mix.
+Talk to your coding agents and hear them talk back, in English, Hindi, Tamil, Telugu, Kannada, Bengali or Marathi, mixed the way you speak.
 
 <img src="docs/rightu.png" width="420" alt="The Rightu widget with a question from T3 Code, what the user said, what Rightu said, and two threads" />
 
@@ -20,6 +20,8 @@ You run a few agents at once and can't watch all of them. Rightu tells you when 
 | "Dark mode का क्या हुआ?" | Tells you how it is going |
 
 A yes only counts for a request Rightu has read out to you. If it isn't clear, it asks again.
+
+It listens in Hindi and English to begin with. For another language, set `language` in the config file to `ta-IN`, `te-IN`, `kn-IN`, `bn-IN` or `mr-IN`. English still works alongside it.
 
 ## Run it
 
@@ -57,7 +59,7 @@ Set `"enabled": true` under `opencode` in the config file, and start Rightu with
 | Model | What it does here |
 | --- | --- |
 | **Saaras v4** | Turns speech into text while you talk. Gets the project's own names to listen for |
-| **Sarvam Prism** | Works out what you meant: new task, answer, yes, no, stop, change of plan or a question |
+| **Sarvam Prism** | Works out what you meant: new task, answer, yes, no, stop, change of plan or a question. Checks what a command would do before you are asked about it |
 | **Sarvam 105B Conversations** | Writes the instruction for the agent, and turns its updates into a sentence or two |
 | **Bulbul v4 Flash** | Speaks |
 

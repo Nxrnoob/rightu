@@ -22,11 +22,21 @@
 - News that is cut off is told again, and a failure is said aloud.
 - A refused Sarvam key or T3 Code token can be replaced in the widget.
 
+### More languages
+
+- Tamil, Telugu, Kannada, Bengali and Marathi, each mixed with English. Set `language` in the config file. The wording has not been checked by native speakers yet.
+
+### Clearer requests
+
+- Before a request is read out, Prism checks what it really does: delete, change, send or install. In tests, the spoken description matched the command far more often this way.
+- A yes counts only after you have heard most of the request. One that has just begun is read out again.
+- After a request, other news waits 8 seconds so you can answer.
+
 ### Easier to live with
 
 - New tasks go to your main app unless you name another one.
 - If Rightu asks "which project?" or "which thread?", your answer carries on with the same request.
-- OpenCode no longer asks before plain reading inside the project. Anything that writes, deletes, runs something else or touches secrets still asks.
+- In threads Rightu starts in OpenCode, it says yes to plain reading by itself, such as `ls` or `cat README.md`. Only commands on a short, strict list count. Everything else is asked about.
 - Updates are two sentences at most.
 - Packages for Linux, Mac and Windows, and a build that tests on all three.
 

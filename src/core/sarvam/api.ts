@@ -103,10 +103,11 @@ export class SarvamApi {
         throw new SarvamError("Can't reach Sarvam. Check the internet connection.", 0);
       }
       if (response.ok) return response;
-      const retry = (response.status === 429 || response.status >= 500) && attempt < 1;
+      const limited = response.status === 429;
+      const retry = (limited && attempt < 3) || (response.status >= 500 && attempt < 1);
       await response.body?.cancel();
       if (!retry) throw new SarvamError(problem(response.status), response.status);
-      await new Promise((resolve) => setTimeout(resolve, 400));
+      await new Promise((resolve) => setTimeout(resolve, limited ? 800 * 2 ** attempt : 400));
     }
   }
 }

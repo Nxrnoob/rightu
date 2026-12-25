@@ -2,13 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { Announcement, Decision, Director, Heard } from "../src/core/director.ts";
 import { Emitter } from "../src/core/emitter.ts";
-import { phrase } from "../src/core/phrases.ts";
+import { ENGLISH, type Style } from "../src/core/languages.ts";
 import { Rightu, type Listening, type Speaking } from "../src/core/rightu.ts";
 import type { ChatMessage } from "../src/core/sarvam/api.ts";
-import type { Style } from "../src/core/phrases.ts";
 import type { AgentName, Answers, Connector, ConnectorEvents, Project, Thread } from "../src/core/types.ts";
 
-const PACE = { gap: 5, progressHold: 40, progressEvery: 100 };
+const PACE = { gap: 5, progressHold: 40, progressEvery: 100, answer: 5, retry: 5 };
 const SHORT_PCM = Buffer.alloc(480); // 10 ms of 24 kHz mono 16-bit PCM
 
 interface Deferred<T> {
@@ -43,6 +42,13 @@ async function waitFor(condition: () => boolean, timeoutMs = 2000, label = "cond
 
 async function waitIdle(rightu: Rightu, timeoutMs = 2000): Promise<void> {
   await waitFor(() => rightu.view.state === "idle", timeoutMs, "idle state");
+}
+
+/** Waits until everything announced so far has been played to the end. */
+async function heardOut(rightu: Rightu, director: { announceCalls: unknown[] }, count = 1): Promise<void> {
+  await waitFor(() => director.announceCalls.length >= count, 2000, "announcement");
+  await sleep(30);
+  await waitIdle(rightu);
 }
 
 function makeProject(id: string, name: string, path = `/repo/${name}`): Project {
@@ -619,7 +625,7 @@ test("8. when a different request appears after key went down, answer goes to th
 
   connector.emitThread(t1);
   await waitFor(() => rightu.view.card?.pending.id === "ap1", 2000, "ap1 on card");
-  await waitIdle(rightu);
+  await heardOut(rightu, director);
 
   rightu.press();
   connector.emitThread(t2);
@@ -675,7 +681,7 @@ test("10. follow_up with allow yes while approval is on card approves first then
   });
   connector.emitThread(t1);
   await waitFor(() => rightu.view.card?.pending.id === "ap1", 2000, "card ready");
-  await waitIdle(rightu);
+  await heardOut(rightu, director);
 
   director.nextDecision(makeDecision({ kind: "follow_up", allow: "yes", thread: t1 }));
   await holdAndRelease(rightu, ears, "yes and also run the linter");
@@ -699,7 +705,7 @@ test("11. new_task routes to named project, else focused thread project, else as
     await waitIdle(rightu);
 
     assert.equal(connector.callsFor("start").length, 0);
-    assert.equal(rightu.view.said, phrase("whichProject", "english"));
+    assert.equal(rightu.view.said, ENGLISH.whichProject);
   }
 
   // Named project -> goes to named project even when focused thread is in another project
@@ -1120,7 +1126,7 @@ test("29. a failure after saying okay is said aloud", async () => {
   };
   director.nextDecision(makeDecision({ kind: "follow_up" }));
   await holdAndRelease(rightu, ears, "also add tests");
-  assert.equal(voice.sayCalls.at(-1), phrase("failed", "english"));
+  assert.equal(voice.sayCalls.at(-1), ENGLISH.failed);
   await waitIdle(rightu);
 });
 
@@ -1158,7 +1164,7 @@ test("31. answering 'which project?' carries on with the task that was asked for
   const { connector, director, rightu, ears } = setup({ projects: [alpha, beta] });
   director.nextDecision(makeDecision({ kind: "new_task" }));
   await holdAndRelease(rightu, ears, "add a login page");
-  assert.equal(rightu.view.said, phrase("whichProject", "english"));
+  assert.equal(rightu.view.said, ENGLISH.whichProject);
   director.nextDecision(makeDecision({ kind: "talk", project: beta }));
   await holdAndRelease(rightu, ears, "beta");
   const started = connector.callsFor("start")[0]?.args[0] as { projectId: string; text: string };
@@ -1178,4 +1184,127 @@ test("32. answering 'which thread?' stops that one", async () => {
   director.nextDecision(makeDecision({ kind: "status", thread: b }));
   await holdAndRelease(rightu, ears, "the search one");
   assert.deepEqual(connector.callsFor("stop").map((call) => call.args[0]), ["b"]);
+});
+
+// --- Found in the second review ---
+
+/** Speech that takes this long to play. */
+const lasting = (ms: number) => Buffer.alloc(Math.round((ms / 1000) * 24_000) * 2);
+
+test("33. a yes said just as the next request begins does not approve that one", async () => {
+  const { connector, director, rightu, ears, voice } = setup();
+  voice.onSay = async (_text, audio) => audio(lasting(400));
+  connector.emitThread(waiting("b", "ap-b"));
+  connector.emitThread(waiting("a", "ap-a"));
+  await waitFor(() => director.announceCalls.length === 2, 3000, "second request to begin");
+  const second = director.announceCalls[1]!.thread.pending!.id;
+  await sleep(60); // the second one has only just started
+  director.nextDecision(makeDecision({ kind: "approval", allow: "yes" }));
+  await holdAndRelease(rightu, ears, "yes");
+  assert.ok(connector.callsFor("approve").every((call) => call.args[1] !== second));
+  rightu.close();
+});
+
+test("34. clicking a thread does not move the yes to its request", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const a = waiting("a", "ap-a");
+  connector.emitThread(a);
+  await heardOut(rightu, director, 1);
+  connector.emitThread(waiting("b", "ap-b"));
+  await heardOut(rightu, director, 2);
+  rightu.focus(a.key);
+  director.nextDecision(makeDecision({ kind: "approval", allow: "yes" }));
+  await holdAndRelease(rightu, ears, "yes");
+  assert.equal(connector.callsFor("approve").length, 0);
+});
+
+test("35. 'allow the payments one and run the linter' never approves the one on screen", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const payments = waiting("payments", "ap-pay");
+  connector.emitThread(payments);
+  await heardOut(rightu, director, 1);
+  connector.emitThread(waiting("login", "ap-login"));
+  await heardOut(rightu, director, 2);
+  director.nextDecision(makeDecision({ kind: "follow_up", allow: "yes", thread: payments }));
+  await holdAndRelease(rightu, ears, "allow the payments one and also run the linter");
+  assert.equal(connector.callsFor("approve").length, 0);
+});
+
+test("36. stop said while a change of plan is being handed over still stops the thread", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const a = makeThread({ id: "a", status: "running" });
+  connector.emitThread(a);
+  rightu.focus(a.key);
+  const gate = deferred<void>();
+  connector.handlers.redirect = () => gate.promise;
+  director.nextDecision(makeDecision({ kind: "redirect" }));
+  const first = holdAndRelease(rightu, ears, "no, do it another way");
+  await waitFor(() => connector.callsFor("redirect").length === 1, 2000, "redirect");
+  director.nextDecision(makeDecision({ kind: "stop" }));
+  await holdAndRelease(rightu, ears, "stop");
+  gate.resolve();
+  await first;
+  await waitFor(() => connector.callsFor("stop").length === 2, 2000, "stop after the redirect");
+});
+
+test("37. stopping one thread does not drop work being written for another", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const a = makeThread({ id: "a", status: "running" });
+  const b = makeThread({ id: "b", status: "running" });
+  connector.emitThread(a);
+  connector.emitThread(b);
+  rightu.focus(a.key);
+  const gate = deferred<string>();
+  director.onInstruction = () => gate.promise;
+  director.nextDecision(makeDecision({ kind: "follow_up" }));
+  const first = holdAndRelease(rightu, ears, "also add tests");
+  await waitFor(() => director.instructionCalls.length === 1, 2000, "writing");
+  director.nextDecision(makeDecision({ kind: "stop", thread: b }));
+  await holdAndRelease(rightu, ears, "stop b");
+  gate.resolve("Add tests");
+  await first;
+  assert.deepEqual(connector.callsFor("send").map((call) => call.args[0]), ["a"]);
+  assert.deepEqual(connector.callsFor("stop").map((call) => call.args[0]), ["b"]);
+});
+
+test("38. a request that arrives during a follow-up is still read out", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const a = makeThread({ id: "a", status: "running" });
+  connector.emitThread(a);
+  rightu.focus(a.key);
+  director.onInstruction = async () => {
+    connector.emitThread(waiting("a", "ap-a"));
+    return "Add tests";
+  };
+  director.nextDecision(makeDecision({ kind: "follow_up" }));
+  await holdAndRelease(rightu, ears, "also add tests");
+  await waitFor(() => director.announceCalls.some((event) => event.type === "approval"), 2000, "the request");
+});
+
+test("39. an announcement with no words is not tried forever", async () => {
+  const { connector, director, rightu } = setup();
+  director.onAnnounce = async function* () {};
+  connector.emitThread(waiting("a", "ap-a"));
+  await sleep(1500);
+  assert.ok(director.announceCalls.length <= 5, `${director.announceCalls.length} tries`);
+  assert.equal(rightu.view.card?.pending.id, "ap-a");
+  await waitIdle(rightu);
+});
+
+test("40. nothing is said or shown after close", async () => {
+  const { connector, director, rightu, voice } = setup();
+  const gate = deferred<void>();
+  director.onAnnounce = async function* () {
+    await gate.promise;
+    yield "Late words.";
+  };
+  connector.emitThread(waiting("a", "ap-a"));
+  await waitFor(() => director.announceCalls.length === 1, 2000, "announcement");
+  let views = 0;
+  rightu.close();
+  rightu.on("view", () => views++);
+  gate.resolve();
+  await sleep(50);
+  assert.equal(voice.sayCalls.length, 0);
+  assert.equal(views, 0);
 });
