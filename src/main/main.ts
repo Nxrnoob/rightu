@@ -4,11 +4,12 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { OpenCodeConnector } from "../connectors/opencode.ts";
 import { T3CodeConnector } from "../connectors/t3code.ts";
+import { T3_REFUSED } from "../connectors/t3rpc.ts";
 import { controlPath, serveControl } from "../core/control.ts";
 import { Director } from "../core/director.ts";
 import { pickTerms, projectTerms } from "../core/keyterms.ts";
 import { Rightu } from "../core/rightu.ts";
-import { SarvamApi } from "../core/sarvam/api.ts";
+import { problem, SarvamApi } from "../core/sarvam/api.ts";
 import { Ears } from "../core/sarvam/ears.ts";
 import { Voice } from "../core/sarvam/voice.ts";
 import type { Connector } from "../core/types.ts";
@@ -22,6 +23,10 @@ const WIDTH = 380;
 const RETRY_MS = 10_000;
 /** The widget sends a little more sound after the key goes up. This is only a safety net. */
 const TAIL_LIMIT_MS = 800;
+const TAP_MS = 250;
+const KEY_REFUSED = problem(403);
+/** Stops listening even if the key release was missed. */
+const LONGEST_MS = 90_000;
 
 app.setName("rightu");
 protocol.registerSchemesAsPrivileged([{ scheme: "rightu", privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
@@ -38,6 +43,10 @@ let desktop: Desktop | null = null;
 let secrets: Secrets;
 let closing: (() => void)[] = [];
 let quitting = false;
+/** Show the key field, because the key is missing, was refused, or the user wants to change it. */
+let askForKey = false;
+/** T3 Code no longer accepts the saved token, so the Connect button comes back. */
+let t3Refused = false;
 
 const send = <K extends keyof ToWidget>(channel: K, ...args: ToWidget[K]) => window?.webContents.send(channel, ...args);
 const hear = <K extends keyof FromWidget>(channel: K, handler: (...args: FromWidget[K]) => void) =>
@@ -51,15 +60,26 @@ const t3Token = () => process.env.RIGHTU_T3_TOKEN || secrets.get("t3code");
 // --- Talking ---
 
 let tail: NodeJS.Timeout | undefined;
+let longest: NodeJS.Timeout | undefined;
+let pressedAt = 0;
+let strayStop = 0;
 const talk = {
   start() {
-    if (!rightu) return;
+    // On Sway, press and release are two separate commands, and on a quick tap they can arrive swapped.
+    if (!rightu || Date.now() - strayStop < 150) return;
+    pressedAt = Date.now();
     clearTimeout(tail);
     rightu.press();
-    if (rightu.view.state === "listening") send("mic", true);
+    if (rightu.view.state !== "listening") return;
+    send("mic", true);
+    clearTimeout(longest);
+    longest = setTimeout(() => talk.stop(), LONGEST_MS);
   },
   stop() {
-    if (rightu?.view.state !== "listening") return;
+    if (rightu?.view.state !== "listening") return void (strayStop = Date.now());
+    // A tap only silences Rightu.
+    if (Date.now() - pressedAt < TAP_MS) return talk.cancel();
+    clearTimeout(longest);
     send("mic", false);
     clearTimeout(tail);
     tail = setTimeout(() => void rightu?.release(), TAIL_LIMIT_MS);
@@ -70,6 +90,7 @@ const talk = {
   },
   cancel() {
     send("mic", false);
+    clearTimeout(longest);
     clearTimeout(tail);
     rightu?.cancel();
   },
@@ -82,9 +103,9 @@ const talk = {
 // --- Starting up ---
 
 function setup(): Setup {
-  const connected = rightu?.view.connections.some(({ agent }) => agent === "t3code") ?? false;
+  const connected = !t3Refused && (rightu?.view.connections.some(({ agent }) => agent === "t3code") ?? false);
   const installed = existsSync(config.t3code.home) || t3Command(config.t3code.home) !== "t3";
-  return { key: Boolean(sarvamKey()), t3: connected || !config.t3code.enabled ? "connected" : installed ? "not-connected" : "not-installed", hint: desktop?.hint ?? "" };
+  return { key: Boolean(sarvamKey()) && !askForKey, t3: connected || !config.t3code.enabled ? "connected" : installed ? "not-connected" : "not-installed", hint: desktop?.hint ?? "" };
 }
 
 /** Builds Rightu from the current keys. Runs again when a key or connection is added. */
@@ -114,12 +135,17 @@ function begin(): void {
     defaultAgent: config.defaultAgent,
     termsFor: async (project, titles, names) => pickTerms({ titles, names, project: project ? await projectTerms(project.path) : [] }),
   });
-  made.on("view", (view) => send("view", view));
+  made.on("view", (view) => {
+    send("view", view);
+    if (view.problem !== KEY_REFUSED || askForKey) return;
+    askForKey = true;
+    send("setup", setup());
+  });
   made.on("audio", (pcm) => send("audio", pcm));
   made.on("hush", () => send("hush"));
   if (process.env.RIGHTU_DEBUG) made.on("timing", (step, ms) => console.log(`timing: ${step} ${ms} ms`));
   rightu = made;
-  closing.push(() => ears.close(), () => voice.close());
+  closing.push(() => made.close(), () => ears.close(), () => voice.close());
   for (const connector of connectors) keepTrying(connector);
   // Opening these now saves the wait on the first sentence. If it fails, the first use says why.
   ears.warm().catch(() => {});
@@ -132,9 +158,16 @@ function begin(): void {
 function keepTrying(connector: Connector): void {
   let timer: NodeJS.Timeout | undefined;
   let stopped = false;
+  const refused = (detail?: string) => {
+    if (connector.agent !== "t3code" || t3Refused === (detail === T3_REFUSED)) return;
+    t3Refused = detail === T3_REFUSED;
+    send("setup", setup());
+  };
+  connector.on("connection", (_up, detail) => refused(detail));
   const attempt = () =>
     connector.connect().catch((error: Error) => {
       if (stopped) return;
+      refused(error.message);
       console.log(`${connector.label}: ${error.message}`);
       timer = setTimeout(attempt, RETRY_MS);
     });
@@ -172,6 +205,7 @@ function openWindow(): void {
   window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event) => event.preventDefault());
+  if (process.env.RIGHTU_DEBUG) window.webContents.on("console-message", ({ message }) => console.log(`widget: ${message}`));
   void window.loadURL("rightu://widget/index.html");
 }
 
@@ -201,17 +235,23 @@ function listenToWidget(): void {
     const muted = rightu?.view.muted ?? false;
     Menu.buildFromTemplate([
       { label: muted ? "Unmute" : "Mute", enabled: Boolean(rightu), click: () => rightu?.mute(!muted) },
+      { label: "Change Sarvam key", click: () => ((askForKey = true), send("setup", setup())) },
       { type: "separator" },
       { label: "Quit Rightu", click: () => app.quit() },
     ]).popup(window ? { window } : {});
   });
   hear("saveKey", (key) => {
-    if (key.trim()) secrets.set("sarvam", key.trim());
+    askForKey = false;
+    // A key typed here wins over one from the environment.
+    delete process.env.SARVAM_API_KEY;
+    delete process.env.sarvam_key;
+    secrets.set("sarvam", key.trim()).catch((error: Error) => console.log(`key not saved: ${error.message}`));
     begin();
   });
   hear("connectT3", () => {
     issueT3Token(config.t3code.home)
-      .then((token) => (secrets.set("t3code", token), begin()))
+      .then((token) => secrets.set("t3code", token))
+      .then(begin)
       .catch((error: Error) => (console.log(error.message), send("setup", setup())));
   });
 }
@@ -254,7 +294,7 @@ else {
     session.defaultSession.setPermissionRequestHandler((_contents, permission, allow, details) => {
       allow(permission === "media" && "mediaTypes" in details && !details.mediaTypes?.includes("video"));
     });
-    secrets = new Secrets(dir);
+    secrets = await Secrets.load(dir);
     desktop = openDesktop(config, talk, join(app.getAppPath(), "bin", "rightu.mjs"));
     try {
       const control = await serveControl(controlPath(), command);

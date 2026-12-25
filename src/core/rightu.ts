@@ -3,7 +3,7 @@
 import type { Announcement, Decision, Director } from "./director.ts";
 import { Emitter } from "./emitter.ts";
 import { phrase, styleOf, type Phrase, type Style } from "./phrases.ts";
-import type { ChatMessage } from "./sarvam/api.ts";
+import { SarvamError, type ChatMessage } from "./sarvam/api.ts";
 import { VOICE_RATE } from "./sarvam/voice.ts";
 import type { AgentName, Answers, Connector, Pending, Project, Question, Thread } from "./types.ts";
 
@@ -68,15 +68,22 @@ export interface RightuOptions {
   pace?: { gap: number; progressHold: number; progressEvery: number };
 }
 
+interface Asked {
+  card: Card;
+  /** The user has heard this request, and it was the last thing they heard about. Only then can a "yes" count. */
+  heard: boolean;
+}
+
 interface Turn {
   started: number;
   words: Promise<string>;
-  asked: Card | null;
+  /** What was being asked at that moment. Later requests never take its place. */
+  asked: Asked | null;
   /** The words have arrived, so a new press can no longer lose them. */
   heard: boolean;
 }
 
-type News = { key: string; type: Announcement["type"]; text?: string; at: number };
+type News = { key: string; type: Announcement["type"]; text?: string; at: number; tries?: number };
 
 const URGENCY: Record<News["type"], number> = { approval: 0, question: 0, failed: 1, finished: 1, progress: 2 };
 /** Below this the model is guessing, and a wrong guess could start or stop real work. */
@@ -112,6 +119,10 @@ export class Rightu extends Emitter<RightuEvents> {
   #playingUntil = 0;
   #turn: Turn | null = null;
   #terms: string[] = [];
+  /** Goes up on every "stop", so work that was still being written down is dropped. */
+  #stops = 0;
+  #writing = 0;
+  #closed = false;
   /** When the key went up, until the first sound comes back. */
   #waitingSince = 0;
 
@@ -150,15 +161,15 @@ export class Rightu extends Emitter<RightuEvents> {
   press(): void {
     // While an earlier request is still being carried out, a new one can start.
     if (this.#turn && !this.#turn.heard) return;
-    this.#turn = null;
-    this.#quiet();
-    const asked = this.#card();
+    const asked = this.#asked();
     const words = this.#o.ears.begin((text) => {
       this.#heard = text;
       this.#show();
     });
     words.catch(() => {});
+    // Set before going quiet, so that no waiting news can start in between.
     this.#turn = { started: Date.now(), words, asked, heard: false };
+    this.#quiet();
     this.#heard = "";
     this.#problem = null;
     this.#set("listening");
@@ -199,12 +210,16 @@ export class Rightu extends Emitter<RightuEvents> {
     this.#endTurn(this.#turn);
   }
 
-  /** The same as speaking, but typed. */
+  /**
+   * The same as speaking, but typed. Any program on this computer can do this, including a
+   * coding agent, so it can never answer a permission request.
+   */
   async say(text: string): Promise<void> {
     if (this.#turn) this.cancel();
-    this.#quiet();
-    const turn: Turn = { started: Date.now(), words: Promise.resolve(text), asked: this.#card(), heard: true };
+    const asked = this.#asked();
+    const turn: Turn = { started: Date.now(), words: Promise.resolve(text), asked: asked?.card.pending.kind === "approval" ? null : asked, heard: true };
     this.#turn = turn;
+    this.#quiet();
     this.#problem = null;
     this.#set("thinking");
     try {
@@ -214,6 +229,13 @@ export class Rightu extends Emitter<RightuEvents> {
     } finally {
       this.#endTurn(turn);
     }
+  }
+
+  close(): void {
+    this.#closed = true;
+    clearTimeout(this.#newsTimer);
+    this.#news = [];
+    this.#speech?.abort();
   }
 
   mute(muted: boolean): void {
@@ -242,17 +264,18 @@ export class Rightu extends Emitter<RightuEvents> {
 
   // --- What the user said ---
 
-  async #hear(text: string, asked: Card | null): Promise<void> {
+  async #hear(text: string, asked: Asked | null): Promise<void> {
     this.#heard = text;
     this.#style = styleOf(text);
     this.#show();
     const threads = this.#recent();
     const focus = this.#focused();
-    const askedThread = asked && this.#threads.get(asked.thread.key);
+    const card = asked?.card;
+    const askedThread = card && this.#threads.get(card.thread.key);
     const decision = await this.#o.director.understand({
       text,
       focus,
-      asked: asked && askedThread ? { thread: askedThread, pending: asked.pending, ...(asked.question && { question: asked.question }) } : null,
+      asked: card && askedThread ? { thread: askedThread, pending: card.pending, ...(card.question && { question: card.question }) } : null,
       threads,
       projects: this.#projects().map(({ project }) => project),
       agents: [...this.#connectors.values()].filter(({ up }) => up).map(({ connector }) => ({ agent: connector.agent, label: connector.label })),
@@ -261,29 +284,47 @@ export class Rightu extends Emitter<RightuEvents> {
     this.#time("understood");
     const history = [...this.#history];
     this.#remember("user", text);
-    await this.#act(text, decision, asked, history);
+    try {
+      await this.#act(text, decision, asked, history);
+    } catch (error) {
+      this.#fail(error);
+      // They may already have heard "okay", so a failure has to be heard too.
+      if (!(error instanceof SarvamError)) await this.#speak("failed");
+    }
   }
 
-  async #act(text: string, decision: Decision, asked: Card | null, history: ChatMessage[]): Promise<void> {
+  async #act(text: string, decision: Decision, asked: Asked | null, history: ChatMessage[]): Promise<void> {
     const focus = this.#focused();
     if (decision.kind === "talk" && !decision.toRightu) return;
     if (decision.sure < SURE_ENOUGH) return this.#speak("notSure");
 
+    // "Allow the payments one" is about that thread, not the one on screen.
+    let card = asked?.card ?? null;
+    let heard = asked?.heard ?? false;
+    if (card && decision.thread && decision.thread.key !== card.thread.key && (decision.kind === "approval" || decision.kind === "answer")) {
+      card = this.#cardFor(this.#threads.get(decision.thread.key));
+      heard = false;
+      if (!card) return this.#speak("changed");
+    }
+
     // "Yes, and also run the linter" both answers and adds to the task.
-    if (asked?.pending.kind === "approval" && decision.allow !== "unclear" && ["approval", "talk", "follow_up"].includes(decision.kind)) {
-      await this.#decide(asked.thread.key, asked.pending.id, decision.allow === "yes");
+    if (card?.pending.kind === "approval" && decision.allow !== "unclear" && ["approval", "talk", "follow_up"].includes(decision.kind)) {
+      if (!heard) return this.#ask(card);
+      await this.#decide(card.thread.key, card.pending.id, decision.allow === "yes");
       if (decision.kind !== "follow_up") return;
     }
 
     switch (decision.kind) {
       case "approval":
-        return this.#speak("approvalAgain");
+        return card && !heard ? this.#ask(card) : this.#speak("approvalAgain");
       case "answer": {
-        if (!asked?.question) return this.#speak("notSure");
+        if (!card?.question) return this.#speak("notSure");
+        // The options were for another question.
+        if (card !== asked?.card) return this.#ask(card);
         const labels = [...decision.picked];
-        if (decision.ownAnswer && (!labels.length || asked.question.multiple)) labels.push(await this.#o.director.instruction(text, history, this.#terms));
+        if (decision.ownAnswer && (!labels.length || card.question.multiple)) labels.push(await this.#o.director.instruction(text, history, this.#terms));
         if (!labels.length) return this.#speak("answerAgain");
-        return this.#answer(asked, labels);
+        return this.#answer(card, labels);
       }
       case "new_task":
         return this.#start(text, decision, history);
@@ -292,7 +333,8 @@ export class Rightu extends Emitter<RightuEvents> {
         const thread = decision.thread ?? focus;
         if (!thread) return this.#start(text, decision, history);
         this.#acknowledge(decision.kind === "redirect" ? "redirected" : "sent");
-        const instruction = await this.#o.director.instruction(text, history, this.#terms);
+        const instruction = await this.#write(() => this.#o.director.instruction(text, history, this.#terms));
+        if (instruction === null) return;
         const connector = this.#connector(thread.agent);
         this.#setFocus(thread);
         this.#dropNews(thread.key);
@@ -314,15 +356,31 @@ export class Rightu extends Emitter<RightuEvents> {
     const place = this.#place(decision);
     if (typeof place === "string") return this.#speak(place);
     this.#acknowledge("started");
-    const [instruction, title] = await Promise.all([
-      this.#o.director.instruction(text, history, this.#terms),
-      this.#o.director.title(text).catch(() => "Voice task"),
-    ]);
+    const written = await this.#write(() =>
+      Promise.all([this.#o.director.instruction(text, history, this.#terms), this.#o.director.title(text).catch(() => "Voice task")]),
+    );
+    if (!written) return;
+    const [instruction, title] = written;
+    const stops = this.#stops;
     const id = await place.connector.start({ projectId: place.project.id, title, text: instruction });
+    // "Stop" was said while the thread was being created.
+    if (stops !== this.#stops) return place.connector.stop(id);
     this.#focus = `${place.connector.agent}:${id}`;
     this.#sent = { text: instruction, to: title };
     this.#lastProgress = Date.now();
     this.#show();
+  }
+
+  /** Runs the writing step. Gives null if the user said stop in the meantime. */
+  async #write<T>(write: () => Promise<T>): Promise<T | null> {
+    const stops = this.#stops;
+    this.#writing++;
+    try {
+      const written = await write();
+      return stops === this.#stops ? written : null;
+    } finally {
+      this.#writing--;
+    }
   }
 
   /** Where new work goes: what the user named, else where they are now, else where they were last. */
@@ -346,10 +404,12 @@ export class Rightu extends Emitter<RightuEvents> {
   async #stop(decision: Decision, focus: Thread | null): Promise<void> {
     const busy = (thread: Thread | null | undefined) => thread?.status === "running" || thread?.status === "waiting";
     const running = [...this.#threads.values()].filter(busy);
-    if (!running.length) return this.#speak("nothingRunning");
+    const wasWriting = this.#writing > 0;
+    this.#stops++;
+    if (!running.length) return this.#speak(wasWriting ? "stopped" : "nothingRunning");
     const named = decision.thread ?? (busy(focus) ? focus : running.length === 1 ? running[0]! : null);
     const targets = decision.all ? running : named ? [named] : [];
-    if (!targets.length) return this.#speak("whichThread");
+    if (!targets.length) return this.#speak(wasWriting ? "stopped" : "whichThread");
     if (!targets.some(busy)) return this.#speak("nothingRunning");
     await Promise.all(targets.map((thread) => (this.#dropNews(thread.key), this.#connector(thread.agent).stop(thread.id))));
     return this.#speak("stopped");
@@ -383,11 +443,15 @@ export class Rightu extends Emitter<RightuEvents> {
     this.#setFocus(thread);
     const next = card.pending.questions.find((question) => !(question.id in answers));
     if (next) {
-      this.#news.unshift({ key: thread.key, type: "question", at: Date.now() });
+      this.#tell({ key: thread.key, type: "question", at: Date.now() });
       return this.#show();
     }
-    await this.#connector(thread.agent).answer(thread.id, card.pending.id, answers);
-    this.#answers.delete(card.pending.id);
+    try {
+      await this.#connector(thread.agent).answer(thread.id, card.pending.id, answers);
+    } finally {
+      // Also when it fails, so that it can be answered again.
+      this.#answers.delete(card.pending.id);
+    }
     return this.#speak("answered");
   }
 
@@ -421,7 +485,6 @@ export class Rightu extends Emitter<RightuEvents> {
     if (!thread.pending || thread.pending.id !== before?.pending?.id) this.#news = this.#news.filter((news) => news.key !== thread.key || !["approval", "question"].includes(news.type));
     if (thread.pending && thread.pending.id !== before?.pending?.id) {
       if (isNews) this.#tell({ key: thread.key, type: thread.pending.kind, at: Date.now() });
-      else this.#told.push(thread.pending.id);
     } else if (isNews && before && (before.status === "running" || before.status === "waiting")) {
       if (thread.status === "finished" || thread.status === "failed") {
         this.#dropNews(thread.key);
@@ -450,7 +513,7 @@ export class Rightu extends Emitter<RightuEvents> {
 
   #nextNews(): void {
     clearTimeout(this.#newsTimer);
-    if (!this.#news.length || this.#turn || this.#speech) return;
+    if (this.#closed || !this.#news.length || this.#turn || this.#speech) return;
     const now = Date.now();
     const wait = Math.max(this.#playingUntil + this.#pace.gap - now, 0);
     const news = this.#news.find((item) => item.at <= now + wait);
@@ -462,7 +525,7 @@ export class Rightu extends Emitter<RightuEvents> {
     this.#news.splice(this.#news.indexOf(news), 1);
     const event = this.#announcement(news);
     if (!event) return this.#nextNews();
-    void this.#announce(event);
+    void this.#announce(event, news);
   }
 
   /** Builds the news from how things are now, or drops it if it is out of date. */
@@ -484,13 +547,41 @@ export class Rightu extends Emitter<RightuEvents> {
     }
   }
 
-  async #announce(event: Announcement): Promise<void> {
+  async #announce(event: Announcement, news: News): Promise<void> {
     const { thread } = event;
     if (event.type === "progress") this.#lastProgress = Date.now();
-    if (thread.pending) this.#told = [...this.#told.filter((id) => id !== thread.pending!.id), thread.pending.id];
-    this.#setFocus(thread);
     const speech = this.#beginSpeech();
-    await this.#speakAll(this.#o.director.announce(event, this.#style, speech.signal), speech).catch((error) => this.#fail(error));
+    let heard = false;
+    // The talk moves to this thread only once the user can hear it.
+    const onHeard = () => {
+      heard = true;
+      if (thread.pending) this.#told = [...this.#told.filter((id) => id !== thread.pending!.id), thread.pending.id].slice(-50);
+      this.#setFocus(this.#threads.get(thread.key) ?? thread);
+    };
+    const failed = await this.#speakAll(this.#o.director.announce(event, this.#style, speech.signal), speech, onHeard).then(
+      () => false,
+      (error) => (this.#fail(error), true),
+    );
+    // Cut off before the first word, or Sarvam failed: it is still news.
+    const tries = (news.tries ?? 0) + (failed ? 1 : 0);
+    if (!heard && event.type !== "progress" && tries < 3 && !this.#news.some((item) => item.key === news.key)) {
+      this.#tell({ ...news, tries, at: failed ? Date.now() + 5000 : news.at });
+    }
+  }
+
+  /** Reads a request out before it can be answered. */
+  async #ask(card: Card): Promise<void> {
+    const news: News = { key: card.thread.key, type: card.pending.kind, at: Date.now() };
+    const event = this.#announcement(news);
+    if (!event) return this.#speak("changed");
+    this.#news = this.#news.filter((item) => item.key !== card.thread.key);
+    return this.#announce(event, news);
+  }
+
+  /** What a "yes" would answer right now. */
+  #asked(): Asked | null {
+    const card = this.#card();
+    return card && { card, heard: this.#told.includes(card.pending.id) && this.#focus === card.thread.key };
   }
 
   /** The request on screen. It is also what a spoken "yes" answers. */
@@ -534,7 +625,7 @@ export class Rightu extends Emitter<RightuEvents> {
     return this.#speech;
   }
 
-  async #speakAll(sentences: Iterable<string> | AsyncIterable<string>, speech: AbortController): Promise<void> {
+  async #speakAll(sentences: Iterable<string> | AsyncIterable<string>, speech: AbortController, onHeard?: () => void): Promise<void> {
     const lines: Promise<void>[] = [];
     let said = "";
     try {
@@ -544,8 +635,18 @@ export class Rightu extends Emitter<RightuEvents> {
         this.#said = said;
         this.#show();
         // Never talk over the user. They can still read it.
-        if (this.#muted || this.#state === "listening") continue;
-        lines.push(this.#o.voice.say(sentence, (pcm) => this.#play(pcm, speech)));
+        if (this.#state === "listening") continue;
+        if (this.#muted) {
+          onHeard?.();
+          onHeard = undefined;
+          continue;
+        }
+        const play = (pcm: Buffer) => {
+          if (!this.#play(pcm, speech)) return;
+          onHeard?.();
+          onHeard = undefined;
+        };
+        lines.push(this.#o.voice.say(sentence, play));
         lines.at(-1)!.catch(() => {});
       }
       await Promise.all(lines);
@@ -558,13 +659,14 @@ export class Rightu extends Emitter<RightuEvents> {
     }
   }
 
-  #play(pcm: Buffer, speech: AbortController): void {
-    if (speech.signal.aborted || this.#muted || this.#state === "listening") return;
+  #play(pcm: Buffer, speech: AbortController): boolean {
+    if (speech.signal.aborted || this.#muted || this.#state === "listening") return false;
     this.#playingUntil = Math.max(this.#playingUntil, Date.now()) + (pcm.length / 2 / VOICE_RATE) * 1000;
     this.#set("speaking");
     this.#time("sound");
     this.#waitingSince = 0;
     this.emit("audio", pcm);
+    return true;
   }
 
   #quiet(): void {
@@ -586,7 +688,7 @@ export class Rightu extends Emitter<RightuEvents> {
 
   /** Goes back to idle once the sound has finished playing, then looks for news. */
   #settle(): void {
-    if (this.#turn) return;
+    if (this.#turn || this.#closed) return;
     const left = this.#playingUntil - Date.now();
     if (left > 0 || this.#speech) {
       this.#set("speaking");

@@ -42,7 +42,7 @@ export async function projectTerms(projectPath: string): Promise<string[]> {
     const result: Array<{ file: string; mtime: number }> = [];
     let files: string[];
     try {
-      const { stdout } = await execFileAsync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd: projectPath, timeout: 2000, maxBuffer: 4 * 1024 * 1024 });
+      const { stdout } = await execFileAsync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd: projectPath, timeout: 2000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 });
       files = stdout.split(/\r?\n/).filter(Boolean).slice(0, 5000);
     } catch {
       files = (await walkTopTwo(projectPath)).map(item => item.file);

@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 
 export class T3Error extends Error {}
+export const T3_REFUSED = "T3 Code did not accept the access token";
 
 interface Call {
   resolve: (value: unknown) => void;
@@ -58,7 +59,7 @@ export class T3Rpc {
     }).catch(() => {
       throw new T3Error(`T3 Code is not running at ${url}`);
     });
-    if (response.status === 401 || response.status === 403) throw new T3Error("T3 Code did not accept the access token");
+    if (response.status === 401 || response.status === 403) throw new T3Error(T3_REFUSED);
     if (!response.ok) throw new T3Error(`T3 Code answered with HTTP ${response.status}`);
     const { ticket } = (await response.json()) as { ticket: string };
     const target = new URL("/ws", url.replace(/^http/, "ws"));

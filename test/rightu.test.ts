@@ -449,7 +449,6 @@ test("3. new approval becomes card and focus; two approvals are announced sequen
   connector.emitThread(t1);
   await waitFor(() => order.includes("start:t1"), 2000, "t1 announcement start");
   assert.equal(rightu.view.card?.pending.id, "ap1");
-  assert.equal(rightu.view.threads.find((t) => t.key === t1.key)?.focused, true);
 
   connector.emitThread(t2);
   await sleep(40);
@@ -459,10 +458,10 @@ test("3. new approval becomes card and focus; two approvals are announced sequen
   gate1.resolve();
   await waitFor(() => order.includes("start:t2"), 2000, "t2 announcement start");
   assert.equal(director.maxConcurrentAnnouncements, 1);
-  assert.equal(rightu.view.card?.pending.id, "ap2");
-  assert.equal(rightu.view.threads.find((t) => t.key === t2.key)?.focused, true);
 
   gate2.resolve();
+  await waitFor(() => rightu.view.card?.pending.id === "ap2", 2000, "second card");
+  assert.equal(rightu.view.threads.find((t) => t.key === t2.key)?.focused, true);
   await waitFor(() => order.includes("end:t2"), 2000, "t2 announcement end");
   await waitIdle(rightu);
 
@@ -668,7 +667,7 @@ test("9. decision with sure below 0.5 never starts, sends, redirects, stops or a
 });
 
 test("10. follow_up with allow yes while approval is on card approves first then sends", async () => {
-  const { connector, director, rightu } = setup();
+  const { connector, director, rightu, ears } = setup();
   const t1 = makeThread({
     id: "t1",
     status: "waiting",
@@ -679,7 +678,7 @@ test("10. follow_up with allow yes while approval is on card approves first then
   await waitIdle(rightu);
 
   director.nextDecision(makeDecision({ kind: "follow_up", allow: "yes", thread: t1 }));
-  await rightu.say("yes and also run the linter");
+  await holdAndRelease(rightu, ears, "yes and also run the linter");
   await waitIdle(rightu);
 
   const methods = connector.calls.map((c) => c.method);
@@ -993,4 +992,134 @@ test("21. after everything, view.state ends at idle", async () => {
 
   await waitIdle(rightu);
   assert.equal(rightu.view.state, "idle");
+});
+
+// --- Found in review. Each of these once did something the user had not asked for. ---
+
+const waiting = (id: string, pendingId: string, title = `Thread ${id}`) =>
+  makeThread({ id, title, status: "waiting", pending: { kind: "approval", id: pendingId, title: "Run a command", detail: `rm ${pendingId}` } });
+
+test("22. pressing the key while news is queued never moves the yes to an unheard request", async () => {
+  const { connector, director, rightu, ears, voice } = setup();
+  voice.onSay = async (_text, audio) => {
+    audio(Buffer.alloc(48_000 * 2)); // still talking about A when the key goes down
+  };
+  const a = makeThread({ id: "a", status: "running" });
+  connector.emitThread(a);
+  connector.emitThread({ ...a, status: "finished", lastReply: "Done. Should I run the tests?" });
+  await waitFor(() => rightu.view.state === "speaking", 2000, "news about A");
+  connector.emitThread(waiting("b", "ap-b"));
+  director.nextDecision(makeDecision({ kind: "approval", allow: "yes" }));
+  await holdAndRelease(rightu, ears, "yes");
+  assert.equal(connector.callsFor("approve").length, 0);
+  rightu.close();
+});
+
+test("23. naming another waiting thread never approves the one on screen", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const login = waiting("login", "ap-login");
+  const payments = waiting("payments", "ap-pay");
+  connector.emitThread(payments);
+  connector.emitThread(login);
+  await waitFor(() => director.announceCalls.length === 2, 2000, "both announced");
+  await waitIdle(rightu);
+  director.nextDecision(makeDecision({ kind: "approval", allow: "yes", thread: payments }));
+  await holdAndRelease(rightu, ears, "allow the payments one");
+  assert.equal(connector.callsFor("approve").length, 0);
+  assert.equal(director.announceCalls.at(-1)?.thread.id, "payments");
+  await waitIdle(rightu);
+  director.nextDecision(makeDecision({ kind: "approval", allow: "yes" }));
+  await holdAndRelease(rightu, ears, "yes");
+  assert.deepEqual(connector.callsFor("approve")[0]?.args, ["payments", "ap-pay", true]);
+});
+
+test("24. typed text can never approve anything", async () => {
+  const { connector, director, rightu } = setup();
+  connector.emitThread(waiting("a", "ap-a"));
+  await waitFor(() => director.announceCalls.length === 1, 2000, "announced");
+  await waitIdle(rightu);
+  director.nextDecision(makeDecision({ kind: "approval", allow: "yes" }));
+  await rightu.say("yes");
+  assert.equal(connector.callsFor("approve").length, 0);
+});
+
+test("25. stop also drops work that was still being written down", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const a = makeThread({ id: "a", status: "running" });
+  connector.emitThread(a);
+  rightu.focus(a.key);
+  const gate = deferred<string>();
+  director.onInstruction = () => gate.promise;
+  director.nextDecision(makeDecision({ kind: "follow_up" }));
+  const first = holdAndRelease(rightu, ears, "also add tests");
+  await waitFor(() => director.instructionCalls.length === 1, 2000, "writing");
+  director.nextDecision(makeDecision({ kind: "stop" }));
+  await holdAndRelease(rightu, ears, "stop");
+  gate.resolve("Add tests");
+  await first;
+  await sleep(20);
+  assert.equal(connector.callsFor("stop").length, 1);
+  assert.equal(connector.callsFor("send").length, 0);
+});
+
+test("26. a thread created just as stop is said is stopped too", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const gate = deferred<string>();
+  connector.handlers.start = () => gate.promise;
+  director.nextDecision(makeDecision({ kind: "new_task" }));
+  const first = holdAndRelease(rightu, ears, "add dark mode");
+  await waitFor(() => connector.callsFor("start").length === 1, 2000, "start");
+  director.nextDecision(makeDecision({ kind: "stop" }));
+  await holdAndRelease(rightu, ears, "stop");
+  gate.resolve("late");
+  await first;
+  await waitFor(() => connector.callsFor("stop").length === 1, 2000, "stop of the late thread");
+  assert.deepEqual(connector.callsFor("stop")[0]?.args, ["late"]);
+});
+
+test("27. an answer that fails to arrive can be given again", async () => {
+  const { connector, rightu } = setup();
+  const thread = makeThread({ id: "q", status: "waiting", pending: { kind: "question", id: "q1", questions: [{ id: "one", text: "Which?", options: [{ label: "A" }, { label: "B" }], multiple: false }] } });
+  connector.emitThread(thread);
+  await waitFor(() => rightu.view.card !== null, 2000, "card");
+  connector.handlers.answer = async () => {
+    throw new Error("T3 Code is not connected");
+  };
+  await rightu.pick(thread.key, "q1", ["A"]);
+  assert.match(rightu.view.problem ?? "", /not connected/);
+  assert.equal(rightu.view.card?.question?.id, "one");
+  delete connector.handlers.answer;
+  await rightu.pick(thread.key, "q1", ["A"]);
+  assert.equal(connector.callsFor("answer").length, 2);
+});
+
+test("28. news cut off before its first word is told again afterwards", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const gate = deferred<void>();
+  let calls = 0;
+  director.onAnnounce = async function* () {
+    if (++calls === 1) await gate.promise;
+    yield "Clean build wants to delete a folder.";
+  };
+  connector.emitThread(waiting("a", "ap-a"));
+  await waitFor(() => calls === 1, 2000, "first try");
+  director.nextDecision(makeDecision({ kind: "status" }));
+  const turn = holdAndRelease(rightu, ears, "what's going on?");
+  gate.resolve();
+  await turn;
+  await waitFor(() => calls === 2, 2000, "second try");
+});
+
+test("29. a failure after saying okay is said aloud", async () => {
+  const { connector, director, rightu, ears, voice } = setup();
+  const a = makeThread({ id: "a", status: "running" });
+  connector.emitThread(a);
+  rightu.focus(a.key);
+  connector.handlers.send = async () => {
+    throw new Error("T3 Code did not answer");
+  };
+  director.nextDecision(makeDecision({ kind: "follow_up" }));
+  await holdAndRelease(rightu, ears, "also add tests");
+  assert.equal(voice.sayCalls.at(-1), phrase("failed", "english"));
+  await waitIdle(rightu);
 });

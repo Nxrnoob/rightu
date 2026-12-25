@@ -14,11 +14,13 @@ const card = $("card");
 const mark = $<HTMLButtonElement>("mark");
 /** How long the last words stay on screen once nothing is happening. */
 const LINGER_MS = 12_000;
+const SETTLE_MS = 700;
 
 let view: View | null = null;
 let setup: Setup | null = null;
 let picked = new Set<string>();
-let pickedFor = "";
+let cardId = "";
+let cardSince = 0;
 let lastBusy = 0;
 let open = false;
 let micProblem = "";
@@ -41,10 +43,17 @@ function button(text: string, className: string, click: () => void): HTMLButtonE
   return element;
 }
 
-function fill(id: string, parts: (Node | null)[] | null): void {
+const drawn = new Map<string, string>();
+
+/** Redraws a section only when what it shows has changed. A redraw during a click would lose the click. */
+function fill(id: string, content: unknown, build: () => Node[]): void {
+  const now = JSON.stringify(content ?? null);
+  if (drawn.get(id) === now) return;
+  drawn.set(id, now);
+  const parts = content ? build() : [];
   const section = $(id);
-  section.hidden = !parts?.length;
-  section.replaceChildren(...(parts ?? []).filter((part) => part !== null));
+  section.hidden = !parts.length;
+  section.replaceChildren(...parts);
 }
 
 function draw(): void {
@@ -55,21 +64,23 @@ function draw(): void {
   card.dataset.look = view?.state === "idle" && asking ? "needs" : (view?.state ?? "idle");
   $("state").textContent = headline();
 
-  fill("setup", setup && (!setup.key || setup.t3 !== "connected") && (!setup.key || open || !view?.connections.length) ? drawSetup(setup) : null);
-  fill("ask", asking ? drawAsk(asking) : null);
+  const needsSetup = setup && (!setup.key || setup.t3 !== "connected") && (!setup.key || open || !view?.connections.length);
+  fill("setup", needsSetup && { key: setup!.key, t3: setup!.t3 }, () => drawSetup(setup!));
+  fill("ask", asking && { asking, picked: [...picked] }, () => drawAsk(asking!));
 
+  const heard = lively && view?.heard;
+  const said = lively && view?.said;
   const problem = micProblem || view?.problem;
-  const talk: Node[] = [];
-  if (view && lively) {
-    if (view.heard) talk.push(make("div", "label", "You"), make("p", "", view.heard));
-    if (view.said) talk.push(make("div", "label", "Rightu"), make("p", "said", view.said));
-  }
-  if (problem) talk.push(make("p", "problem", problem));
-  fill("talk", talk);
+  fill("talk", (heard || said || problem) && { heard, said, problem }, () => {
+    const parts: Node[] = [];
+    if (heard) parts.push(make("div", "label", "You"), make("p", "", heard));
+    if (said) parts.push(make("div", "label", "Rightu"), make("p", "said", said));
+    if (problem) parts.push(make("p", "problem", problem));
+    return parts;
+  });
 
-  const threads = view?.threads ?? [];
-  const shown = lively || asking ? threads.slice(0, open ? 8 : 4) : [];
-  fill("threads", shown.length ? shown.map(drawThread) : null);
+  const shown = lively || asking ? (view?.threads ?? []).slice(0, open ? 8 : 4) : [];
+  fill("threads", shown.length > 0 && shown, () => shown.map(drawThread));
   requestAnimationFrame(() => app.send("height", Math.ceil(card.getBoundingClientRect().height) + 12));
 }
 
@@ -87,19 +98,22 @@ function headline(): string {
 }
 
 function drawAsk({ thread, pending, question }: Card): Node[] {
+  const id = pending.id + (question?.id ?? "");
+  if (cardId !== id) (cardId = id), (cardSince = Date.now()), (picked = new Set());
+  /** A click meant for the request that was here a moment ago must not count for this one. */
+  const settled = (act: () => void) => () => void (Date.now() - cardSince > SETTLE_MS && act());
   const parts: Node[] = [make("div", "label", `${thread.app}, ${thread.title}`)];
   if (pending.kind === "approval") {
     parts.push(make("p", "", `${pending.title}?`));
     if (pending.detail) parts.push(make("code", "", pending.detail));
     const row = make("div", "buttons");
     row.append(
-      button("Yes", "yes", () => app.send("approve", thread.key, pending.id, true)),
-      button("No", "no", () => app.send("approve", thread.key, pending.id, false)),
+      button("Yes", "yes", settled(() => app.send("approve", thread.key, pending.id, true))),
+      button("No", "no", settled(() => app.send("approve", thread.key, pending.id, false))),
       make("span", "label", "or just say it"),
     );
     parts.push(row);
   } else if (question) {
-    if (pickedFor !== pending.id + question.id) (pickedFor = pending.id + question.id), (picked = new Set());
     parts.push(make("p", "", question.text));
     question.options.forEach((option, i) => {
       const row = make("button", "option");
@@ -108,11 +122,11 @@ function drawAsk({ thread, pending, question }: Card): Node[] {
       row.ariaChecked = String(picked.has(option.label));
       row.title = option.description ?? "";
       row.append(make("span", "box"), make("span", "", `${i + 1} ${option.label}`));
-      row.onclick = () => {
+      row.onclick = settled(() => {
         if (!question.multiple) return app.send("pick", thread.key, pending.id, [option.label]);
         if (!picked.delete(option.label)) picked.add(option.label);
         draw();
-      };
+      });
       parts.push(row);
     });
     if (question.multiple && picked.size) parts.push(button("Send", "yes", () => app.send("pick", thread.key, pending.id, [...picked])));
@@ -131,9 +145,6 @@ function drawThread(thread: View["threads"][number]): Node {
 
 function drawSetup(now: Setup): Node[] {
   if (!now.key) {
-    // Kept while typing, so a redraw does not clear it.
-    const old = $("setup").querySelector("input");
-    if (old) return [...$("setup").childNodes];
     const input = make("input");
     input.type = "password";
     input.placeholder = "Sarvam API key";

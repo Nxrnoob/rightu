@@ -138,7 +138,12 @@ export class T3CodeConnector extends Emitter<ConnectorEvents> implements Connect
   }
 
   async stop(threadId: string): Promise<void> {
-    const runId = this.#raw.get(threadId)?.activeRunId;
+    // A thread that is only just starting gets its run a moment later.
+    let runId = this.#raw.get(threadId)?.activeRunId;
+    for (let i = 0; !runId && i < 30 && BUSY.has(this.#raw.get(threadId)?.status ?? "queued"); i++) {
+      await wait(100);
+      runId = this.#raw.get(threadId)?.activeRunId;
+    }
     if (runId) await this.#live().command({ type: "run.interrupt", threadId, runId, reason: "Stopped by voice" });
   }
 
@@ -188,8 +193,10 @@ export class T3CodeConnector extends Emitter<ConnectorEvents> implements Connect
 
   #reconnect(delay: number): void {
     this.#retry = setTimeout(() => {
-      this.#open().catch(() => {
-        if (!this.#closing) this.#reconnect(Math.min(delay * 2, 30_000));
+      this.#open().catch((error: Error) => {
+        if (this.#closing) return;
+        this.emit("connection", false, error.message);
+        this.#reconnect(Math.min(delay * 2, 30_000));
       });
     }, delay);
   }
@@ -199,6 +206,8 @@ export class T3CodeConnector extends Emitter<ConnectorEvents> implements Connect
       for (const project of value.snapshot.projects) this.#projects.set(project.id, project);
       // A second, empty snapshot can arrive. It must not wipe what is known, so this only adds.
       for (const thread of value.snapshot.threads) this.#change(thread);
+      const listed = new Set(value.snapshot.threads.map((thread) => thread.id));
+      if (listed.size) for (const id of this.#sent.keys()) if (!listed.has(id)) this.#forget(id);
     } else if ("project" in value && value.project) {
       this.#projects.set(value.project.id, value.project);
     } else if ("thread" in value && value.thread) {
@@ -258,11 +267,20 @@ export class T3CodeConnector extends Emitter<ConnectorEvents> implements Connect
     }
     const known = this.#pending.get(raw.id);
     if (known?.id === request.id) return known;
-    const projection = await this.#live().call<Projection>("orchestration.getThreadProjection", { threadId: raw.id, fields: ["turnItems"] });
-    const item = projection.turnItems?.find((entry) => entry.requestId === request.id);
-    const pending = toPending(request, item);
-    this.#pending.set(raw.id, pending);
-    return pending;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      if (attempt) await wait(300);
+      if (this.#raw.get(raw.id)?.pendingRuntimeRequest?.id !== request.id) return null;
+      const projection = await this.#live()
+        .call<Projection>("orchestration.getThreadProjection", { threadId: raw.id, fields: ["turnItems"] })
+        .catch(() => null);
+      // The details can arrive a moment after the request itself.
+      const item = projection?.turnItems?.find((entry) => entry.requestId === request.id);
+      if (!item) continue;
+      const pending = toPending(request, item);
+      this.#pending.set(raw.id, pending);
+      return pending;
+    }
+    return { kind: "approval", id: request.id, title: "Do something T3 Code did not describe", detail: "Look at the thread in T3 Code before you allow this." };
   }
 
   /** Only a thread that ends while Rightu is watching needs its reply. Older ones are looked up when asked about. */
@@ -270,7 +288,7 @@ export class T3CodeConnector extends Emitter<ConnectorEvents> implements Connect
     const known = this.#replies.get(raw.id);
     if (status !== "finished" || !before || (before.status === "finished" && !known)) return known?.text ?? null;
     if (known && known.runId === raw.latestRunId) return known.text;
-    const text = await this.lastReply(raw.id);
+    const text = await this.lastReply(raw.id).catch(() => null);
     this.#replies.set(raw.id, { runId: raw.latestRunId, text });
     return text;
   }
@@ -327,6 +345,8 @@ export class T3CodeConnector extends Emitter<ConnectorEvents> implements Connect
     await this.#live().command({ type: "runtime-request.respond", threadId, requestId, ...body });
   }
 }
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function statusOf(raw: T3Thread, pending: Pending | null): ThreadStatus {
   if (pending) return "waiting";

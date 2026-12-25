@@ -18,6 +18,7 @@ const LINES = {
   whichThread: ["कौन सा thread?", "Which thread?"],
   whichProject: ["कौन से project में?", "Which project?"],
   noProject: ["पहले coding app में एक project खोलो।", "Open a project in your coding app first."],
+  failed: ["वो नहीं हो पाया।", "That didn't go through."],
   changed: ["वो request अब नहीं है।", "That request is already gone."],
   notConnected: ["Coding app से connection नहीं है।", "I'm not connected to your coding app."],
 } as const satisfies Record<string, readonly [string, string]>;

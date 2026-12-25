@@ -47,6 +47,7 @@ section { border-top: 1.5px solid var(--line); padding: 10px 16px 12px; }
 .label + p { margin-bottom: 8px; }
 section > :last-child { margin-bottom: 0; }
 p { overflow-wrap: anywhere; }
+p + .button { margin-top: 10px; }
 .said { color: var(--orange); }
 .problem { color: var(--red); }
 #talk { max-height: 220px; overflow-y: auto; }

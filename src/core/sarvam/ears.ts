@@ -30,6 +30,7 @@ export interface EarsOptions {
 export class Ears {
   #options: EarsOptions;
   #ws: WebSocket | null = null;
+  #connecting: WebSocket | null = null;
   #ready: Promise<void> | null = null;
   #ping: NodeJS.Timeout | undefined;
   #turn: Turn | null = null;
@@ -101,9 +102,11 @@ export class Ears {
 
   #drop(): void {
     clearInterval(this.#ping);
-    this.#ws?.close();
+    const sockets = [this.#ws, this.#connecting];
     this.#ws = null;
+    this.#connecting = null;
     this.#ready = null;
+    for (const ws of sockets) ws?.close();
     this.#held = [];
   }
 
@@ -133,6 +136,7 @@ export class Ears {
     if (this.#terms.length) query.set("keyterms", JSON.stringify(this.#terms));
     this.#sentTerms = JSON.stringify(this.#terms);
     const ws = openSocket(`${URL_BASE}?${query}`, this.#options.key);
+    this.#connecting = ws;
     await new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => (reject(new SarvamError("Can't reach Sarvam. Check the internet connection.", 0)), ws.close()), 8000);
       ws.onmessage = (event) => {
@@ -155,6 +159,8 @@ export class Ears {
         this.#fail(error);
       };
     });
+    if (this.#connecting !== ws) return ws.close(); // dropped while it was opening
+    this.#connecting = null;
     this.#ws = ws;
     this.#ping = setInterval(() => ws.readyState === WebSocket.OPEN && ws.send('{"event":"ping"}'), KEEP_ALIVE_MS);
     for (const text of this.#held.splice(0)) ws.send(text);

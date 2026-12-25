@@ -23,11 +23,28 @@ export interface OpenCodeConnectorOptions {
   model?: OpenCodeModel;
 }
 
+type FormFieldType = "string" | "number" | "integer" | "boolean" | "multiselect" | "external";
+type FormValue = string | number | boolean | string[];
+
+interface FormFieldSpec {
+  key: string;
+  type: FormFieldType;
+  options: Array<{ value: string; label: string; description?: string }>;
+  custom: boolean;
+}
+
+interface ParsedForm {
+  pending: Extract<Pending, { kind: "question" }>;
+  fields: FormFieldSpec[];
+}
+
 interface ThreadState {
   thread: Thread;
+  directory: string;
   pendingQueue: Pending[];
+  forms: Map<string, FormFieldSpec[]>;
   shellIds: Set<string>;
-  /** Held back from progress until we know another block or tool call follows it. */
+  /** Held back from progress until another text block, tool call, or prompt interaction follows. */
   unflushedText: string | null;
 }
 
@@ -39,6 +56,7 @@ interface RunWaiter {
 const BACKOFF_INITIAL_MS = 1000;
 const BACKOFF_MAX_MS = 30_000;
 const REDIRECT_WAIT_MS = 5000;
+const RECENT_SESSION_LIMIT = 50;
 
 export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Connector {
   readonly agent = "opencode" as const;
@@ -51,6 +69,7 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
 
   #projects: Project[] = [];
   #states = new Map<string, ThreadState>();
+  #shellToSession = new Map<string, string>();
   #emittedSnapshots = new Map<string, string>();
   #runWaiters = new Map<string, Set<RunWaiter>>();
 
@@ -62,43 +81,20 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
   constructor(options: OpenCodeConnectorOptions) {
     super();
     this.#baseUrl = options.url.replace(/\/+$/, "");
-    const username = options.username ?? "opencode";
-    const token = Buffer.from(`${username}:${options.password}`).toString("base64");
+    const token = Buffer.from(`${options.username ?? "opencode"}:${options.password}`).toString("base64");
     this.#authHeader = `Basic ${token}`;
     this.#model = options.model;
-
-    const secrets = [options.password, encodeURIComponent(options.password), token];
-    this.#secrets = [...new Set(secrets.filter((s) => s.length > 0))].sort(
-      (a, b) => b.length - a.length,
-    );
+    this.#secrets = [...new Set([options.password, encodeURIComponent(options.password), token].filter(Boolean))]
+      .sort((a, b) => b.length - a.length);
   }
 
   async connect(): Promise<void> {
-    if (this.#closed) {
-      throw new Error("OpenCode connector is closed");
-    }
-
-    const res = await this.#openEventStream();
-    try {
-      await this.#reloadState();
-    } catch (error) {
-      this.#streamAbort?.abort();
-      this.#streamAbort = null;
-      throw error;
-    }
-
-    if (this.#closed) {
-      this.#streamAbort?.abort();
-      this.#streamAbort = null;
-      return;
-    }
-
+    if (this.#closed) throw new Error("OpenCode connector is closed");
+    const { res } = await this.#openAndReload();
+    if (!res) return;
     this.#backoffMs = BACKOFF_INITIAL_MS;
     this.emit("connection", true);
-    for (const state of this.#states.values()) {
-      this.#emitThread(state, true);
-    }
-
+    for (const state of this.#states.values()) this.#emitThread(state, true, false);
     this.#consumeEventStream(res);
   }
 
@@ -113,9 +109,7 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
       this.#streamAbort = null;
     }
     for (const waiters of this.#runWaiters.values()) {
-      for (const waiter of waiters) {
-        waiter.resolve();
-      }
+      for (const waiter of waiters) waiter.resolve();
     }
     this.#runWaiters.clear();
   }
@@ -126,9 +120,7 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
 
   async start(input: { projectId: string; title: string; text: string }): Promise<string> {
     const project = this.#projects.find((p) => p.id === input.projectId);
-    if (!project) {
-      throw new Error(`Unknown project id: ${input.projectId}`);
-    }
+    if (!project) throw new Error(`Unknown project id: ${input.projectId}`);
 
     const body: Record<string, unknown> = {
       title: input.title,
@@ -138,24 +130,13 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
         { action: "bash", resource: "*", effect: "ask" },
       ],
     };
-    if (this.#model) {
-      body.model = { providerID: this.#model.providerID, id: this.#model.id };
-    }
+    if (this.#model) body.model = { providerID: this.#model.providerID, id: this.#model.id };
 
-    const created = unwrapData(await this.#requestJson("POST", "/api/session", body));
-    const sessionId = isRecord(created) ? asString(created.id) : null;
-    if (!sessionId) {
-      throw new Error("OpenCode did not return a session id");
-    }
+    const res = await this.#requestJson("POST", "/api/session", body);
+    const sessionId = isRecord(res) && isRecord(res.data) ? asString(res.data.id) : null;
+    if (!sessionId) throw new Error("OpenCode did not return a session id");
 
-    const state = this.#ensureState(sessionId, {
-      title: input.title,
-      projectId: project.id,
-      projectName: project.name,
-      status: "running",
-      lastReply: null,
-      lastError: null,
-    });
+    const state = this.#ensureState(sessionId, project.path, project.id, input.title);
     state.unflushedText = null;
     state.thread.status = "running";
     state.thread.lastError = null;
@@ -167,18 +148,15 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
       });
     } catch (error) {
       state.thread.status = "failed";
-      state.thread.lastError = this.#errorMessage(error);
+      state.thread.lastError = this.#redact(rawErrorText(error));
       this.#emitThread(state);
       throw error;
     }
-
     return sessionId;
   }
 
   async send(threadId: string, text: string): Promise<void> {
-    await this.#requestJson("POST", `/api/session/${encodeURIComponent(threadId)}/prompt`, {
-      text,
-    });
+    await this.#requestJson("POST", `/api/session/${encodeURIComponent(threadId)}/prompt`, { text });
     const state = this.#states.get(threadId);
     if (state && state.thread.status !== "waiting") {
       state.unflushedText = null;
@@ -189,22 +167,24 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
   }
 
   async redirect(threadId: string, text: string): Promise<void> {
-    const state = this.#states.get(threadId);
-    const shouldWait =
-      state === undefined || state.thread.status === "running" || state.thread.status === "waiting";
-    const ended = shouldWait ? this.#waitForRunEnd(threadId, REDIRECT_WAIT_MS) : null;
+    const status = this.#states.get(threadId)?.thread.status;
+    const ended =
+      status === undefined || status === "running" || status === "waiting"
+        ? this.#waitForRunEnd(threadId, REDIRECT_WAIT_MS)
+        : null;
 
+    let result: unknown;
     try {
-      await this.#requestJson("POST", `/api/session/${encodeURIComponent(threadId)}/interrupt`);
+      result = await this.#requestJson("POST", `/api/session/${encodeURIComponent(threadId)}/interrupt`);
     } catch (error) {
       ended?.cancel();
       throw error;
     }
 
     if (ended) {
-      await ended.promise;
+      if (isRecord(result) && result.interrupted === false) ended.cancel();
+      else await ended.promise;
     }
-
     await this.send(threadId, text);
   }
 
@@ -214,28 +194,39 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
   }
 
   async approve(threadId: string, pendingId: string, allow: boolean): Promise<void> {
+    this.#mustBeWaiting(threadId, pendingId);
     await this.#requestJson(
       "POST",
       `/api/session/${encodeURIComponent(threadId)}/permission/${encodeURIComponent(pendingId)}/reply`,
-      { decision: allow ? "once" : "reject" },
+      // With a message, a "no" lets the agent carry on another way. Without one, it ends the run.
+      allow ? { decision: "once" } : { decision: "reject", message: "The user did not allow this. Do not try it again." },
     );
     this.#resolvePending(threadId, pendingId);
   }
 
   async answer(threadId: string, pendingId: string, answers: Answers): Promise<void> {
-    const res = await this.#fetch(
+    this.#mustBeWaiting(threadId, pendingId);
+    let fields = this.#states.get(threadId)?.forms.get(pendingId);
+    if (!fields) {
+      const raw = await this.#requestJson(
+        "GET",
+        `/api/session/${encodeURIComponent(threadId)}/form/${encodeURIComponent(pendingId)}`,
+      );
+      const parsed = isRecord(raw) && isRecord(raw.data) ? parseQuestionForm(raw.data) : null;
+      if (!parsed) throw new Error(`Form ${pendingId} not found or is not a question form`);
+      fields = parsed.fields;
+    }
+
+    await this.#requestJson(
       "POST",
-      `/api/session/${encodeURIComponent(threadId)}/question/${encodeURIComponent(pendingId)}/reply`,
-      { answers },
+      `/api/session/${encodeURIComponent(threadId)}/form/${encodeURIComponent(pendingId)}/reply`,
+      { answer: buildFormAnswer(fields, answers) },
     );
-    const text = await res.text();
-    if (res.status === 404 || res.status === 405 || res.status === 501) {
-      throw new Error("OpenCode server does not support answering questions");
-    }
-    if (!res.ok) {
-      throw new Error(this.#httpErrorMessage("POST", `/api/session/${threadId}/question/${pendingId}/reply`, res.status, text));
-    }
     this.#resolvePending(threadId, pendingId);
+  }
+
+  #mustBeWaiting(threadId: string, pendingId: string): void {
+    if (this.#states.get(threadId)?.thread.pending?.id !== pendingId) throw new Error("That request is no longer waiting");
   }
 
   async lastReply(threadId: string): Promise<string | null> {
@@ -244,26 +235,32 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
       return state.thread.lastReply;
     }
 
-    // Fallback endpoint (not shown in reference/). Treat missing endpoint as no reply.
-    const res = await this.#fetch(
-      "GET",
-      `/api/session/${encodeURIComponent(threadId)}/message`,
-    );
-    const text = await res.text();
-    if (res.status === 404 || res.status === 405 || res.status === 501) {
-      return null;
-    }
-    if (!res.ok) {
-      throw new Error(this.#httpErrorMessage("GET", `/api/session/${threadId}/message`, res.status, text));
-    }
-
-    const parsed = parseJson(text);
-    const reply = extractLastAssistantText(unwrapData(parsed));
+    const path = `/api/session/${encodeURIComponent(threadId)}/message?type=assistant&order=desc&limit=10`;
+    const messages = await this.#fetchDataArray(path);
+    const reply = extractLastAssistantText(messages);
     if (reply !== null && state) {
       state.thread.lastReply = reply;
       this.#emitThread(state);
     }
     return reply;
+  }
+
+  async #openAndReload(): Promise<{ res: Response | null; changed: ThreadState[]; goneIds: string[] }> {
+    const res = await this.#openEventStream();
+    let reloaded: { changed: ThreadState[]; goneIds: string[] };
+    try {
+      reloaded = await this.#reloadState();
+    } catch (error) {
+      this.#streamAbort?.abort();
+      this.#streamAbort = null;
+      throw error;
+    }
+    if (this.#closed) {
+      this.#streamAbort?.abort();
+      this.#streamAbort = null;
+      return { res: null, changed: [], goneIds: [] };
+    }
+    return { res, ...reloaded };
   }
 
   async #openEventStream(): Promise<Response> {
@@ -274,31 +271,23 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
     let res: Response;
     try {
       res = await fetch(`${this.#baseUrl}/api/event`, {
-        method: "GET",
-        headers: {
-          accept: "text/event-stream",
-          authorization: this.#authHeader,
-        },
+        headers: { accept: "text/event-stream", authorization: this.#authHeader },
         signal: ac.signal,
       });
     } catch (error) {
       throw new Error(this.#redact(`Failed to connect to OpenCode event stream: ${rawErrorText(error)}`));
     }
-
     if (!res.ok) {
       const body = await res.text().catch(() => "");
       throw new Error(this.#httpErrorMessage("GET", "/api/event", res.status, body));
     }
-    if (!res.body) {
-      throw new Error("OpenCode event stream returned an empty body");
-    }
+    if (!res.body) throw new Error("OpenCode event stream returned an empty body");
     return res;
   }
 
   #consumeEventStream(res: Response): void {
     const body = res.body;
     if (!body) return;
-
     void (async () => {
       let dropReason = "Event stream closed";
       try {
@@ -306,9 +295,7 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
         let buffer = "";
         for await (const chunk of body) {
           if (this.#closed) return;
-          buffer += decoder.decode(chunk, { stream: true });
-          // Normalize CRLF if a proxy or server emits it.
-          buffer = buffer.replace(/\r\n/g, "\n");
+          buffer = (buffer + decoder.decode(chunk, { stream: true })).replace(/\r\n/g, "\n");
           let sep: number;
           while ((sep = buffer.indexOf("\n\n")) >= 0) {
             const frame = buffer.slice(0, sep);
@@ -318,28 +305,18 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
               .filter((line) => line.startsWith("data:"))
               .map((line) => (line.startsWith("data: ") ? line.slice(6) : line.slice(5)))
               .join("\n");
-            if (!data) continue;
-            const parsed = parseJson(data);
-            if (isRecord(parsed)) {
-              this.#handleEvent(parsed);
-            }
+            const parsed = data ? parseJson(data) : null;
+            if (isRecord(parsed)) this.#handleEvent(parsed);
           }
         }
       } catch (error) {
-        if (this.#closed || (error instanceof Error && error.name === "AbortError")) {
-          return;
-        }
-        dropReason = this.#errorMessage(error);
+        if (this.#closed || (error instanceof Error && error.name === "AbortError")) return;
+        dropReason = this.#redact(rawErrorText(error));
       }
-
       if (this.#closed) return;
-      this.#handleDisconnect(dropReason);
+      this.emit("connection", false, this.#redact(dropReason));
+      this.#scheduleReconnect();
     })();
-  }
-
-  #handleDisconnect(reason: string): void {
-    this.emit("connection", false, this.#redact(reason));
-    this.#scheduleReconnect();
   }
 
   #scheduleReconnect(): void {
@@ -355,231 +332,254 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
   async #reconnect(): Promise<void> {
     if (this.#closed) return;
     try {
-      const res = await this.#openEventStream();
-      let reloaded: { changed: ThreadState[]; goneIds: string[] };
-      try {
-        reloaded = await this.#reloadState();
-      } catch (error) {
-        this.#streamAbort?.abort();
-        this.#streamAbort = null;
-        throw error;
-      }
-      if (this.#closed) {
-        this.#streamAbort?.abort();
-        this.#streamAbort = null;
-        return;
-      }
+      const { res, changed, goneIds } = await this.#openAndReload();
+      if (!res) return;
       this.#backoffMs = BACKOFF_INITIAL_MS;
       this.emit("connection", true);
-      for (const state of reloaded.changed) {
-        this.#emitThread(state);
-      }
-      for (const id of reloaded.goneIds) {
-        this.emit("gone", this.#threadKey(id));
-      }
+      for (const state of changed) this.#emitThread(state, false, false);
+      for (const id of goneIds) this.emit("gone", `${this.agent}:${id}`);
       this.#consumeEventStream(res);
     } catch {
-      if (!this.#closed) {
-        this.#scheduleReconnect();
-      }
+      if (!this.#closed) this.#scheduleReconnect();
     }
   }
 
   async #reloadState(): Promise<{ changed: ThreadState[]; goneIds: string[] }> {
-    const [projectsRaw, sessionsRaw] = await Promise.all([
+    const [projectsRaw, sessionsRaw, activeRaw] = await Promise.all([
       this.#requestJson("GET", "/api/project"),
-      this.#requestJson("GET", "/api/session"),
+      this.#requestJson("GET", `/api/session?limit=${RECENT_SESSION_LIMIT}&order=desc`),
+      this.#requestJson("GET", "/api/session/active"),
     ]);
 
-    this.#projects = asArray(unwrapData(projectsRaw))
-      .map(parseProject)
-      .filter((p): p is Project => p !== null);
+    const projects: Project[] = [];
+    const byId = new Map<string, Project>();
+    const byPath = new Map<string, Project>();
+    for (const raw of asArray(projectsRaw)) {
+      const project = parseProject(raw);
+      if (!project) continue;
+      projects.push(project);
+      byId.set(project.id, project);
+      byPath.set(normalizeDir(project.path), project);
+    }
 
-    const sessions = asArray(unwrapData(sessionsRaw));
-    const seenIds = new Set<string>();
-    const changed: ThreadState[] = [];
+    const sessions = isRecord(sessionsRaw) ? asArray(sessionsRaw.data).filter(isRecord) : [];
+    for (const raw of sessions) {
+      const dir = sessionDirectory(raw);
+      const pid = asString(raw.projectID);
+      if (!dir || (pid && byId.has(pid)) || byPath.has(normalizeDir(dir))) continue;
+      const fallback: Project = { id: dir, name: baseName(dir), path: dir };
+      projects.push(fallback);
+      byPath.set(normalizeDir(dir), fallback);
+    }
+    this.#projects = projects;
 
-    await Promise.all(
-      sessions.map(async (raw) => {
-        if (!isRecord(raw)) return;
+    const activeIds = new Set(
+      isRecord(activeRaw) && isRecord(activeRaw.data) ? Object.keys(activeRaw.data) : [],
+    );
+
+    const uniqueDirs = [...new Set(sessions.map(sessionDirectory).filter(Boolean))];
+    const permsBySession = new Map<string, Pending[]>();
+    const formsBySession = new Map<string, ParsedForm[]>();
+
+    await Promise.all([
+      ...uniqueDirs.map(async (dir) => {
+        const items = await this.#fetchDataArray(
+          `/api/permission/request?location[directory]=${encodeURIComponent(dir)}`,
+        );
+        for (const item of items) {
+          if (!isRecord(item)) continue;
+          const sid = asString(item.sessionID);
+          const pending = parseApproval(item);
+          if (!sid || !pending) continue;
+          const list = permsBySession.get(sid) ?? [];
+          list.push(pending);
+          permsBySession.set(sid, list);
+        }
+      }),
+      ...sessions.map(async (raw) => {
         const id = asString(raw.id);
         if (!id) return;
-        seenIds.add(id);
-
-        const dir = extractDirectory(raw);
-        const project = this.#findProject(asString(raw.projectID) ?? asString(raw.projectId), dir);
-        const existing = this.#states.get(id);
-        const title = asString(raw.title) ?? existing?.thread.title ?? "Untitled";
-        const rawStatus = parseStatus(raw.status ?? raw.state);
-        const permissions = await this.#fetchPendingPermissions(id);
-        const errorText = extractErrorText(raw.error);
-
-        const inlineReply = extractInlineReply(raw);
-        const state = this.#ensureState(id, {
-          title,
-          projectId: project?.id ?? dir,
-          projectName: project?.name ?? (dir ? baseName(dir) : "Unknown"),
-          status: rawStatus ?? existing?.thread.status ?? "idle",
-          lastReply: inlineReply ?? existing?.thread.lastReply ?? null,
-          lastError: errorText ? this.#redact(errorText) : existing?.thread.lastError ?? null,
-        });
-
-        state.thread.title = title;
-        if (inlineReply !== null) state.thread.lastReply = inlineReply;
-        if (errorText !== null) state.thread.lastError = this.#redact(errorText);
-        if (project) {
-          state.thread.projectId = project.id;
-          state.thread.projectName = project.name;
-        } else if (dir) {
-          state.thread.projectId = dir;
-          state.thread.projectName = baseName(dir);
-        }
-
-        // Preserve any non-approval question pending items when reloading permissions.
-        const questions = state.pendingQueue.filter((item) => item.kind === "question");
-        state.pendingQueue = [...permissions, ...questions];
-        state.thread.pending = state.pendingQueue[0] ?? null;
-
-        if (state.pendingQueue.length > 0) {
-          state.thread.status = "waiting";
-        } else if (rawStatus !== null) {
-          state.thread.status = rawStatus;
-        } else if (state.thread.status === "waiting") {
-          state.thread.status = "running";
-        }
-
-        changed.push(state);
+        const items = await this.#fetchDataArray(`/api/session/${encodeURIComponent(id)}/form`);
+        const forms = items.map(parseQuestionForm).filter((f): f is ParsedForm => f !== null);
+        if (forms.length > 0) formsBySession.set(id, forms);
       }),
-    );
+    ]);
+
+    const seenIds = new Set<string>();
+    const changed: ThreadState[] = [];
+    for (const raw of sessions) {
+      const id = asString(raw.id);
+      if (!id) continue;
+      seenIds.add(id);
+
+      const dir = sessionDirectory(raw);
+      const pid = asString(raw.projectID);
+      const project = (pid ? byId.get(pid) : undefined) ?? (dir ? byPath.get(normalizeDir(dir)) : undefined);
+      const state = this.#ensureState(id, dir, pid, nonEmpty(raw.title));
+
+      state.thread.title = nonEmpty(raw.title) ?? state.thread.title;
+      if (isRecord(raw.time) && typeof raw.time.updated === "number") {
+        state.thread.updatedAt = raw.time.updated;
+      }
+      if (project) {
+        state.thread.projectId = project.id;
+        state.thread.projectName = project.name;
+      }
+      if (dir) state.directory = dir;
+
+      const perms = permsBySession.get(id) ?? [];
+      const forms = formsBySession.get(id) ?? [];
+      state.forms.clear();
+      for (const form of forms) state.forms.set(form.pending.id, form.fields);
+      state.pendingQueue = [...perms, ...forms.map((f) => f.pending)];
+      state.thread.pending = state.pendingQueue[0] ?? null;
+      state.thread.status =
+        state.pendingQueue.length > 0
+          ? "waiting"
+          : activeIds.has(id)
+            ? "running"
+            : parseOutcome(raw.outcome);
+      changed.push(state);
+    }
 
     const goneIds: string[] = [];
     for (const id of [...this.#states.keys()]) {
       if (!seenIds.has(id)) {
-        this.#states.delete(id);
-        this.#emittedSnapshots.delete(id);
+        this.#removeSession(id);
         goneIds.push(id);
       }
     }
-
     return { changed, goneIds };
   }
 
-  async #fetchPendingPermissions(sessionId: string): Promise<Pending[]> {
-    const res = await this.#fetch(
-      "GET",
-      `/api/session/${encodeURIComponent(sessionId)}/permission`,
-    );
+  async #fetchDataArray(path: string): Promise<unknown[]> {
+    const res = await this.#fetch("GET", path);
     const text = await res.text();
     if (res.status === 404) return [];
-    if (!res.ok) {
-      throw new Error(
-        this.#httpErrorMessage("GET", `/api/session/${sessionId}/permission`, res.status, text),
-      );
-    }
+    if (!res.ok) throw new Error(this.#httpErrorMessage("GET", path, res.status, text));
     const parsed = parseJson(text);
-    return asArray(unwrapData(parsed))
-      .map(parseApproval)
-      .filter((p): p is Pending => p !== null);
+    return isRecord(parsed) ? asArray(parsed.data) : [];
   }
 
   async #stopSessionShells(threadId: string): Promise<void> {
-    const shellIds = new Set<string>(this.#states.get(threadId)?.shellIds ?? []);
+    const state = this.#states.get(threadId);
+    const shellIds = new Set<string>(state?.shellIds ?? []);
+    const dir = state?.directory ?? "";
+    const query = dir ? `?location[directory]=${encodeURIComponent(dir)}` : "";
 
-    // GET /api/shell is unconfirmed; ignore if unsupported by the server.
-    const res = await this.#fetch("GET", "/api/shell");
-    if (res.ok) {
-      const text = await res.text();
-      for (const item of asArray(unwrapData(parseJson(text)))) {
-        if (!isRecord(item)) continue;
-        const owner = asString(item.sessionID) ?? asString(item.sessionId);
-        const shellId = asString(item.id) ?? asString(item.shellID) ?? asString(item.shellId);
-        if (owner === threadId && shellId) {
-          shellIds.add(shellId);
-        }
+    const listRes = await this.#fetch("GET", `/api/shell${query}`);
+    if (listRes.ok) {
+      const parsed = parseJson(await listRes.text());
+      const shells = isRecord(parsed) ? asArray(parsed.data) : [];
+      for (const item of shells) {
+        if (!isRecord(item) || item.status !== "running") continue;
+        const owner = isRecord(item.metadata) ? asString(item.metadata.sessionID) : null;
+        const shellId = asString(item.id);
+        if (owner === threadId && shellId) shellIds.add(shellId);
       }
     }
 
     await Promise.all(
       [...shellIds].map(async (shellId) => {
-        const del = await this.#fetch("DELETE", `/api/shell/${encodeURIComponent(shellId)}`);
+        const path = `/api/shell/${encodeURIComponent(shellId)}${query}`;
+        const del = await this.#fetch("DELETE", path);
         if (!del.ok && del.status !== 404) {
-          const text = await del.text().catch(() => "");
-          throw new Error(this.#httpErrorMessage("DELETE", `/api/shell/${shellId}`, del.status, text));
+          throw new Error(this.#httpErrorMessage("DELETE", path, del.status, await del.text().catch(() => "")));
         }
+        this.#unregisterShell(shellId);
       }),
     );
-
-    this.#states.get(threadId)?.shellIds.clear();
   }
 
   #handleEvent(event: Record<string, unknown>): void {
     const type = asString(event.type);
     if (!type) return;
-
     const data = isRecord(event.data) ? event.data : {};
-    const sessionId = asString(data.sessionID) ?? asString(data.sessionId);
-    if (!sessionId) return;
+    const eventDir = isRecord(event.location) ? asString(event.location.directory) ?? "" : "";
 
-    const dir = isRecord(event.location) ? asString(event.location.directory) : null;
-    const state = this.#ensureState(sessionId, {
-      title: asString(data.title) ?? "Untitled",
-      projectId: this.#findProject(null, dir)?.id ?? dir ?? "",
-      projectName: this.#findProject(null, dir)?.name ?? (dir ? baseName(dir) : ""),
-      status: "idle",
-      lastReply: null,
-      lastError: null,
-    });
+    // shell.created nests sessionID in data.info.metadata; shell.exited/deleted carry only data.id.
+    if (type === "shell.created") {
+      const info = isRecord(data.info) ? data.info : null;
+      const shellId = info ? asString(info.id) : null;
+      const sid = info && isRecord(info.metadata) ? asString(info.metadata.sessionID) : null;
+      if (shellId && sid && info?.status === "running") this.#registerShell(sid, shellId);
+      return;
+    }
+    if (type === "shell.exited" || type === "shell.deleted") {
+      const shellId = asString(data.id);
+      if (shellId) this.#unregisterShell(shellId);
+      return;
+    }
 
-    this.#trackShell(state, type, data);
+    // form.created nests sessionID inside data.form.
+    if (type === "form.created") {
+      const formRaw = isRecord(data.form) ? data.form : null;
+      const sid = formRaw ? asString(formRaw.sessionID) : null;
+      const parsed = formRaw ? parseQuestionForm(formRaw) : null;
+      if (!sid || !parsed) return;
+      const state = this.#ensureState(sid, eventDir, null, null);
+      state.forms.set(parsed.pending.id, parsed.fields);
+      this.#flushProgress(state);
+      this.#addPending(state, parsed.pending);
+      return;
+    }
+
+    const sessionID = asString(data.sessionID);
+    if (!sessionID) return;
+
+    const dir = sessionDirectory(data) || eventDir;
+    const projectID = asString(data.projectID);
+    const title = nonEmpty(data.title);
+    const state = this.#ensureState(sessionID, dir, projectID, title);
 
     switch (type) {
       case "session.created": {
-        const title = asString(data.title);
         if (title) state.thread.title = title;
         if (dir) {
-          const project = this.#findProject(null, dir);
-          state.thread.projectId = project?.id ?? dir;
-          state.thread.projectName = project?.name ?? baseName(dir);
+          state.directory = dir;
+          const project = this.#ensureProject(projectID, dir);
+          state.thread.projectId = project.id;
+          state.thread.projectName = project.name;
         }
         this.#emitThread(state);
         return;
       }
-
       case "session.deleted":
-      case "session.archived": {
-        this.#states.delete(sessionId);
-        this.#emittedSnapshots.delete(sessionId);
-        this.emit("gone", this.#threadKey(sessionId));
+      case "session.archived":
+        this.#removeSession(sessionID);
+        this.emit("gone", `${this.agent}:${sessionID}`);
+        return;
+      case "session.shell.started": {
+        const shellId = isRecord(data.shell) ? asString(data.shell.id) : null;
+        if (shellId) this.#registerShell(sessionID, shellId);
         return;
       }
-
+      case "session.shell.ended": {
+        const shellId = isRecord(data.shell) ? asString(data.shell.id) : null;
+        if (shellId) this.#unregisterShell(shellId);
+        return;
+      }
       case "session.text.delta":
       case "session.reasoning.delta":
-        // Deltas are intentionally ignored; only completed text blocks emit progress.
+      case "session.tool.input.delta":
         return;
-
       case "session.text.ended": {
         const text = asString(data.text);
         if (!text || text.trim().length === 0) return;
         this.#flushProgress(state);
         state.unflushedText = text;
         state.thread.lastReply = text;
-        if (state.thread.status !== "waiting") {
-          state.thread.status = "running";
-        }
+        if (state.thread.status !== "waiting") state.thread.status = "running";
         this.#emitThread(state);
         return;
       }
-
-      case "session.tool.called": {
+      case "session.tool.called":
         this.#flushProgress(state);
         if (state.thread.status !== "waiting") {
           state.thread.status = "running";
           this.#emitThread(state);
         }
         return;
-      }
-
       case "permission.asked": {
         const pending = parseApproval(data);
         if (!pending) return;
@@ -587,71 +587,66 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
         this.#addPending(state, pending);
         return;
       }
-
       case "permission.replied": {
-        const pendingId = asString(data.id) ?? asString(data.permissionID) ?? asString(data.requestID);
-        if (pendingId) {
-          this.#resolvePending(sessionId, pendingId);
-        }
+        const requestID = asString(data.requestID);
+        if (requestID) this.#resolvePending(sessionID, requestID);
         return;
       }
-
-      case "question.asked": {
-        const pending = parseQuestionPending(data);
-        if (!pending) return;
-        this.#flushProgress(state);
-        this.#addPending(state, pending);
+      case "form.replied":
+      case "form.cancelled": {
+        const formID = asString(data.id);
+        if (formID) this.#resolvePending(sessionID, formID);
         return;
       }
-
-      case "question.replied": {
-        const pendingId = asString(data.id) ?? asString(data.questionID) ?? asString(data.requestID);
-        if (pendingId) {
-          this.#resolvePending(sessionId, pendingId);
-        }
-        return;
-      }
-
-      case "session.execution.started": {
+      case "session.execution.started":
         state.unflushedText = null;
         state.thread.lastError = null;
-        if (state.thread.status !== "waiting") {
-          state.thread.status = "running";
-        }
+        if (state.thread.status !== "waiting") state.thread.status = "running";
         this.#emitThread(state);
         return;
-      }
-
-      case "session.execution.succeeded": {
+      case "session.execution.succeeded":
         this.#finishExecution(state, "finished", null);
         return;
-      }
-
       case "session.execution.failed": {
-        const msg = extractErrorText(data.error) ?? extractErrorText(data) ?? "Execution failed";
+        const msg = isRecord(data.error) ? nonEmpty(data.error.message) ?? "Execution failed" : "Execution failed";
         this.#finishExecution(state, "failed", this.#redact(msg));
         return;
       }
-
-      case "session.execution.interrupted": {
+      case "session.execution.interrupted":
         this.#finishExecution(state, "stopped", null);
         return;
-      }
     }
   }
 
-  #finishExecution(
-    state: ThreadState,
-    status: ThreadStatus,
-    errorText: string | null,
-  ): void {
+  #registerShell(sessionID: string, shellId: string): void {
+    this.#shellToSession.set(shellId, sessionID);
+    this.#states.get(sessionID)?.shellIds.add(shellId);
+  }
+
+  #unregisterShell(shellId: string): void {
+    const sid = this.#shellToSession.get(shellId);
+    this.#shellToSession.delete(shellId);
+    if (sid) this.#states.get(sid)?.shellIds.delete(shellId);
+  }
+
+  #removeSession(sessionID: string): void {
+    const state = this.#states.get(sessionID);
+    if (state) {
+      for (const shellId of state.shellIds) this.#shellToSession.delete(shellId);
+    }
+    this.#states.delete(sessionID);
+    this.#emittedSnapshots.delete(sessionID);
+  }
+
+  #finishExecution(state: ThreadState, status: ThreadStatus, errorText: string | null): void {
     state.unflushedText = null;
     state.pendingQueue = [];
+    state.forms.clear();
     state.thread.pending = null;
     state.thread.status = status;
     state.thread.lastError = errorText;
     this.#emitThread(state);
-    this.#notifyRunEnded(state.thread.id);
+    for (const waiter of [...(this.#runWaiters.get(state.thread.id) ?? [])]) waiter.resolve();
   }
 
   #flushProgress(state: ThreadState): void {
@@ -663,11 +658,8 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
 
   #addPending(state: ThreadState, pending: Pending): void {
     const idx = state.pendingQueue.findIndex((p) => p.id === pending.id);
-    if (idx >= 0) {
-      state.pendingQueue[idx] = pending;
-    } else {
-      state.pendingQueue.push(pending);
-    }
+    if (idx >= 0) state.pendingQueue[idx] = pending;
+    else state.pendingQueue.push(pending);
     state.thread.pending = state.pendingQueue[0] ?? null;
     state.thread.status = "waiting";
     this.#emitThread(state);
@@ -676,6 +668,7 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
   #resolvePending(sessionId: string, pendingId: string): void {
     const state = this.#states.get(sessionId);
     if (!state) return;
+    state.forms.delete(pendingId);
     state.pendingQueue = state.pendingQueue.filter((p) => p.id !== pendingId);
     state.thread.pending = state.pendingQueue[0] ?? null;
     if (state.pendingQueue.length === 0 && state.thread.status === "waiting") {
@@ -684,31 +677,13 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
     this.#emitThread(state);
   }
 
-  #trackShell(state: ThreadState, type: string, data: Record<string, unknown>): void {
-    const shellId =
-      asString(data.shellID) ??
-      asString(data.shellId) ??
-      (type.startsWith("shell.") ? asString(data.id) : null);
-    if (!shellId) return;
-
-    if (/ended|exited|stopped|deleted|closed|failed/.test(type)) {
-      state.shellIds.delete(shellId);
-    } else {
-      state.shellIds.add(shellId);
-    }
-  }
-
-  #waitForRunEnd(
-    sessionId: string,
-    timeoutMs: number,
-  ): { promise: Promise<void>; cancel: () => void } {
+  #waitForRunEnd(sessionId: string, timeoutMs: number): { promise: Promise<void>; cancel: () => void } {
     let waiter: RunWaiter;
     const promise = new Promise<void>((resolve) => {
       const timer = setTimeout(() => {
         waiter.cleanup();
         resolve();
       }, timeoutMs);
-
       const cleanup = () => {
         clearTimeout(timer);
         const set = this.#runWaiters.get(sessionId);
@@ -717,7 +692,6 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
           if (set.size === 0) this.#runWaiters.delete(sessionId);
         }
       };
-
       waiter = {
         resolve: () => {
           cleanup();
@@ -725,52 +699,34 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
         },
         cleanup,
       };
-
       const set = this.#runWaiters.get(sessionId) ?? new Set<RunWaiter>();
       set.add(waiter);
       this.#runWaiters.set(sessionId, set);
     });
-
     return { promise, cancel: () => waiter.cleanup() };
   }
 
-  #notifyRunEnded(sessionId: string): void {
-    const waiters = this.#runWaiters.get(sessionId);
-    if (!waiters) return;
-    for (const waiter of [...waiters]) {
-      waiter.resolve();
-    }
-  }
-
-  #ensureState(
-    sessionId: string,
-    initial: {
-      title: string;
-      projectId: string;
-      projectName: string;
-      status: ThreadStatus;
-      lastReply: string | null;
-      lastError: string | null;
-    },
-  ): ThreadState {
+  #ensureState(sessionId: string, dir: string, projectId: string | null, title: string | null): ThreadState {
     const existing = this.#states.get(sessionId);
     if (existing) return existing;
-
+    const project = dir ? this.#ensureProject(projectId, dir) : this.#findProject(projectId, "");
     const state: ThreadState = {
       thread: {
-        key: this.#threadKey(sessionId),
+        key: `${this.agent}:${sessionId}`,
         agent: this.agent,
         id: sessionId,
-        title: initial.title,
-        projectId: initial.projectId,
-        projectName: initial.projectName,
-        status: initial.status,
+        title: title ?? "Untitled",
+        projectId: project?.id ?? dir,
+        projectName: project?.name ?? (dir ? baseName(dir) : "Unknown"),
+        status: "idle",
         pending: null,
-        lastReply: initial.lastReply,
-        lastError: initial.lastError,
+        lastReply: null,
+        lastError: null,
         updatedAt: Date.now(),
       },
+      directory: dir || project?.path || "",
       pendingQueue: [],
+      forms: new Map(),
       shellIds: new Set(),
       unflushedText: null,
     };
@@ -778,15 +734,11 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
     return state;
   }
 
-  #emitThread(state: ThreadState, force = false): void {
+  #emitThread(state: ThreadState, force = false, touchTime = true): void {
     const snapshot = threadSnapshot(state.thread);
     const prev = this.#emittedSnapshots.get(state.thread.id);
-    if (!force && prev === snapshot) {
-      return;
-    }
-    if (prev !== snapshot) {
-      state.thread.updatedAt = Date.now();
-    }
+    if (!force && prev === snapshot) return;
+    if (touchTime && prev !== snapshot) state.thread.updatedAt = Date.now();
     this.#emittedSnapshots.set(state.thread.id, snapshot);
     this.emit("thread", {
       ...state.thread,
@@ -794,30 +746,29 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
     });
   }
 
-  #findProject(projectId: string | null, dir: string | null): Project | undefined {
+  #findProject(projectId: string | null, dir: string): Project | undefined {
     if (projectId) {
       const byId = this.#projects.find((p) => p.id === projectId);
       if (byId) return byId;
     }
     if (dir) {
-      const normalized = dir.replace(/\/+$/, "");
-      return this.#projects.find((p) => p.path.replace(/\/+$/, "") === normalized);
+      const norm = normalizeDir(dir);
+      return this.#projects.find((p) => normalizeDir(p.path) === norm);
     }
     return undefined;
   }
 
-  #threadKey(sessionId: string): string {
-    return `${this.agent}:${sessionId}`;
+  #ensureProject(projectId: string | null, dir: string): Project {
+    const existing = this.#findProject(projectId, dir);
+    if (existing) return existing;
+    const project: Project = { id: dir, name: baseName(dir), path: dir };
+    this.#projects.push(project);
+    return project;
   }
 
   async #fetch(method: string, path: string, body?: unknown): Promise<Response> {
-    const headers: Record<string, string> = {
-      authorization: this.#authHeader,
-    };
-    if (body !== undefined) {
-      headers["content-type"] = "application/json";
-    }
-
+    const headers: Record<string, string> = { authorization: this.#authHeader };
+    if (body !== undefined) headers["content-type"] = "application/json";
     try {
       return await fetch(`${this.#baseUrl}${path}`, {
         method,
@@ -832,44 +783,30 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
   async #requestJson(method: string, path: string, body?: unknown): Promise<unknown> {
     const res = await this.#fetch(method, path, body);
     const text = await res.text();
-    if (!res.ok) {
-      throw new Error(this.#httpErrorMessage(method, path, res.status, text));
-    }
+    if (!res.ok) throw new Error(this.#httpErrorMessage(method, path, res.status, text));
     return parseJson(text);
   }
 
   #httpErrorMessage(method: string, path: string, status: number, body: string): string {
-    const detail = extractErrorText(parseJson(body)) ?? body.trim().slice(0, 300);
-    const suffix = detail ? `: ${detail}` : "";
-    return this.#redact(`OpenCode ${method} ${path} returned HTTP ${status}${suffix}`);
-  }
-
-  #errorMessage(error: unknown): string {
-    return this.#redact(rawErrorText(error));
+    const parsed = parseJson(body);
+    const detail = isRecord(parsed)
+      ? nonEmpty(parsed.message) ?? nonEmpty(parsed.error) ?? body.trim().slice(0, 300)
+      : body.trim().slice(0, 300);
+    return this.#redact(`OpenCode ${method} ${path} returned HTTP ${status}${detail ? `: ${detail}` : ""}`);
   }
 
   #redact(text: string): string {
     let out = text;
-    for (const secret of this.#secrets) {
-      out = out.split(secret).join("[redacted]");
-    }
+    for (const secret of this.#secrets) out = out.split(secret).join("[redacted]");
     return out;
   }
 }
 
 function threadSnapshot(t: Thread): string {
-  return JSON.stringify({
-    key: t.key,
-    agent: t.agent,
-    id: t.id,
-    title: t.title,
-    projectId: t.projectId,
-    projectName: t.projectName,
-    status: t.status,
-    pending: t.pending,
-    lastReply: t.lastReply,
-    lastError: t.lastError,
-  });
+  return JSON.stringify([
+    t.key, t.agent, t.id, t.title, t.projectId, t.projectName,
+    t.status, t.pending, t.lastReply, t.lastError,
+  ]);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -880,15 +817,12 @@ function asString(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
-function asArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
+function nonEmpty(value: unknown): string | null {
+  return typeof value === "string" && value.trim().length > 0 ? value : null;
 }
 
-function unwrapData(value: unknown): unknown {
-  if (isRecord(value) && "data" in value) {
-    return value.data;
-  }
-  return value;
+function asArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
 }
 
 function parseJson(text: string): unknown {
@@ -900,155 +834,177 @@ function parseJson(text: string): unknown {
   }
 }
 
+function normalizeDir(dir: string): string {
+  return dir.replace(/\/+$/, "");
+}
+
 function baseName(dir: string): string {
-  const cleaned = dir.replace(/\/+$/, "");
+  const cleaned = normalizeDir(dir);
   const idx = cleaned.lastIndexOf("/");
   return idx >= 0 ? cleaned.slice(idx + 1) : cleaned;
 }
 
-function extractDirectory(raw: Record<string, unknown>): string {
-  const direct = asString(raw.directory) ?? asString(raw.worktree) ?? asString(raw.path);
-  if (direct) return direct;
-  if (isRecord(raw.location)) {
-    return asString(raw.location.directory) ?? "";
-  }
-  return "";
+function sessionDirectory(raw: Record<string, unknown>): string {
+  return isRecord(raw.location) ? asString(raw.location.directory) ?? "" : "";
 }
 
 function parseProject(raw: unknown): Project | null {
   if (!isRecord(raw)) return null;
-  const path = extractDirectory(raw);
-  const id = asString(raw.id) ?? path;
-  if (!id) return null;
-  const name = asString(raw.name) ?? (path ? baseName(path) : id);
-  return { id, name, path };
+  const id = asString(raw.id);
+  const path = asString(raw.canonical);
+  return id && path ? { id, name: nonEmpty(raw.name) ?? baseName(path), path } : null;
+}
+
+function parseOutcome(value: unknown): ThreadStatus {
+  if (value === "succeeded") return "finished";
+  if (value === "failed") return "failed";
+  if (value === "interrupted") return "stopped";
+  return "idle";
 }
 
 function parseApproval(raw: unknown): Pending | null {
   if (!isRecord(raw)) return null;
   const id = asString(raw.id);
-  if (!id) return null;
-
-  const action = asString(raw.action) ?? asString(raw.permission) ?? asString(raw.title) ?? "Permission";
-  const title = asString(raw.title) ?? action;
-
-  let detail = "";
-  if (Array.isArray(raw.resources)) {
-    detail = raw.resources.filter((r): r is string => typeof r === "string").join(", ");
-  } else {
-    detail =
-      asString(raw.resource) ??
-      asString(raw.detail) ??
-      asString(raw.command) ??
-      (isRecord(raw.metadata) ? asString(raw.metadata.command) : null) ??
-      "";
-  }
-
-  return { kind: "approval", id, title, detail };
+  const action = asString(raw.action);
+  if (!id || !action) return null;
+  return { kind: "approval", id, title: formatPermissionTitle(action), detail: formatPermissionDetail(raw) };
 }
 
-function parseQuestionPending(raw: unknown): Pending | null {
+function formatPermissionTitle(action: string): string {
+  switch (action.toLowerCase()) {
+    case "shell":
+    case "bash":
+      return "Run a command";
+    case "edit":
+    case "write":
+    case "patch":
+    case "multiedit":
+      return "Change files";
+    case "read":
+      return "Read files";
+    case "list":
+    case "glob":
+    case "grep":
+      return "Search files";
+    case "webfetch":
+    case "websearch":
+      return "Access the web";
+    case "external_directory":
+      return "Access another folder";
+    default:
+      return `Allow ${action.replace(/[_-]+/g, " ")}`;
+  }
+}
+
+function formatPermissionDetail(raw: Record<string, unknown>): string {
+  const resources = asArray(raw.resources).filter((r): r is string => nonEmpty(r) !== null);
+  const meaningful = resources.filter((r) => r.trim() !== "*");
+  if (meaningful.length > 0) return meaningful.join(", ");
+  if (isRecord(raw.metadata)) {
+    for (const key of ["command", "filePath", "filepath", "path", "url", "pattern"]) {
+      const val = nonEmpty(raw.metadata[key]);
+      if (val) return val;
+    }
+  }
+  return nonEmpty(raw.message) ?? resources.join(", ");
+}
+
+function parseQuestionForm(raw: unknown): ParsedForm | null {
   if (!isRecord(raw)) return null;
   const id = asString(raw.id);
-  if (!id) return null;
+  if (!id || !isRecord(raw.metadata) || raw.metadata.kind !== "question") return null;
 
-  const questions: Question[] = asArray(raw.questions)
-    .map((q, index): Question | null => {
-      if (!isRecord(q)) return null;
-      const text = asString(q.text) ?? asString(q.question);
-      if (!text) return null;
-      const options: Option[] = asArray(q.options)
-        .map((o): Option | null => {
-          if (typeof o === "string") return { label: o };
-          if (!isRecord(o)) return null;
-          const label = asString(o.label) ?? asString(o.value);
-          if (!label) return null;
-          const description = asString(o.description);
-          return description ? { label, description } : { label };
-        })
-        .filter((o): o is Option => o !== null);
+  const fields: FormFieldSpec[] = [];
+  const questions: Question[] = [];
+  for (const fieldRaw of asArray(raw.fields)) {
+    if (!isRecord(fieldRaw)) continue;
+    const key = asString(fieldRaw.key);
+    const type = asString(fieldRaw.type);
+    if (!key || !isFormFieldType(type)) continue;
 
-      return {
-        id: asString(q.id) ?? String(index),
-        text,
-        options,
-        multiple: q.multiple === true,
-      };
-    })
-    .filter((q): q is Question => q !== null);
+    const options: FormFieldSpec["options"] = [];
+    const displayOptions: Option[] = [];
+    for (const optRaw of asArray(fieldRaw.options)) {
+      if (!isRecord(optRaw)) continue;
+      const value = asString(optRaw.value);
+      const label = asString(optRaw.label);
+      if (value === null || label === null) continue;
+      const description = nonEmpty(optRaw.description) ?? undefined;
+      options.push({ value, label, description });
+      displayOptions.push(description ? { label, description } : { label });
+    }
 
-  return { kind: "question", id, questions };
-}
-
-function parseStatus(value: unknown): ThreadStatus | null {
-  const raw = typeof value === "string" ? value : isRecord(value) ? asString(value.type) ?? asString(value.status) : null;
-  if (!raw) return null;
-  switch (raw.toLowerCase()) {
-    case "running":
-    case "busy":
-      return "running";
-    case "waiting":
-      return "waiting";
-    case "finished":
-    case "completed":
-    case "succeeded":
-    case "done":
-      return "finished";
-    case "failed":
-    case "error":
-      return "failed";
-    case "stopped":
-    case "interrupted":
-    case "cancelled":
-    case "canceled":
-      return "stopped";
-    case "idle":
-      return "idle";
-    default:
-      return null;
+    fields.push({ key, type, options, custom: fieldRaw.custom === true });
+    questions.push({
+      id: key,
+      text: nonEmpty(fieldRaw.description) ?? nonEmpty(fieldRaw.title) ?? key,
+      options: displayOptions,
+      multiple: type === "multiselect",
+    });
   }
+  return { pending: { kind: "question", id, questions }, fields };
 }
 
-function extractErrorText(value: unknown): string | null {
-  if (typeof value === "string" && value.trim().length > 0) return value;
-  if (!isRecord(value)) return null;
+function isFormFieldType(value: string | null): value is FormFieldType {
+  return (
+    value === "string" ||
+    value === "number" ||
+    value === "integer" ||
+    value === "boolean" ||
+    value === "multiselect" ||
+    value === "external"
+  );
+}
 
-  const direct = asString(value.message) ?? asString(value.reason);
-  if (direct && direct.trim().length > 0) return direct;
-
-  if ("data" in value) {
-    const nested = extractErrorText(value.data);
-    if (nested) return nested;
+function buildFormAnswer(fields: FormFieldSpec[], answers: Answers): Record<string, FormValue> {
+  const byKey = new Map(fields.map((f) => [f.key, f]));
+  const out: Record<string, FormValue> = {};
+  for (const [key, values] of Object.entries(answers)) {
+    const field = byKey.get(key);
+    if (!field) throw new Error(`Unknown form field: ${key}`);
+    if (values.length === 0) continue;
+    if (field.type === "multiselect") {
+      out[key] = values.map((v) => resolveOptionValue(field, v));
+      continue;
+    }
+    const raw = values[0] ?? "";
+    if (field.type === "string") {
+      out[key] = resolveOptionValue(field, raw);
+    } else if (field.type === "number" || field.type === "integer") {
+      const n = Number(raw);
+      const valid = raw.trim() !== "" && (field.type === "integer" ? Number.isInteger(n) : Number.isFinite(n));
+      if (!valid) throw new Error(`Expected ${field.type === "integer" ? "an integer" : "a number"} for field "${key}"`);
+      out[key] = n;
+    } else if (field.type === "boolean") {
+      const lower = raw.trim().toLowerCase();
+      if (lower === "true" || lower === "yes" || lower === "1") out[key] = true;
+      else if (lower === "false" || lower === "no" || lower === "0") out[key] = false;
+      else throw new Error(`Expected a boolean for field "${key}"`);
+    } else {
+      throw new Error(`External form field "${key}" cannot be answered here`);
+    }
   }
-  if ("error" in value) {
-    const nested = extractErrorText(value.error);
-    if (nested) return nested;
-  }
-  return asString(value.name);
+  return out;
 }
 
-function extractInlineReply(raw: Record<string, unknown>): string | null {
-  return asString(raw.lastReply) ?? asString(raw.lastMessage);
+function resolveOptionValue(field: FormFieldSpec, input: string): string {
+  if (field.options.length === 0) return input;
+  const match = field.options.find((o) => o.label === input);
+  if (match) return match.value;
+  if (field.custom) return input;
+  throw new Error(`Invalid option "${input}" for field "${field.key}"`);
 }
 
-function extractLastAssistantText(value: unknown): string | null {
-  const messages = asArray(value);
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const msg = messages[i];
-    if (!isRecord(msg)) continue;
-    const role =
-      asString(msg.role) ?? (isRecord(msg.info) ? asString(msg.info.role) : null);
-    if (role !== "assistant") continue;
-
-    const direct = asString(msg.text);
-    if (direct && direct.trim().length > 0) return direct;
-
-    const partsText = asArray(msg.parts)
-      .filter((p): p is Record<string, unknown> => isRecord(p) && p.type === "text")
-      .map((p) => asString(p.text) ?? "")
-      .filter((t) => t.length > 0)
+function extractLastAssistantText(messages: unknown[]): string | null {
+  // GET /api/session/{id}/message?order=desc returns newest messages first.
+  for (const msg of messages) {
+    if (!isRecord(msg) || msg.type !== "assistant") continue;
+    const text = asArray(msg.content)
+      .filter((b): b is Record<string, unknown> => isRecord(b) && b.type === "text")
+      .map((b) => asString(b.text) ?? "")
+      .filter(Boolean)
       .join("\n");
-    if (partsText.trim().length > 0) return partsText;
+    if (text.trim().length > 0) return text;
   }
   return null;
 }

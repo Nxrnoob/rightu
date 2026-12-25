@@ -27,7 +27,10 @@ export async function t3Url(home: string): Promise<string> {
 export async function issueT3Token(home: string): Promise<string> {
   const args = ["auth", "session", "issue", "--base-dir", home, ...SCOPES.flatMap((scope) => ["--scope", scope]), "--ttl", "30d", "--label", "Rightu", "--token-only"];
   try {
-    const { stdout } = await run(t3Command(home), args, { timeout: 15_000 });
+    const command = t3Command(home);
+    // On Windows, a t3 installed with npm is a .cmd file, which only runs through a shell.
+    const shell = process.platform === "win32" && !command.endsWith(".exe");
+    const { stdout } = await run(command, shell ? args.map((arg) => (/\s/.test(arg) ? `"${arg}"` : arg)) : args, { timeout: 15_000, windowsHide: true, shell });
     const token = stdout.trim().split("\n").at(-1)?.trim();
     if (!token) throw new Error("empty");
     return token;
