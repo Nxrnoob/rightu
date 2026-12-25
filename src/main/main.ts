@@ -1,0 +1,269 @@
+import { app, BrowserWindow, ipcMain, Menu, net, protocol, screen, session } from "electron";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { OpenCodeConnector } from "../connectors/opencode.ts";
+import { T3CodeConnector } from "../connectors/t3code.ts";
+import { controlPath, serveControl } from "../core/control.ts";
+import { Director } from "../core/director.ts";
+import { pickTerms, projectTerms } from "../core/keyterms.ts";
+import { Rightu } from "../core/rightu.ts";
+import { SarvamApi } from "../core/sarvam/api.ts";
+import { Ears } from "../core/sarvam/ears.ts";
+import { Voice } from "../core/sarvam/voice.ts";
+import type { Connector } from "../core/types.ts";
+import type { FromWidget, Setup, ToWidget } from "./bridge.ts";
+import { configDir, loadConfig } from "./config.ts";
+import { openDesktop, type Desktop } from "./desktop.ts";
+import { Secrets } from "./secrets.ts";
+import { issueT3Token, t3Command, t3Url } from "./t3access.ts";
+
+const WIDTH = 380;
+const RETRY_MS = 10_000;
+/** The widget sends a little more sound after the key goes up. This is only a safety net. */
+const TAIL_LIMIT_MS = 800;
+
+app.setName("rightu");
+protocol.registerSchemesAsPrivileged([{ scheme: "rightu", privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+if (process.platform === "linux") app.commandLine.appendSwitch("enable-features", "GlobalShortcutsPortal");
+
+const dir = configDir();
+app.setPath("userData", join(dir, "window"));
+for (const file of [join(app.getAppPath(), ".env"), join(dir, ".env")]) if (existsSync(file)) process.loadEnvFile(file);
+const config = loadConfig(dir);
+
+let window: BrowserWindow | null = null;
+let rightu: Rightu | null = null;
+let desktop: Desktop | null = null;
+let secrets: Secrets;
+let closing: (() => void)[] = [];
+let quitting = false;
+
+const send = <K extends keyof ToWidget>(channel: K, ...args: ToWidget[K]) => window?.webContents.send(channel, ...args);
+const hear = <K extends keyof FromWidget>(channel: K, handler: (...args: FromWidget[K]) => void) =>
+  ipcMain.on(channel, (event, ...args) => {
+    if (event.senderFrame?.url.startsWith("rightu://widget/")) handler(...(args as FromWidget[K]));
+  });
+
+const sarvamKey = () => process.env.SARVAM_API_KEY || process.env.sarvam_key || secrets.get("sarvam");
+const t3Token = () => process.env.RIGHTU_T3_TOKEN || secrets.get("t3code");
+
+// --- Talking ---
+
+let tail: NodeJS.Timeout | undefined;
+const talk = {
+  start() {
+    if (!rightu) return;
+    clearTimeout(tail);
+    rightu.press();
+    if (rightu.view.state === "listening") send("mic", true);
+  },
+  stop() {
+    if (rightu?.view.state !== "listening") return;
+    send("mic", false);
+    clearTimeout(tail);
+    tail = setTimeout(() => void rightu?.release(), TAIL_LIMIT_MS);
+  },
+  finish() {
+    clearTimeout(tail);
+    void rightu?.release();
+  },
+  cancel() {
+    send("mic", false);
+    clearTimeout(tail);
+    rightu?.cancel();
+  },
+  toggle() {
+    if (rightu?.view.state === "listening") talk.stop();
+    else talk.start();
+  },
+};
+
+// --- Starting up ---
+
+function setup(): Setup {
+  const connected = rightu?.view.connections.some(({ agent }) => agent === "t3code") ?? false;
+  const installed = existsSync(config.t3code.home) || t3Command(config.t3code.home) !== "t3";
+  return { key: Boolean(sarvamKey()), t3: connected || !config.t3code.enabled ? "connected" : installed ? "not-connected" : "not-installed", hint: desktop?.hint ?? "" };
+}
+
+/** Builds Rightu from the current keys. Runs again when a key or connection is added. */
+function begin(): void {
+  for (const stop of closing.splice(0)) stop();
+  rightu = null;
+  const key = sarvamKey();
+  if (!key) return void send("setup", setup());
+
+  const ears = new Ears({ key, language: config.language });
+  const voice = new Voice({ key, speaker: config.voice, language: config.language, pace: config.pace });
+  const connectors: Connector[] = [];
+  const token = t3Token();
+  if (config.t3code.enabled && token) {
+    connectors.push(new T3CodeConnector({ access: async () => ({ url: await t3Url(config.t3code.home), token }), permissions: config.t3code.permissions }));
+  }
+  const password = process.env.OPENCODE_SERVER_PASSWORD || secrets.get("opencode");
+  if (config.opencode.enabled && password) {
+    connectors.push(new OpenCodeConnector({ url: config.opencode.url, username: config.opencode.username, password }));
+  }
+
+  const made = new Rightu({
+    ears,
+    voice,
+    director: new Director(new SarvamApi(key)),
+    connectors,
+    defaultAgent: config.defaultAgent,
+    termsFor: async (project, titles, names) => pickTerms({ titles, names, project: project ? await projectTerms(project.path) : [] }),
+  });
+  made.on("view", (view) => send("view", view));
+  made.on("audio", (pcm) => send("audio", pcm));
+  made.on("hush", () => send("hush"));
+  if (process.env.RIGHTU_DEBUG) made.on("timing", (step, ms) => console.log(`timing: ${step} ${ms} ms`));
+  rightu = made;
+  closing.push(() => ears.close(), () => voice.close());
+  for (const connector of connectors) keepTrying(connector);
+  // Opening these now saves the wait on the first sentence. If it fails, the first use says why.
+  ears.warm().catch(() => {});
+  voice.warm().catch(() => {});
+  send("setup", setup());
+  send("view", made.view);
+}
+
+/** The coding app may be started after Rightu. Once connected, the connector reconnects by itself. */
+function keepTrying(connector: Connector): void {
+  let timer: NodeJS.Timeout | undefined;
+  let stopped = false;
+  const attempt = () =>
+    connector.connect().catch((error: Error) => {
+      if (stopped) return;
+      console.log(`${connector.label}: ${error.message}`);
+      timer = setTimeout(attempt, RETRY_MS);
+    });
+  void attempt();
+  closing.push(() => {
+    stopped = true;
+    clearTimeout(timer);
+    connector.close();
+  });
+}
+
+/** The top right corner. The widget grows down from there. */
+function corner(): { x: number; y: number } {
+  const area = screen.getPrimaryDisplay().workArea;
+  return { x: area.x + area.width - WIDTH - 20, y: area.y + 20 };
+}
+
+function openWindow(): void {
+  window = new BrowserWindow({
+    width: WIDTH,
+    height: 76,
+    ...corner(),
+    show: false,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    title: "Rightu",
+    webPreferences: { preload: join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: "no-user-gesture-required" },
+  });
+  window.setAlwaysOnTop(true, "floating");
+  window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  window.webContents.on("will-navigate", (event) => event.preventDefault());
+  void window.loadURL("rightu://widget/index.html");
+}
+
+function resize(height: number): void {
+  if (!window || !Number.isFinite(height)) return;
+  const next = Math.round(Math.min(Math.max(height, 48), 720));
+  if (next !== window.getContentSize()[1]) window.setContentSize(WIDTH, next);
+}
+
+function listenToWidget(): void {
+  hear("ready", () => {
+    send("setup", setup());
+    if (rightu) send("view", rightu.view);
+    window?.showInactive();
+    setTimeout(() => desktop?.settle(corner()), 150);
+  });
+  hear("press", talk.start);
+  hear("release", talk.stop);
+  hear("sound", (pcm) => rightu?.audio(pcm));
+  hear("soundEnd", talk.finish);
+  hear("micProblem", (message) => (console.log(`mic: ${message}`), talk.cancel()));
+  hear("approve", (key, pendingId, allow) => void rightu?.approve(key, pendingId, allow));
+  hear("pick", (key, pendingId, labels) => void rightu?.pick(key, pendingId, labels));
+  hear("focus", (key) => rightu?.focus(key));
+  hear("height", resize);
+  hear("menu", () => {
+    const muted = rightu?.view.muted ?? false;
+    Menu.buildFromTemplate([
+      { label: muted ? "Unmute" : "Mute", enabled: Boolean(rightu), click: () => rightu?.mute(!muted) },
+      { type: "separator" },
+      { label: "Quit Rightu", click: () => app.quit() },
+    ]).popup(window ? { window } : {});
+  });
+  hear("saveKey", (key) => {
+    if (key.trim()) secrets.set("sarvam", key.trim());
+    begin();
+  });
+  hear("connectT3", () => {
+    issueT3Token(config.t3code.home)
+      .then((token) => (secrets.set("t3code", token), begin()))
+      .catch((error: Error) => (console.log(error.message), send("setup", setup())));
+  });
+}
+
+async function command(name: string, rest: string): Promise<string> {
+  if (name === "quit") return setTimeout(() => app.quit(), 50), "";
+  if (!rightu) throw new Error("Rightu needs a Sarvam key first. Add it in the widget.");
+  if (name === "talk" && (rest === "start" || rest === "stop" || rest === "toggle" || rest === "cancel")) return talk[rest](), "";
+  if (name === "say") return void rightu.say(rest), "";
+  if (name === "mute" || name === "unmute") return rightu.mute(name === "mute"), "";
+  if (name === "status") {
+    const { state, threads, connections, problem } = rightu.view;
+    return [
+      `Rightu is ${state}.`,
+      ...connections.map(({ label, up }) => `${label}: ${up ? "connected" : "not connected"}`),
+      ...threads.slice(0, 10).map((thread) => `${thread.status.padEnd(8)} ${thread.title} (${thread.project})`),
+      ...(problem ? [problem] : []),
+    ].join("\n");
+  }
+  throw new Error(`Unknown command: ${name}`);
+}
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on("second-instance", () => window?.showInactive());
+  app.on("window-all-closed", () => app.quit());
+  app.on("before-quit", () => {
+    if (quitting) return;
+    quitting = true;
+    desktop?.close();
+    for (const stop of closing.splice(0)) stop();
+  });
+  void app.whenReady().then(async () => {
+    protocol.handle("rightu", (request) => {
+      const name = new URL(request.url).pathname.slice(1);
+      if (!/^[a-z]+\.(html|css|js)$/.test(name)) return new Response("Not found", { status: 404 });
+      return net.fetch(pathToFileURL(join(__dirname, "widget", name)).toString());
+    });
+    // The microphone is the only thing the widget may ask for.
+    session.defaultSession.setPermissionRequestHandler((_contents, permission, allow, details) => {
+      allow(permission === "media" && "mediaTypes" in details && !details.mediaTypes?.includes("video"));
+    });
+    secrets = new Secrets(dir);
+    desktop = openDesktop(config, talk, join(app.getAppPath(), "bin", "rightu.mjs"));
+    try {
+      const control = await serveControl(controlPath(), command);
+      app.on("will-quit", () => void control.close());
+    } catch (error) {
+      console.log((error as Error).message);
+    }
+    listenToWidget();
+    openWindow();
+    begin();
+  });
+}

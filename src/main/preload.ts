@@ -1,0 +1,18 @@
+import { contextBridge, ipcRenderer } from "electron";
+import type { Bridge, FromWidget, ToWidget } from "./bridge.ts";
+
+const SEND: Record<keyof FromWidget, true> = {
+  ready: true, press: true, release: true, sound: true, soundEnd: true, micProblem: true, approve: true,
+  pick: true, focus: true, height: true, menu: true, saveKey: true, connectT3: true,
+};
+const RECEIVE: Record<keyof ToWidget, true> = { view: true, setup: true, mic: true, audio: true, hush: true };
+
+const bridge: Bridge = {
+  send: (channel, ...args) => {
+    if (Object.hasOwn(SEND, channel)) ipcRenderer.send(channel, ...args);
+  },
+  on: (channel, handler) => {
+    if (Object.hasOwn(RECEIVE, channel)) ipcRenderer.on(channel, (_event, ...args) => handler(...(args as never)));
+  },
+};
+contextBridge.exposeInMainWorld("rightu", bridge);

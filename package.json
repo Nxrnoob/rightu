@@ -1,0 +1,26 @@
+{
+  "name": "rightu",
+  "version": "0.1.0",
+  "description": "Talk to your coding agents and hear them talk back, in the languages you speak.",
+  "private": true,
+  "type": "module",
+  "main": "dist/main.cjs",
+  "bin": {
+    "rightu": "bin/rightu.mjs"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && electron .",
+    "check": "tsc --noEmit",
+    "test": "node --test \"test/*.test.ts\""
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "electron": "^45.8.2",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'" />
+    <title>Rightu</title>
+    <link rel="stylesheet" href="widget.css" />
+  </head>
+  <body>
+    <svg class="defs" aria-hidden="true">
+      <filter id="rough" x="-2%" y="-2%" width="104%" height="104%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="2" seed="7" />
+        <feDisplacementMap in="SourceGraphic" scale="3.2" />
+      </filter>
+    </svg>
+    <main id="card">
+      <div class="outline" aria-hidden="true"></div>
+      <header>
+        <button id="mark" type="button" aria-label="Hold to talk">
+          <svg viewBox="0 0 40 40" aria-hidden="true">
+            <circle class="ring" cx="20" cy="20" r="17" />
+            <g class="bars"><path d="M12 16v8" /><path d="M17.5 12v16" /><path d="M23 14v13" /><path d="M28.5 16v8" /></g>
+            <circle class="dot" cx="20" cy="20" r="5.5" />
+            <g class="dots"><circle cx="12.5" cy="20" r="2.2" /><circle cx="20" cy="20" r="2.2" /><circle cx="27.5" cy="20" r="2.2" /></g>
+          </svg>
+        </button>
+        <strong>Rightu</strong>
+        <span id="state" role="status"></span>
+      </header>
+      <section id="setup" hidden></section>
+      <section id="ask" hidden></section>
+      <section id="talk" hidden aria-live="polite"></section>
+      <section id="threads" hidden></section>
+    </main>
+    <script type="module" src="widget.js"></script>
+  </body>
+</html>
