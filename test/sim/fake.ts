@@ -106,10 +106,9 @@ export class FakeApp extends Emitter<ConnectorEvents> implements Connector {
     this.#note(id, "stopped {t}");
     this.set(id, { status: "stopped", pending: null });
   }
-  async approve(id: string, _pendingId: string, allow: boolean, forThread = false): Promise<boolean> {
-    this.#note(id, `${allow ? "allowed" : "refused"}${forThread && this.agent === "t3code" ? " for the whole thread" : ""} in {t}`);
+  async approve(id: string, _pendingId: string, allow: boolean, always = false): Promise<void> {
+    this.#note(id, `${allow ? "allowed" : "refused"}${always ? (this.agent === "t3code" ? " for the whole thread" : " always") : ""} in {t}`);
     this.set(id, { status: "running", pending: null });
-    return this.agent === "t3code";
   }
   async answer(id: string, _pendingId: string, answers: Answers): Promise<void> {
     this.#note(id, `answered {t}: ${Object.values(answers).flat().join(", ")}`);

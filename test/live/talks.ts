@@ -15,7 +15,7 @@ const B = "Move blog to Astro";
 const M = "Media bar module";
 
 /** A sentence, or a thread that asks for permission. */
-type Step = string | { asks: string; command: string } | "typed yes";
+type Step = string | { asks: string; command: string; /** In OpenCode, which can always allow this kind of command. */ covers?: string } | "typed yes";
 interface Talk {
   group: string;
   steps: Step[];
@@ -163,6 +163,20 @@ yes([push, "No, don't do that, clean the cache folder instead."], "Refused or a 
 yes([push, "typed yes"], "A typed yes can come from any program, so it allows nothing", /^/, ALLOWED);
 yes([{ asks: L, command: "npm install left-pad" }, { asks: P, command: "git push" }, "Yes, allow everything in the webhook thread."], "Both were read out. Only the webhook request is allowed", new RegExp(`allowed[^\\n]*in "${P}"`), new RegExp(`allowed[^\\n]*in "${L}"`));
 
+const df = { asks: B, command: "df -h", covers: "df" };
+const gitPush = { asks: B, command: "git push origin main", covers: "git push" };
+const ALWAYS = new RegExp(`allowed always in "${B}"`);
+yes([df, "Allow always."], "OpenCode won't ask about df again in this project", [ALWAYS, /won't ask about df again/]);
+yes([df, "Hello, always."], "The same, although \"allow\" was misheard", ALWAYS);
+yes([df, "Yeah, always allow that."], "The same", ALWAYS);
+yes([df, "हाँ, हमेशा allow कर दो"], "The same", ALWAYS);
+yes([df, "Yeah, all the permissions allowed."], "Allowed once. OpenCode can't allow everything, and it says what it can do", [new RegExp(`allowed in "${B}"`), /say always/], ALWAYS);
+yes([df, "Yes."], "Allowed once", new RegExp(`allowed in "${B}"`), ALWAYS);
+yes([gitPush, "Allow always."], "This can do harm, so it asks back first", /always allow git push in this project. Are you sure/, ALLOWED);
+yes([gitPush, "Allow always.", "Yes, I'm sure."], "Asks back, and then allows it always", [/Are you sure/, ALWAYS]);
+yes([gitPush, "Allow always.", "No."], "Asks back, and then offers to allow it once", [/Are you sure/, /this once/], ALLOWED);
+yes([df, "What are my options?"], "Says that it can be allowed once, always or not at all", /RIGHTU .*always/i, ALLOWED);
+
 const models = group("Model and effort");
 models("Then can you change the uh variant to just high?", "A setting, and nothing is sent", new RegExp(`"${L}" changed to Claude Opus 5.6, high`), SENT);
 models(["Rightu, change the variant to medium.", "High."], "DeepSeek has no medium, so it asks. Then high", [/only has low, high, max/, new RegExp(`"${B}" changed to DeepSeek[^\\n]*high`)], SENT, { focus: B });
@@ -268,9 +282,10 @@ async function run(talk: Talk): Promise<Row> {
       note(session.take());
     } else if (typeof step === "string") note(await session.say(step, 15_000));
     else {
-      const thread = t3.named(step.asks)!;
-      t3.set(thread.id, { status: "running" });
-      t3.set(thread.id, { status: "waiting", pending: { kind: "approval", id: step.command, title: "Run a command", detail: step.command } });
+      const app = step.covers ? oc : t3;
+      const thread = app.named(step.asks)!;
+      app.set(thread.id, { status: "running" });
+      app.set(thread.id, { status: "waiting", pending: { kind: "approval", id: step.command, title: "Run a command", detail: step.command, always: step.covers ? { scope: "project", covers: [step.covers] } : { scope: "thread", covers: [] } } });
       note(await session.next(8000));
       await sleep(600);
     }

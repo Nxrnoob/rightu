@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, net, protocol, screen, session, systemPreferences } from "electron";
+import { app, BrowserWindow, clipboard, ipcMain, Menu, net, protocol, screen, session, systemPreferences } from "electron";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -13,7 +13,7 @@ import { languageFor, VOICES } from "../core/languages.ts";
 import { OpenMic } from "../core/openmic.ts";
 import { Rightu } from "../core/rightu.ts";
 import { problem, SarvamApi } from "../core/sarvam/api.ts";
-import { Voice } from "../core/sarvam/voice.ts";
+import { Voice, VOICE_RATE } from "../core/sarvam/voice.ts";
 import type { Connector } from "../core/types.ts";
 import type { FromWidget, Setup, ToWidget } from "./bridge.ts";
 import { configDir, loadConfig, saveConfig } from "./config.ts";
@@ -51,6 +51,7 @@ let closing: (() => void)[] = [];
 let quitting = false;
 /** Show the key field, because the key is missing, was refused, or the user wants to change it. */
 let askForKey = false;
+let keyProblem = "";
 /** T3 Code no longer accepts the saved token, so the Connect button comes back. */
 let t3Refused = false;
 let micOff = false;
@@ -121,8 +122,29 @@ const openMic = new OpenMic({
 });
 const alwaysOn = () => config.listening === "always" && !micOff && Boolean(rightu);
 
+/** From the key: listening all the time on, or off again. The talk key works either way. */
+function toggleMic(): void {
+  const on = !alwaysOn();
+  micOff = false;
+  config.listening = on ? "always" : "key";
+  saveConfig(dir, config);
+  updateMic();
+  send("setup", setup());
+  // Heard without looking: up for on, down for off.
+  send("audio", chime(on ? [660, 990] : [660, 440]));
+}
+
+function chime(notes: number[]): Buffer {
+  const each = Math.round(VOICE_RATE * 0.09);
+  const pcm = Buffer.alloc(notes.length * each * 2);
+  notes.forEach((note, n) => {
+    for (let i = 0; i < each; i++) pcm.writeInt16LE(Math.round(Math.sin((2 * Math.PI * note * i) / VOICE_RATE) * Math.sin((Math.PI * i) / each) * 5000), (n * each + i) * 2);
+  });
+  return pcm;
+}
+
 function updateMic(): void {
-  if (!alwaysOn()) openMic.reset();
+  if (!alwaysOn()) (rightu?.deaf(), openMic.reset());
   send("openMic", alwaysOn());
 }
 
@@ -143,6 +165,8 @@ function setup(): Setup {
     voice: config.voice,
     voices: VOICES,
     talkKey: (process.env.SWAYSOCK ? config.holdKey : config.shortcut) ?? "",
+    micKey: config.micKey ?? "",
+    keyProblem,
     hint: config.listening === "always" ? (micOff ? "microphone off" : "listening") : (desktop?.hint ?? ""),
   };
 }
@@ -267,7 +291,13 @@ function listenToWidget(): void {
     send("setup", setup());
     if (rightu) send("view", rightu.view);
     updateMic();
-    window?.showInactive();
+    if (setup().key) window?.showInactive();
+    else {
+      // The key has to be typed, so the window needs the keyboard. A Mac doesn't give it to a window like this by itself.
+      window?.show();
+      app.focus({ steal: true });
+      window?.focus();
+    }
     setTimeout(() => desktop?.settle(corner()), 150);
   });
   hear("press", talk.start);
@@ -284,7 +314,7 @@ function listenToWidget(): void {
   });
   hear("soundEnd", talk.finish);
   hear("micProblem", (message) => (console.log(`mic: ${message}`), talk.cancel()));
-  hear("approve", (key, pendingId, allow) => void rightu?.approve(key, pendingId, allow));
+  hear("approve", (key, pendingId, allow, always) => void rightu?.approve(key, pendingId, allow, always === true));
   hear("pick", (key, pendingId, labels) => void rightu?.pick(key, pendingId, labels));
   hear("focus", (key) => rightu?.focus(key));
   hear("height", resize);
@@ -293,25 +323,41 @@ function listenToWidget(): void {
       { label: config.muted ? "Turn voice on" : "Turn voice off", enabled: Boolean(rightu), click: () => change("muted", !config.muted) },
       ...(config.listening === "always" ? [{ label: micOff ? "Turn microphone on" : "Turn microphone off", click: () => change("micOff", !micOff) }] : []),
       { label: "Settings", click: () => send("settings") },
-      { label: "Change Sarvam key", click: () => ((askForKey = true), send("setup", setup())) },
+      { label: "Change Sarvam key", click: () => ((askForKey = true), send("setup", setup()), window?.show(), app.focus({ steal: true }), window?.focus()) },
       { type: "separator" },
       { label: "Quit Rightu", click: () => app.quit() },
     ]).popup(window ? { window } : {});
   });
-  hear("saveKey", (key) => {
-    askForKey = false;
-    // A key typed here wins over one from the environment.
-    delete process.env.SARVAM_API_KEY;
-    delete process.env.sarvam_key;
-    secrets.set("sarvam", key.trim()).catch((error: Error) => console.log(`key not saved: ${error.message}`));
-    begin();
+  hear("pasteKey", () => {
+    // Only for the key field, and only when the user clicks Paste.
+    if (!setup().key) void Promise.resolve(clipboard.readText()).then((text) => send("pasted", text.slice(0, 400)), () => {});
   });
+  hear("saveKey", (typed) => void saveKey(typed).catch((error: Error) => console.log(error.message)));
   hear("connectT3", () => {
     issueT3Token(config.t3code.home)
       .then((token) => secrets.set("t3code", token))
       .then(begin)
       .catch((error: Error) => (console.log(error.message), send("setup", setup())));
   });
+}
+
+async function saveKey(typed: string): Promise<void> {
+  // Copied from a .env file, it can come with its name and quotes.
+  const key = typed.trim().replace(/^(?:SARVAM_API_KEY|sarvam_key)\s*=\s*/i, "").replace(/^["']|["']$/g, "").trim();
+  keyProblem = "";
+  const refused = await new SarvamApi(key).decide({ text: "ok" }, { ok: { type: "noul", instructions: "Is this text?" } }).then(() => false, (error: unknown) => (error as { status?: number }).status === 401 || (error as { status?: number }).status === 403);
+  if (refused) {
+    keyProblem = "Sarvam did not accept this key. Copy it again from your Sarvam dashboard.";
+    askForKey = true;
+    return void send("setup", setup());
+  }
+  askForKey = false;
+  // A key typed here wins over one from the environment.
+  delete process.env.SARVAM_API_KEY;
+  delete process.env.sarvam_key;
+  // Saving waits for the keychain, which can ask the user something first. Rightu starts without waiting.
+  secrets.set("sarvam", key).catch((error: Error) => console.log(`key not saved: ${error.message}`));
+  begin();
 }
 
 /** How another program can run the `rightu` command. A packaged app brings its own Node. */
@@ -326,11 +372,12 @@ function change(name: FromWidget["set"][0], value: string | boolean): void {
   else if (name === "voice" && VOICES.some(({ speaker }) => speaker === value)) (config.voice = String(value)), rightu?.useVoice(config.voice);
   else if (name === "keepLog") config.keepLog = Boolean(value);
   else if (name === "micOff") micOff = Boolean(value);
-  else if (name === "talkKey" && typeof value === "string") {
-    if (process.env.SWAYSOCK) config.holdKey = value.trim() || null;
+  else if ((name === "talkKey" || name === "micKey") && typeof value === "string") {
+    if (name === "micKey") config.micKey = value.trim() || null;
+    else if (process.env.SWAYSOCK) config.holdKey = value.trim() || null;
     else config.shortcut = value.trim() || config.shortcut;
     desktop?.close();
-    desktop = openDesktop(config, talk, cliCommand());
+    desktop = openDesktop(config, talk, toggleMic, cliCommand());
   }
   saveConfig(dir, config);
   updateMic();
@@ -343,6 +390,7 @@ async function command(name: string, rest: string): Promise<string> {
   if (name === "talk" && (rest === "start" || rest === "stop" || rest === "toggle" || rest === "cancel")) return talk[rest](), "";
   if (name === "say") return void rightu.say(rest), "";
   if (name === "mute" || name === "unmute") return change("muted", name === "mute"), "";
+  if (name === "mic" && rest === "toggle") return toggleMic(), "";
   if (name === "mic" && (rest === "on" || rest === "off")) return change("micOff", rest === "off"), "";
   if (name === "status") {
     const { state, threads, connections, problem } = rightu.view;
@@ -379,7 +427,7 @@ if (!app.requestSingleInstanceLock()) {
       allow(permission === "media" && "mediaTypes" in details && !details.mediaTypes?.includes("video"));
     });
     secrets = await Secrets.load(dir);
-    desktop = openDesktop(config, talk, cliCommand());
+    desktop = openDesktop(config, talk, toggleMic, cliCommand());
     // macOS asks once. Asking now means the first sentence is not lost to the question.
     if (process.platform === "darwin") void systemPreferences.askForMediaAccess("microphone");
     try {
@@ -388,6 +436,8 @@ if (!app.requestSingleInstanceLock()) {
     } catch (error) {
       console.log((error as Error).message);
     }
+    // Without this menu a Mac has no Cmd+V, also when the menu is not on screen.
+    if (process.platform === "darwin") Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }]));
     listenToWidget();
     openWindow();
     begin();

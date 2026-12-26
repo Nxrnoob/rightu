@@ -17,7 +17,7 @@ export interface Desktop {
 const onSway = () => process.platform === "linux" && Boolean(process.env.SWAYSOCK);
 const sway = (command: string) => new Promise<boolean>((resolve) => execFile("swaymsg", [command], { timeout: 3000 }, (error) => resolve(!error)));
 
-export function openDesktop(config: Config, talk: { toggle: () => void }, cli: string): Desktop {
+export function openDesktop(config: Config, talk: { toggle: () => void }, toggleMic: () => void, cli: string): Desktop {
   const cleanup: (() => void)[] = [];
   const hints: string[] = [];
 
@@ -32,9 +32,18 @@ export function openDesktop(config: Config, talk: { toggle: () => void }, cli: s
         hints.push(`Hold ${key} to talk`);
       }
     }
-  } else if (globalShortcut.register(config.shortcut, talk.toggle)) {
+    if (config.micKey && config.micKey !== config.holdKey) {
+      const key = config.micKey;
+      if (keyTaken(swayConfig(), key)) hints.push(`${key} is already used in Sway`);
+      else {
+        void sway(`bindsym --no-repeat ${key} exec ${cli} mic toggle`);
+        cleanup.push(() => void sway(`unbindsym ${key}`));
+      }
+    }
+  } else {
     cleanup.push(() => globalShortcut.unregisterAll());
-    hints.push(`${readable(config.shortcut)} to talk`);
+    if (register(config.shortcut, talk.toggle)) hints.push(`${readable(config.shortcut)} to talk`);
+    if (config.micKey) register(config.micKey, toggleMic);
   }
   hints.push("Hold the round button to talk");
 
@@ -48,6 +57,15 @@ export function openDesktop(config: Config, talk: { toggle: () => void }, cli: s
       for (const undo of cleanup.splice(0)) undo();
     },
   };
+}
+
+/** A shortcut that is written wrong throws, and one that is taken returns false. */
+function register(shortcut: string, act: () => void): boolean {
+  try {
+    return globalShortcut.register(shortcut, act);
+  } catch {
+    return false;
+  }
 }
 
 /** Sway's own config, with the files it includes when they are in the usual place. */

@@ -17,6 +17,8 @@ export interface Config {
   shortcut: string;
   /** Sway only: hold this key to talk, for example "Mod4+z". Set while Rightu runs, never saved in Sway's config. */
   holdKey: string | null;
+  /** Turns listening all the time on and off. On Sway it is set like `holdKey`. */
+  micKey: string | null;
   defaultAgent: AgentName;
   /** `model` is for new threads. Without it, Rightu uses the project's default or the model used last. */
   t3code: { enabled: boolean; home: string; permissions: "auto" | "approval-required"; model?: { instanceId: string; model: string } };
@@ -31,6 +33,8 @@ const DEFAULTS: Config = {
   voice: "simran_enhi_companion",
   shortcut: "CommandOrControl+Shift+Space",
   holdKey: null,
+  // The talk key with Alt. Sway has its own way of writing keys, so there it is empty at first.
+  micKey: process.env.SWAYSOCK ? null : "CommandOrControl+Shift+Alt+Space",
   defaultAgent: "t3code",
   t3code: { enabled: true, home: join(homedir(), ".t3"), permissions: "auto" },
   opencode: { enabled: false, url: "http://127.0.0.1:4096", username: "opencode" },

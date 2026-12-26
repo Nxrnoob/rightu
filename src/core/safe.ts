@@ -78,3 +78,9 @@ function insideProject(path: string, project: string, anywhere: boolean): boolea
   // Hidden files hold keys and settings. "*" does not match them, but ".*" would.
   return within && local.every((part) => part === "" || part === "." || !part.startsWith("."));
 }
+
+const HARMLESS = new Set([...Object.keys(PROGRAMS), "df", "du", "lsblk", "echo", "printf", "date", "uname", "which", "whoami", "uptime", "free", "ps", "stat", "file", "sort", "uniq", "cut", "tree", "git status", "git diff", "git log", "git show"]);
+/** Whether always allowing these programs can't do harm. "find" and "sed" can delete and change files. */
+export function harmlessAlways(covers: string[]): boolean {
+  return covers.length > 0 && covers.every((one) => HARMLESS.has(one) && !["find", "sed", "awk", "xargs"].includes(one));
+}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { onlyReads } from "../src/core/safe.ts";
+import { harmlessAlways, onlyReads } from "../src/core/safe.ts";
 
 const project = "/home/me/shop";
 
@@ -23,4 +23,9 @@ test("everything else is asked about", () => {
     // private files and other folders
     "cat .env", "cat .e*", "cat ./.env", "cat src/../.env", "cat ../x", "cat ~/.ssh/id_rsa", "cat /etc/passwd", 'head "/home/me/.ssh/id_rsa"', "cat </etc/passwd", "grep -rn KEY .", "grep KEY .env", "rg --hidden KEY", "rg -uu KEY", "rg KEY /etc", "rg -g .env KEY", "rg -g '*' KEY", "cat /home/me/shop2/a", "cat /home/me/shop/.env", "ls ../..",
   ]) assert.equal(onlyReads(command, project), false, command);
+});
+
+test("only programs that can't do harm are always allowed without asking back", () => {
+  for (const covers of [["df"], ["lsblk", "echo", "df", "tail"], ["git status"]]) assert.equal(harmlessAlways(covers), true, covers.join());
+  for (const covers of [[], ["rm"], ["df", "sudo"], ["git push"], ["find"], ["everything"], ["npm install"]]) assert.equal(harmlessAlways(covers), false, covers.join());
 });

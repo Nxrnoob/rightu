@@ -24,6 +24,10 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+      # Starts the app and adds a key. Linux would need a screen for this.
+      - run: node build.mjs && node test/app/key.mjs
+        if: runner.os != 'Linux'
+        timeout-minutes: 5
       - run: npm run pack
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"

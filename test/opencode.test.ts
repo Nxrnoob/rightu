@@ -615,6 +615,7 @@ test("approval yes/no uses real permission titles, details, requestID reply even
       id: REC_PERM_ID,
       title: "Run a command",
       detail: "echo hello-real",
+      always: { scope: "project", covers: ["echo"] },
     });
 
     await oc.approve(sid, REC_PERM_ID, true);
@@ -646,6 +647,7 @@ test("approval yes/no uses real permission titles, details, requestID reply even
       id: "per_edit_1",
       title: "Change files",
       detail: "src/index.ts",
+      always: { scope: "project", covers: ["echo"] },
     });
 
     await oc.approve(sid, "per_edit_1", false);
@@ -670,6 +672,7 @@ test("approval yes/no uses real permission titles, details, requestID reply even
       id: "per_other_1",
       title: "Allow custom action",
       detail: "secret.env",
+      always: { scope: "project", covers: ["echo"] },
     });
 
     const replies = server.requests.filter((r) => r.path.endsWith("/reply"));

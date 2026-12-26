@@ -737,7 +737,7 @@ function ago(time: number): string {
 }
 
 function describe(pending: Pending, question = pending.kind === "question" ? pending.questions[0] : undefined): object {
-  if (pending.kind === "approval") return { permission_to: pending.title, exactly: pending.detail.slice(0, 600) };
+  if (pending.kind === "approval") return { permission_to: pending.title, exactly: pending.detail.slice(0, 600), possible_answers: ["yes, once", ...(pending.always ? [pending.always.scope === "thread" ? "always in this thread" : `always, for ${pending.always.covers.join(", ")} in this project`] : []), "no"] };
   return { question: question?.text ?? "", options: question?.options.map((option, i) => `${i + 1}. ${option.label}`) ?? [] };
 }
 

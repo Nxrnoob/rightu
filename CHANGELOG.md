@@ -29,6 +29,9 @@ After the first use by a person:
 - Long recordings no longer lose their end.
 - Rightu waits when you stop to think, and joins the pieces.
 - "Open the sidekick thread" goes to that thread, and sends nothing yet.
+- "Allow always", by voice or with a button. Rightu says what that covers.
+- A key turns the microphone on and off.
+- A Paste button for the Sarvam key, and a message when Sarvam doesn't accept it.
 - `npm run record` opens a page to record test sentences with your own voice.
 - The language setting is gone. Rightu follows the language you speak, and Hindi is shown in Latin letters.
 - Settings in the widget, and a log of what was heard and done, kept on this computer for 14 days.

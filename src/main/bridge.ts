@@ -18,6 +18,10 @@ export interface Setup {
   voices: { speaker: string; name: string }[];
   /** The key to hold on Sway, and the shortcut elsewhere. */
   talkKey: string;
+  /** Turns the open microphone on and off. */
+  micKey: string;
+  /** Why the key that was typed in does not work. */
+  keyProblem: string;
   /** How to talk, in words for this computer. */
   hint: string;
 }
@@ -29,6 +33,8 @@ export interface ToWidget {
   /** Keep the microphone open all the time. */
   openMic: [boolean];
   settings: [];
+  /** What was on the clipboard, for the key field. */
+  pasted: [string];
   audio: [Uint8Array];
   hush: [];
   hold: [boolean];
@@ -42,15 +48,16 @@ export interface FromWidget {
   /** The last bit of sound has been sent. */
   soundEnd: [];
   micProblem: [string];
-  approve: [key: string, pendingId: string, allow: boolean];
+  approve: [key: string, pendingId: string, allow: boolean, always?: boolean];
   pick: [key: string, pendingId: string, labels: string[]];
   focus: [key: string];
   height: [number];
   menu: [];
   saveKey: [string];
+  pasteKey: [];
   connectT3: [];
   connectOpenCode: [boolean];
-  set: [name: "listening" | "muted" | "voice" | "keepLog" | "talkKey" | "micOff", value: string | boolean];
+  set: [name: "listening" | "muted" | "voice" | "keepLog" | "talkKey" | "micKey" | "micOff", value: string | boolean];
 }
 
 export interface Bridge {

@@ -67,7 +67,7 @@ function draw(): void {
 
   fill("settings", showSettings && setup, () => drawSettings(setup!));
   const needsSetup = setup && !showSettings && (!setup.key || setup.t3 !== "connected") && (!setup.key || open || !view?.connections.length);
-  fill("setup", needsSetup && { key: setup!.key, t3: setup!.t3 }, () => drawSetup(setup!));
+  fill("setup", needsSetup && { key: setup!.key, t3: setup!.t3, problem: setup!.keyProblem, pastes }, () => drawSetup(setup!));
   fill("ask", asking && { asking, picked: [...picked] }, () => drawAsk(asking!));
 
   const heard = lively && view?.heard;
@@ -112,10 +112,12 @@ function drawAsk({ thread, pending, question }: Card): Node[] {
     const row = make("div", "buttons");
     row.append(
       button("Yes", "yes", settled(() => app.send("approve", thread.key, pending.id, true))),
+      ...(pending.always ? [button(pending.always.scope === "thread" ? "For this thread" : "Always", "yes", settled(() => app.send("approve", thread.key, pending.id, true, true)))] : []),
       button("No", "no", settled(() => app.send("approve", thread.key, pending.id, false))),
-      make("span", "label", "or just say it"),
+      ...(pending.always ? [] : [make("span", "label", "or just say it")]),
     );
     parts.push(row);
+    if (pending.always?.covers.length) parts.push(make("span", "label", `Always allows ${pending.always.covers.join(", ")} in this project.`));
   } else if (question) {
     parts.push(make("p", "", question.text));
     question.options.forEach((option, i) => {
@@ -183,9 +185,14 @@ function drawSettings(now: Setup): Node[] {
   key.value = now.talkKey;
   key.placeholder = "none";
   key.onchange = () => app.send("set", "talkKey", key.value);
+  const micKey = make("input");
+  micKey.value = now.micKey;
+  micKey.placeholder = "none";
+  micKey.onchange = () => app.send("set", "micKey", micKey.value);
   return [
     row("Listen", listening, now.listening === "always" ? "Sound is sent to Sarvam only while someone is talking." : ""),
     row("Talk key", key),
+    row("Microphone key", micKey, "Turns listening all the time on and off."),
     row("Voice", voice, "For Hindi and English."),
     row("Speak out loud", toggle(!now.muted, (on) => app.send("set", "muted", !on))),
     row("Keep a log on this computer", toggle(now.keepLog, (on) => app.send("set", "keepLog", on))),
@@ -194,15 +201,25 @@ function drawSettings(now: Setup): Node[] {
   ];
 }
 
+/** Kept here, because drawing again makes a new field. */
+let typedKey = "";
+let pastes = 0;
+
 function drawSetup(now: Setup): Node[] {
   if (!now.key) {
     const input = make("input");
     input.type = "password";
     input.placeholder = "Sarvam API key";
     input.ariaLabel = "Sarvam API key";
+    input.value = typedKey;
+    input.oninput = () => (typedKey = input.value);
     const save = () => input.value.trim() && app.send("saveKey", input.value);
     input.onkeydown = (event) => event.key === "Enter" && save();
-    return [make("p", "", "Add your Sarvam API key to start."), input, button("Save", "yes", save)];
+    const row = make("div", "buttons");
+    // Works even when the window doesn't get the keyboard.
+    row.append(button("Paste", "", () => app.send("pasteKey")), button("Save", "yes", save));
+    queueMicrotask(() => input.focus());
+    return [make("p", "", "Add your Sarvam API key to start."), input, ...(now.keyProblem ? [make("p", "no", now.keyProblem)] : []), row];
   }
   if (now.t3 === "not-installed") return [make("p", "", "T3 Code was not found on this computer.")];
   return [
@@ -237,6 +254,11 @@ app.on("openMic", (on) => {
     micProblem = error.name === "NotAllowedError" ? "Rightu is not allowed to use the microphone." : "No microphone was found.";
     draw();
   });
+});
+app.on("pasted", (text) => {
+  typedKey = text.trim();
+  pastes++;
+  draw();
 });
 app.on("settings", () => {
   showSettings = true;

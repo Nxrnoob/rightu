@@ -14,6 +14,7 @@ You run a few agents at once and can't watch all of them. Rightu tells you when 
 | "OpenCode में README update करने का task शुरू करो" | Starts it in the app you named |
 | "One और two add करो" | Answers the agent's question |
 | "हाँ, कर दो" / "नहीं, मत करो" | Allows or refuses what the agent wants to do |
+| "Allow always" | The agent won't ask about this kind of command again |
 | "नहीं ऐसे नहीं, mock clock use करो" | Stops and starts again with the new plan |
 | "उसके बाद linter भी चला देना" | Adds to the same thread |
 | "रुको" / "सब रोक दो" | Stops one thread, or all of them |
@@ -29,7 +30,18 @@ It follows the language you speak. There is nothing to set.
 
 Rightu listens all the time and works out what is meant for it. Talk to a colleague or a video in the background is ignored. If something would change your work and it isn't clear, it asks "Was that for me?" Starting with its name always works.
 
-Sound leaves your computer only while someone is talking. You can turn the microphone off with a right-click on the widget, or listen only while a key is held, in the settings.
+Sound leaves your computer only while someone is talking.
+
+### Keys
+
+| | Mac | Windows and most Linux desktops |
+| --- | --- | --- |
+| Turn listening all the time on or off | ⌘ + Shift + Option + Space | Ctrl + Shift + Alt + Space |
+| Talk, and press again when you're done | ⌘ + Shift + Space | Ctrl + Shift + Space |
+
+You hear two short notes: going up for on, going down for off. The talk key also works while listening is off.
+
+Both keys can be changed in the settings. On Sway they are empty at first, and are written like `Mod4+z`. There, you hold the talk key while you speak. For other tools there is `bin/rightu.mjs mic toggle` and `bin/rightu.mjs talk toggle`.
 
 ## Run it
 
@@ -42,17 +54,21 @@ npm install
 npm start
 ```
 
-Paste the key into the widget, then connect T3 Code and OpenCode in its settings. In T3 Code, Rightu can use threads and projects and read the list of models. It can't change settings or use files and terminals.
+### The Sarvam key
 
-Everything you can say is in [docs/controls.md](docs/controls.md), and what was tested is in [docs/tested.md](docs/tested.md).
+Copy it, click **Paste** in the widget, then **Save**. Rightu tells you if Sarvam doesn't accept it.
 
-### The talk key
+Or put it in a file called `.env` in the `rightu` folder before you start it:
 
-Only needed if you set listening to "with a key".
+```bash
+echo "SARVAM_API_KEY=your-key" > .env
+```
 
-- **Mac, Windows and most Linux desktops:** press Ctrl or ⌘ + Shift + Space to talk, and again when you're done.
-- **Sway:** set `"holdKey"` in the config file to a free key, such as `"Mod4+z"`, then hold it while you talk.
-- **Any desktop:** hold the round button, or bind your own keys to `bin/rightu.mjs talk start` and `talk stop`.
+If you use a packaged app instead of the source, put the `.env` file next to `config.json` (see [Config file](#config-file)).
+
+### Connect your coding apps
+
+Open the settings with ⚙ and click **Connect** next to T3 Code and OpenCode. In T3 Code, Rightu can use threads and projects and read the list of models. It can't change settings or use files and terminals.
 
 ### Config file
 
@@ -93,6 +109,8 @@ npm test        # no network needed
 
 `test/live` runs against Sarvam and against separate copies of T3 Code and OpenCode. `test/sim` lets small models play developers who talk to Rightu and then judge it. The first timings are in [sarvam-tests](sarvam-tests/README.md).
 
-## Status
+## More
 
-Day 2 of the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon). Used on Linux so far. Mac and Windows packages build but have not been tried on those systems yet. What changed is in the [changelog](CHANGELOG.md), and how it was built, step by step, in the [build log](docs/build-log.md).
+- [What you can do by voice](docs/controls.md)
+- [What was tested](docs/tested.md)
+- [Changelog](CHANGELOG.md) and [build log](docs/build-log.md)

@@ -406,17 +406,15 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
     return owner;
   }
 
-  async approve(threadId: string, pendingId: string, allow: boolean, forThread = false): Promise<boolean> {
+  async approve(threadId: string, pendingId: string, allow: boolean, always = false): Promise<void> {
     this.#mustBeWaiting(threadId, pendingId);
     await this.#requestJson(
       "POST",
       `/api/session/${encodeURIComponent(this.#askedBy.get(pendingId) ?? threadId)}/permission/${encodeURIComponent(pendingId)}/reply`,
       // With a message, a "no" lets the agent carry on another way. Without one, it ends the run.
-      allow ? { decision: "once" } : { decision: "reject", message: "The user did not allow this. Do not try it again." },
+      allow ? { decision: always ? "always" : "once" } : { decision: "reject", message: "The user did not allow this. Do not try it again." },
     );
     this.#resolvePending(threadId, pendingId);
-    // OpenCode can allow something once, or always in the whole project. That is more than was asked for.
-    return !forThread;
   }
 
   async answer(threadId: string, pendingId: string, answers: Answers): Promise<void> {
@@ -1152,7 +1150,9 @@ function parseApproval(raw: unknown): Pending | null {
   const id = asString(raw.id);
   const action = asString(raw.action);
   if (!id || !action) return null;
-  return { kind: "approval", id, title: formatPermissionTitle(action), detail: formatPermissionDetail(raw) };
+  // OpenCode names what "always" would save, such as "df *".
+  const covers = [...new Set(asArray(raw.save).flatMap((one) => (typeof one === "string" ? one.replace(/\s*\*$/, "").trim() || "everything" : [])))];
+  return { kind: "approval", id, title: formatPermissionTitle(action), detail: formatPermissionDetail(raw), ...(covers.length && { always: { scope: "project", covers } }) };
 }
 
 function formatPermissionTitle(action: string): string {

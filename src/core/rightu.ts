@@ -1,11 +1,12 @@
 // Ties everything together: listens while the key is held, acts on what was said,
 // and tells the user about their threads without talking over them.
+import { harmlessAlways } from "./safe.ts";
 import { homedir } from "node:os";
 import { basename } from "node:path";
 import { HOME, mentions, type Announcement, type Control, type Decision, type Director, type Heard } from "./director.ts";
 import { closestEffort, effortName, type Use } from "./models.ts";
 import { findFolder } from "./folders.ts";
-import { addsMore, bringsBack, dangles, folderNamed, lets, meansHere, NAME, onlyAnEffort, opensThread, sameAgain, saysLevel, saysNew, saysYes, threadNamed, withoutName } from "./words.ts";
+import { addsMore, asksChoices, bringsBack, dangles, folderNamed, lets, meansHere, NAME, onlyAnEffort, opensThread, sameAgain, saysLevel, saysAlways, saysNew, saysYes, threadNamed, withoutName } from "./words.ts";
 import { Emitter } from "./emitter.ts";
 import type { Words } from "./hearing.ts";
 import { ENGLISH, languageFor, styleOf, type Language, type MorePhrase, type Phrase, type Style } from "./languages.ts";
@@ -231,6 +232,8 @@ export class Rightu extends Emitter<RightuEvents> {
   #half: Half | null = null;
   /** A request that may not have been meant for Rightu, until the user says so. */
   #unsure: { text: string; shown: string; asked: Asked | null; decision: Decision; stops: number; at: number } | null = null;
+  /** "Always allow" was asked back about this request. */
+  #confirming: { pendingId: string; at: number } | null = null;
   /** Threads the user put away by voice, so they can be brought back. */
   #archived: Thread[] = [];
   /** Threads that were put in plan mode by voice. */
@@ -303,6 +306,17 @@ export class Rightu extends Emitter<RightuEvents> {
   }
 
   // --- The open microphone ---
+
+  /** The microphone was turned off. What was being said is dropped. */
+  deaf(): void {
+    if (this.#over) this.#o.ears.cancel();
+    this.#over = null;
+    if (this.#half) clearTimeout(this.#half.timer);
+    this.#half = null;
+    this.#unsure = null;
+    this.#carryOn();
+    this.#settle();
+  }
 
   /** Someone started talking. It may not be meant for Rightu, so nothing changes yet. */
   speechStart(): void {
@@ -565,9 +579,9 @@ export class Rightu extends Emitter<RightuEvents> {
   }
 
   /** The Allow and Don't allow buttons. */
-  async approve(key: string, pendingId: string, allow: boolean): Promise<void> {
+  async approve(key: string, pendingId: string, allow: boolean, always = false): Promise<void> {
     this.#quiet();
-    await this.#decide(key, pendingId, allow).catch((error) => this.#fail(error));
+    await this.#decide(key, pendingId, allow, always ? "always" : null, true).catch((error) => this.#fail(error));
   }
 
   /** Options picked by clicking. */
@@ -772,6 +786,10 @@ export class Rightu extends Emitter<RightuEvents> {
     // Never quietly use another app than the one that was named.
     if (decision.agent && !this.#connectors.get(decision.agent)?.up && decision.kind !== "talk") return this.#speak("appMissing");
 
+    if (asked?.card.pending.kind === "approval" && decision.allow === "unclear" && asksChoices(text)) {
+      const always = asked.card.pending.always;
+      return this.#speakText(this.#fill(!always ? "choices" : always.scope === "thread" ? "choicesThread" : "choicesAlways", { covers: always?.covers.join(", ") ?? "" }));
+    }
     // "Allow the payments one" is about that thread, not the one on screen.
     let card = asked?.card ?? null;
     let heard = asked?.heard ?? false;
@@ -794,7 +812,14 @@ export class Rightu extends Emitter<RightuEvents> {
     // "Yes, and also run the linter" both answers and adds to the task.
     if (card?.pending.kind === "approval" && decision.allow !== "unclear" && ["approval", "talk", "follow_up", "new_task"].includes(decision.kind)) {
       if (!heard) return this.#ask(card);
-      await this.#decide(card.thread.key, card.pending.id, decision.allow === "yes", decision.forThread);
+      const confirming = this.#confirming?.pendingId === card.pending.id && Date.now() - this.#confirming.at < UNFINISHED_MS;
+      if (confirming && decision.allow === "no") {
+        this.#confirming = null;
+        return this.#speakText(this.#fill("notAlways", {}));
+      }
+      const more = confirming ? "always" : decision.forThread ? (saysAlways(text) ? "always" : "everything") : null;
+      await this.#decide(card.thread.key, card.pending.id, decision.allow === "yes", more, confirming);
+      if (this.#confirming) return;
       // "No, use the built-in one instead" is a no and an instruction.
       if (decision.kind !== "follow_up" && !(decision.allow === "no" && countWords(text) > 5) && !(decision.task && addsMore(text))) return;
       decision = { ...decision, kind: "follow_up", thread: this.#threads.get(card.thread.key) ?? decision.thread };
@@ -1219,14 +1244,25 @@ export class Rightu extends Emitter<RightuEvents> {
     );
   }
 
-  async #decide(key: string, pendingId: string, allow: boolean, forThread = false): Promise<void> {
+  async #decide(key: string, pendingId: string, allow: boolean, more: "always" | "everything" | null = null, sure = false): Promise<void> {
     const thread = this.#threads.get(key);
-    if (thread?.pending?.id !== pendingId) return this.#speak("changed");
-    this.#trace({ what: allow ? "allowed" : "refused", thread: thread.title, request: thread.pending.kind === "approval" ? thread.pending.detail : "" });
+    const pending = thread?.pending;
+    this.#confirming = null;
+    if (!thread || pending?.id !== pendingId || pending.kind !== "approval") return this.#speak("changed");
     const connector = this.#connector(thread.agent);
-    const did = await connector.approve(thread.id, pendingId, allow, forThread);
+    // "Everything in this thread" is less than "always in this project", so one is not used for the other.
+    const always = allow && more && pending.always && (more === "always" || pending.always.scope === "thread") ? pending.always : null;
+    const covers = always?.covers.join(", ") ?? "";
+    // This stays after today, and one word can be misheard.
+    if (always?.scope === "project" && !sure && !harmlessAlways(always.covers)) {
+      this.#confirming = { pendingId, at: Date.now() };
+      return this.#speakText(this.#fill("sureAlways", { covers }));
+    }
+    this.#trace({ what: allow ? "allowed" : "refused", thread: thread.title, request: pending.detail, ...(always && { always: always.scope, covers }) });
+    await connector.approve(thread.id, pendingId, allow, Boolean(always));
     this.#setFocus(thread);
-    if (allow && forThread) return this.#speakText(this.#fill(did === false ? "onlyOnce" : "allowedThread", { app: connector.label }));
+    if (always) return this.#speakText(this.#fill(always.scope === "thread" ? "allowedThread" : "allowedAlways", { app: connector.label, covers }));
+    if (allow && more) return this.#speakText(this.#fill("onlyOnce", { app: connector.label }));
     return this.#speak(allow ? "approved" : "denied");
   }
 

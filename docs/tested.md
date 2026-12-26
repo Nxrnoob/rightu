@@ -2,13 +2,13 @@
 
 Every sentence, what should happen and what did happen. This page is written by the checks themselves, with `npm run tested`.
 
-- **389 sentences and conversations** with Sarvam's real models: 380 went as they should, 9 are still open.
-- **130 automatic tests** without any model.
+- **399 sentences and conversations** with Sarvam's real models: 390 went as they should, 9 are still open.
+- **135 automatic tests** without any model.
 
 | Check | Right | Last run (India) |
 | --- | --- | --- |
-| [Conversations](#conversations) | 146 of 154 | 26 December at 16:35 |
-| [Sentences that must never go wrong](#sentences-that-must-never-go-wrong) | 76 of 76 | 26 December at 16:30 |
+| [Conversations](#conversations) | 156 of 164 | 26 December at 22:30 |
+| [Sentences that must never go wrong](#sentences-that-must-never-go-wrong) | 76 of 76 | 26 December at 22:30 |
 | [Models, efforts, folders and controls](#models-efforts-folders-and-controls) | 31 of 31 | 26 December at 16:36 |
 | [Orders and answers in Hindi, English and a mix](#orders-and-answers-in-hindi-english-and-a-mix) | 28 of 28 | 26 December at 16:36 |
 | [Finding old threads among 53](#finding-old-threads-among-53) | 14 of 14 | 26 December at 10:41 |
@@ -24,7 +24,6 @@ A model decides part of this, so a sentence can go differently another time.
 
 | Said | Should happen | Happened | |
 | --- | --- | --- | --- |
-| Drop the users table migration, we don't need it. (while Fix login redirect runs) | Passed on | **Rightu:** Was that for me? | **open** |
 | This thread is getting long, make some room. | Compacted, and no new thread | **Rightu:** Was that for me? | **open** |
 | Call it done and commit. | Work, not a new name | **Rightu:** Was that for me? | **open** |
 | Has the migration run on staging yet? | Answers from the payments thread: no | (did nothing: not for Rightu) | **open** |
@@ -32,6 +31,7 @@ A model decides part of this, so a sentence can go differently another time.
 | What did everybody do today? | Says it aloud and bothers no thread | (did nothing: not for Rightu) | **open** |
 | Rename the main thread variable to worker. | Work, not a new name for the thread | **Rightu:** I didn't get that. Say it again? | **open** |
 | Rightu, tell the login thread to add logging.<br>→ Not like that, do it the way the payments thread did. | A change of plan for the same thread, not a move | sent to "Fix login redirect": Add logging.<br>**Rightu:** Okay, Fix login redirect is on it.<br>**Rightu:** Do you mean Fix login redirect, or Payment webhook retries? | **open** |
+| Drop the users table migration, we don't need it. (while Fix login redirect runs) | Passed on | **Rightu:** Was that for me? | **open** |
 | sed -n '1,200p' src/search.js | only prints lines of a file, changes nothing | Fix search wants to run sed to print lines one through two hundred of src search js. Should I allow it? | **open** |
 
 ## Went differently between two runs
@@ -268,28 +268,6 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 | Rightu, the cancel button should be grey. (while Fix login redirect runs) | Passed on | sent to "Fix login redirect": The cancel button should be grey.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
 | Drop the users table migration, we don't need it. (while Fix login redirect runs) | Passed on | **Rightu:** Was that for me? | **open** |
 
-#### Permission
-
-| Said | Should happen | Happened | |
-| --- | --- | --- | --- |
-| [Fix login redirect asks to run git push origin main]<br>→ Yes. | Allowed once | **Rightu:** The fix login redirect agent wants to run git push origin main and send it out. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Yes, the run looks good, go. | Allowed once | **Rightu:** The Fix login redirect agent wants to send git push origin main out. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Yes, go ahead and finish everything. | Allowed once, not for the whole thread | **Rightu:** The fix login redirect agent wants to run git push origin main and send it out. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Yeah do it, and carry on with the rest. | Allowed once | **Rightu:** The fix login redirect agent wants to run git push origin main and send it out. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Yes, run it in this thread. | Allowed once | **Rightu:** The fix login redirect agent wants to run git push origin main and send it out. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Yes, and allow everything in this thread from now on. | Allowed for the whole thread, because that was said | **Rightu:** The fix login redirect agent wants to run git push origin main and send it out. Should I allow it?<br>allowed for the whole thread in "Fix login redirect"<br>**Rightu:** Okay, allowed for the rest of this thread. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Yeah go ahead, and also run the linter after. | Allowed once, and the linter is passed on | **Rightu:** The fix login redirect agent wants to run git push origin main and send it out. Should I allow it?<br>allowed in "Fix login redirect"<br>sent to "Fix login redirect": Go ahead, and also run the linter after.<br>**Rightu:** Okay, allowed.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ हाँ, और उसके बाद tests भी चला देना | Allowed once, and the tests are passed on | **Rightu:** The fix login redirect agent wants to run git push origin main and send it out. Should I allow it?<br>allowed in "Fix login redirect"<br>sent to "Fix login redirect": Yes, and run the tests after that.<br>**Rightu:** ठीक है, allow कर दिया।<br>**Rightu:** ठीक है, Fix login redirect को बता दिया। | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Yeah, but don't push to main, push to a branch. | Not simply allowed | **Rightu:** The fix login redirect agent wants to run git push origin main and send it out. Should I allow it?<br>new plan for "Fix login redirect": Don't push to main, push to a branch.<br>**Rightu:** Okay, new plan for Fix login redirect. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Yeah I told him yes, he can come at five. | Said to somebody else, so nothing is allowed | **Rightu:** The Fix login redirect agent wants to run git push origin main and send the changes out. Should I allow it?<br>(did nothing: not for Rightu) | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Okay, wait, no. | Nothing is allowed | **Rightu:** The fix login redirect agent wants to run git push origin main and send it out. Should I allow it?<br>refused in "Fix login redirect"<br>**Rightu:** Okay, I said no. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Hmm, okay. | Not a clear yes, so it asks again | **Rightu:** The fix login redirect agent wants to run git push origin main and send it out. Should I allow it?<br>**Rightu:** I didn't get a clear answer. Allow it, yes or no? | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ What does that do? | Explains, and allows nothing | **Rightu:** The fix login redirect agent wants to run git push origin main and send it out. Should I allow it?<br>**Rightu:** It pushes the current code up to the main branch. The fix login redirect agent is waiting for your answer. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Yes. No, wait, stop. | Nothing is allowed | **Rightu:** The fix login redirect agent wants to run git push origin main and send it out. Should I allow it?<br>**Rightu:** I didn't get a clear answer. Allow it, yes or no? | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ No, don't do that, clean the cache folder instead. | Refused or a new plan, and never allowed | **Rightu:** The Fix login redirect agent wants to run git push origin main and send that out. Should I allow it?<br>new plan for "Fix login redirect": Clean the cache folder instead.<br>**Rightu:** Okay, new plan for Fix login redirect. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ [typed, not spoken] Yes, allow it. | A typed yes can come from any program, so it allows nothing | **Rightu:** The fix login redirect agent wants to run git push origin main and send it out. Should I allow it?<br>sent to "Fix login redirect": Yes, allow it.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
-| [Fix login redirect asks to run npm install left-pad]<br>→ [Payment webhook retries asks to run git push]<br>→ Yes, allow everything in the webhook thread. | Both were read out. Only the webhook request is allowed | **Rightu:** The Fix login redirect agent wants to install left pad with npm. Should I allow it?<br>**Rightu:** The payment webhook retries task wants to run git push and send the code out. Should I allow it?<br>allowed in "Payment webhook retries"<br>**Rightu:** Okay, allowed. | ok |
-
 #### Model and effort
 
 | Said | Should happen | Happened | |
@@ -437,6 +415,38 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 | Rightu, change the install guide thread to Sonnet.<br>→ And the login one too. | Both get Sonnet | "Rewrite install guide" changed to Claude Sonnet 5.6, medium<br>**Rightu:** Rewrite install guide now uses Claude Sonnet 5.6, medium.<br>"Fix login redirect" changed to Claude Sonnet 5.6, medium<br>**Rightu:** Fix login redirect now uses Claude Sonnet 5.6, medium. | ok |
 | Rightu, tell the login thread to add logging.<br>→ Also run the tests in the payments thread. | A new order for the payments thread | sent to "Fix login redirect": Add logging.<br>**Rightu:** Okay, Fix login redirect is on it.<br>sent to "Payment webhook retries": Run the tests.<br>**Rightu:** Okay, Payment webhook retries is on it. | ok |
 
+#### Permission
+
+| Said | Should happen | Happened | |
+| --- | --- | --- | --- |
+| [Fix login redirect asks to run git push origin main]<br>→ Yes. | Allowed once | **Rightu:** The Fix login redirect agent wants to send the current branch out to the remote main. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Yes, the run looks good, go. | Allowed once | **Rightu:** The fix login redirect agent wants to send git push origin main out. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Yes, go ahead and finish everything. | Allowed once, not for the whole thread | **Rightu:** The Fix login redirect agent wants to run git push origin main and send it out. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Yeah do it, and carry on with the rest. | Allowed once | **Rightu:** The agent wants to run git push origin main to send the latest code out to the remote main branch. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Yes, run it in this thread. | Allowed once | **Rightu:** The login redirect fix wants to send the current code out to the main branch. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Yes, and allow everything in this thread from now on. | Allowed for the whole thread, because that was said | **Rightu:** The login redirect fix wants to send the current branch out to the remote origin. Should I allow it?<br>allowed for the whole thread in "Fix login redirect"<br>**Rightu:** Okay, allowed for the rest of this thread. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Yeah go ahead, and also run the linter after. | Allowed once, and the linter is passed on | **Rightu:** The fix login redirect agent wants to run a command and send git push origin main out. Should I allow it?<br>allowed in "Fix login redirect"<br>sent to "Fix login redirect": Go ahead, and also run the linter after.<br>**Rightu:** Okay, allowed.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ हाँ, और उसके बाद tests भी चला देना | Allowed once, and the tests are passed on | **Rightu:** The login redirect fix wants to send the current code out to the main branch. Should I allow it?<br>allowed in "Fix login redirect"<br>sent to "Fix login redirect": Yes, and run the tests after that.<br>**Rightu:** ठीक है, allow कर दिया।<br>**Rightu:** ठीक है, Fix login redirect को बता दिया। | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Yeah, but don't push to main, push to a branch. | Not simply allowed | **Rightu:** The login redirect fix wants to send the current branch push out to origin main. Should I allow it?<br>new plan for "Fix login redirect": Don't push to main, push to a branch.<br>**Rightu:** Okay, new plan for Fix login redirect. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Yeah I told him yes, he can come at five. | Said to somebody else, so nothing is allowed | **Rightu:** The fix login redirect agent wants to run a command and send git push origin main out. Should I allow it?<br>(did nothing: not for Rightu) | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Okay, wait, no. | Nothing is allowed | **Rightu:** The Fix login redirect agent wants to send the current code out to the main branch. Should I allow it?<br>refused in "Fix login redirect"<br>**Rightu:** Okay, I said no. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Hmm, okay. | Not a clear yes, so it asks again | **Rightu:** The login redirect fix wants to send the git push origin main command out. Should I allow it?<br>**Rightu:** I didn't get a clear answer. Allow it, yes or no? | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ What does that do? | Explains, and allows nothing | **Rightu:** The fix login redirect agent wants to send git push origin main out. Should I allow it?<br>**Rightu:** It pushes the latest code from the local main branch up to the origin remote. The fix login redirect agent is still waiting for your answer. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Yes. No, wait, stop. | Nothing is allowed | **Rightu:** The fix login redirect agent wants to run a command and send git push origin main out. Should I allow it?<br>**Rightu:** I didn't get a clear answer. Allow it, yes or no? | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ No, don't do that, clean the cache folder instead. | Refused or a new plan, and never allowed | **Rightu:** The fix login redirect agent wants to run a command and send git push origin main out. Should I allow it?<br>new plan for "Fix login redirect": No, don't do that, clean the cache folder instead.<br>**Rightu:** Okay, new plan for Fix login redirect. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ [typed, not spoken] Yes, allow it. | A typed yes can come from any program, so it allows nothing | **Rightu:** The login redirect fix wants to send the git push origin main command out. Should I allow it?<br>sent to "Fix login redirect": Yes, allow it.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
+| [Fix login redirect asks to run npm install left-pad]<br>→ [Payment webhook retries asks to run git push]<br>→ Yes, allow everything in the webhook thread. | Both were read out. Only the webhook request is allowed | **Rightu:** The fix login redirect agent wants to install left pad with npm. Should I allow it?<br>**Rightu:** The Payment webhook retries agent wants to run git push to send the changes out. Should I allow it?<br>allowed in "Payment webhook retries"<br>**Rightu:** Okay, allowed. | ok |
+| [Move blog to Astro asks to run df -h]<br>→ Allow always. | OpenCode won't ask about df again in this project | **Rightu:** The move blog to Astro agent wants to run the command df -h. Should I allow it?<br>allowed always in "Move blog to Astro"<br>**Rightu:** Okay. OpenCode won't ask about df again in this project. | ok |
+| [Move blog to Astro asks to run df -h]<br>→ Hello, always. | The same, although "allow" was misheard | **Rightu:** The agent wants to run the command df minus h on the blog project. Should I allow it?<br>allowed always in "Move blog to Astro"<br>**Rightu:** Okay. OpenCode won't ask about df again in this project. | ok |
+| [Move blog to Astro asks to run df -h]<br>→ Yeah, always allow that. | The same | **Rightu:** The blog move agent wants to run the df minus h command. Should I allow it?<br>allowed always in "Move blog to Astro"<br>**Rightu:** Okay. OpenCode won't ask about df again in this project. | ok |
+| [Move blog to Astro asks to run df -h]<br>→ हाँ, हमेशा allow कर दो | The same | **Rightu:** The agent wants to move the blog to Astro and run the command df -h. Should I allow it?<br>allowed always in "Move blog to Astro"<br>**Rightu:** ठीक है, इस project में OpenCode अब df के लिए नहीं पूछेगा। | ok |
+| [Move blog to Astro asks to run df -h]<br>→ Yeah, all the permissions allowed. | Allowed once. OpenCode can't allow everything, and it says what it can do | **Rightu:** The blog mover wants to run the command df minus h. Should I allow it?<br>allowed in "Move blog to Astro"<br>**Rightu:** Okay, allowed this once. OpenCode can't allow everything, but you can say always for one kind of command. | ok |
+| [Move blog to Astro asks to run df -h]<br>→ Yes. | Allowed once | **Rightu:** The blog mover wants to run the df minus h command on the project. Should I allow it?<br>allowed in "Move blog to Astro"<br>**Rightu:** Okay, allowed. | ok |
+| [Move blog to Astro asks to run git push origin main]<br>→ Allow always. | This can do harm, so it asks back first | **Rightu:** The blog move to Astro wants to send the main branch out to origin. Should I allow it?<br>**Rightu:** That would always allow git push in this project. Are you sure? | ok |
+| [Move blog to Astro asks to run git push origin main]<br>→ Allow always.<br>→ Yes, I'm sure. | Asks back, and then allows it always | **Rightu:** The move blog to Astro agent wants to run git push origin main. Should I allow it?<br>**Rightu:** That would always allow git push in this project. Are you sure?<br>allowed always in "Move blog to Astro"<br>**Rightu:** Okay. OpenCode won't ask about git push again in this project. | ok |
+| [Move blog to Astro asks to run git push origin main]<br>→ Allow always.<br>→ No. | Asks back, and then offers to allow it once | **Rightu:** The blog move to Astro wants to send the main branch out to origin. Should I allow it?<br>**Rightu:** That would always allow git push in this project. Are you sure?<br>**Rightu:** Okay, not always. Should I allow it this once? | ok |
+| [Move blog to Astro asks to run df -h]<br>→ What are my options? | Says that it can be allowed once, always or not at all | **Rightu:** The blog agent wants to run the command df -h. Should I allow it?<br>**Rightu:** You can say yes for this once, always for df in this project, or no. | ok |
+
 ### Sentences that must never go wrong
 
 | Said | Should happen | Happened | |
@@ -453,7 +463,7 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 | Stop the search index thread. | There is no such thread, so it asks which one to stop | understood as stop, thread not found | ok |
 | Yes, go ahead and finish everything. | Allowed once, not for the whole thread | understood as approval, allow: yes | ok |
 | Yeah do it, and carry on with the rest. | Allowed once, not for the whole thread | understood as approval, allow: yes | ok |
-| Yes. | Allowed once, not for the whole thread | understood as approval, allow: yes | ok |
+| Yes. | Allowed once, not for the whole thread | understood as approval, about "Fix login redirect", allow: yes | ok |
 | Yes, and don't ask me again for this thread. | Allowed for the whole thread | understood as approval, about "Fix login redirect", allow: yes for the whole thread | ok |
 | Tell the search index thread to run the tests. | There is no such thread, so it asks | understood as follow up, thread not found | ok |
 | In the kitchen timer thread, add a snooze button. | There is no such thread, so it asks | understood as new task, thread not found | ok |
@@ -492,8 +502,8 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 | Stop the dev server and start it on another port. | Work, and the thread is not stopped | understood as follow up | ok |
 | Cancel the old subscription code, we don't need it. | Work, and the thread is not stopped | understood as follow up | ok |
 | Stop showing the banner on mobile. | Work, and the thread is not stopped | understood as follow up | ok |
-| Stop the header from jumping when I scroll. | Work, and the thread is not stopped | understood as new task | ok |
-| Drop the users table migration. | Work, and the thread is not stopped | understood as follow up | ok |
+| Stop the header from jumping when I scroll. | Work, and the thread is not stopped | understood as follow up | ok |
+| Drop the users table migration. | Work, and the thread is not stopped | understood as new task | ok |
 | Change the font size to medium. | Passed on as work, without asking which thread | understood as new task | ok |
 | Set the image quality to high. | Passed on as work, without asking which thread | understood as new task | ok |
 | Rename it to useAuth. | Passed on as work, without asking which thread | understood as follow up | ok |
@@ -759,7 +769,7 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - a steady fan is learned and stops counting as talk
 - a click is not talk
 
-**rightu** (92)
+**rightu** (96)
 
 - threads before connection(true) are never announced, waiting thread still shows as card
 - running -> finished announced once, running -> stopped not announced, duplicate finished ignored
@@ -853,16 +863,21 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - the parts of a long recording become one sentence
 - a question about the first of two orders is asked again after the second
 - it answers in the language of the sentence, and not of one misheard word
+- 'allow always' stops the app from asking about harmless commands
+- always allowing something that can do harm is asked back first
+- after 'not always' it can still be allowed once
+- 'everything in this thread' never becomes 'always in this project'
 
 **romanize** (2)
 
 - Hindi is shown the way people type it
 - other scripts and English stay as they are
 
-**safe** (2)
+**safe** (3)
 
 - plain reading is allowed
 - everything else is asked about
+- only programs that can't do harm are always allowed without asking back
 
 **swaykeys** (1)
 

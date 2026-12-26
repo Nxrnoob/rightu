@@ -262,8 +262,8 @@ class FakeConnector extends Emitter<ConnectorEvents> implements Connector {
     if (this.handlers.stop) return this.handlers.stop(threadId);
   }
 
-  async approve(threadId: string, pendingId: string, allow: boolean): Promise<void> {
-    this.calls.push({ method: "approve", args: [threadId, pendingId, allow] });
+  async approve(threadId: string, pendingId: string, allow: boolean, always = false): Promise<void> {
+    this.calls.push({ method: "approve", args: [threadId, pendingId, allow, ...(always ? [true] : [])] });
     if (this.handlers.approve) return this.handlers.approve(threadId, pendingId, allow);
   }
 
@@ -2047,4 +2047,50 @@ test("92. it answers in the language of the sentence, and not of one misheard wo
   assert.equal(styleOf("login page पे Google sign in add करो"), "local");
   assert.equal(styleOf("Open the sidekick thread and then அதுல catch up skill run பண்ணு"), "local");
   assert.equal(styleOf("हाँ"), "local");
+});
+
+/** A thread that asks, after the request was read out. */
+async function asksFor(always: { scope: "thread" | "project"; covers: string[] } | undefined) {
+  const parts = setup();
+  const pending = { kind: "approval" as const, id: "p1", title: "Run a command", detail: "x", ...(always && { always }) };
+  parts.connector.emitThread(makeThread({ id: "a", title: "Storage", status: "running" }));
+  parts.connector.emitThread(makeThread({ id: "a", title: "Storage", status: "waiting", pending }));
+  await heardOut(parts.rightu, parts.director);
+  const say = async (text: string, allow: "yes" | "no") => {
+    parts.director.nextDecision(makeDecision({ kind: "approval", allow, forThread: true, addressed: 0.95 }));
+    await aloud(parts.rightu, parts.ears, text);
+    return parts.rightu.view.said;
+  };
+  return { ...parts, say, calls: () => parts.connector.callsFor("approve").map((call) => call.args) };
+}
+
+test("93. 'allow always' stops the app from asking about harmless commands", async () => {
+  const { say, calls } = await asksFor({ scope: "project", covers: ["df", "lsblk"] });
+  assert.equal(await say("allow always", "yes"), "Okay. T3 Code won't ask about df, lsblk again in this project.");
+  assert.deepEqual(calls(), [["a", "p1", true, true]]);
+});
+
+test("94. always allowing something that can do harm is asked back first", async () => {
+  const { say, calls } = await asksFor({ scope: "project", covers: ["git push"] });
+  assert.equal(await say("allow always", "yes"), "That would always allow git push in this project. Are you sure?");
+  assert.deepEqual(calls(), []);
+  assert.equal(await say("yes", "yes"), "Okay. T3 Code won't ask about git push again in this project.");
+  assert.deepEqual(calls(), [["a", "p1", true, true]]);
+});
+
+test("95. after 'not always' it can still be allowed once", async () => {
+  const { say, calls } = await asksFor({ scope: "project", covers: ["rm"] });
+  await say("always", "yes");
+  assert.equal(await say("no", "no"), "Okay, not always. Should I allow it this once?");
+  assert.deepEqual(calls(), []);
+  assert.match(await say("yes", "yes"), /allowed/i);
+  assert.deepEqual(calls(), [["a", "p1", true]]);
+});
+
+test("96. 'everything in this thread' never becomes 'always in this project'", async () => {
+  const project = await asksFor({ scope: "project", covers: ["df"] });
+  assert.match(await project.say("allow everything it asks in this thread", "yes"), /allowed this once/);
+  assert.deepEqual(project.calls(), [["a", "p1", true]]);
+  const thread = await asksFor({ scope: "thread", covers: [] });
+  assert.equal(await thread.say("allow everything it asks in this thread", "yes"), "Okay, allowed for the rest of this thread.");
 });

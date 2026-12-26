@@ -18,7 +18,8 @@ Checked against T3 Code 0.1.17 and OpenCode 2.6.6 on 26 December 2026.
 | "Forget that last message" before it runs | yes | yes |
 | Answering a question | yes | yes |
 | "Yes", "no" to a permission | yes | yes |
-| "Allow it for this whole thread" | yes | only once. OpenCode would allow it for the whole project |
+| "Allow always" | for this thread | for this kind of command in the project, such as every `df`. It asks back first if that can do harm |
+| "Allow everything in this thread" | yes | no. It allows the one request |
 | "What did it do?", "What's still open?" | yes | yes |
 | "Which files changed?" | everything changed in the folder | what the thread changed |
 | "Plan first, don't change anything" | yes | yes |
@@ -42,6 +43,6 @@ Bringing back works for threads archived by voice since Rightu started. A thread
 | Fast mode | possible | no |
 | How full the context is | possible | possible |
 | Look at the screen or a file you name | possible | possible |
-| Always allow something | possible | possible |
+| Always allow something in the whole project | possible | works, see above |
 | Open a thread on the screen | no | no |
 | Terminals, sharing | needs more access than Rightu asks for | left out on purpose |

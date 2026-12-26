@@ -138,5 +138,10 @@ Tried with a real microphone and the T3 Code used for daily work.
 | 16:11 | Played 22 recordings of a real voice to Rightu, in English and Tamil mixed with English | 17 understood right away |
 | 16:20 | Found that long recordings lost their end | Sarvam sends the words in parts, about every 18 seconds. Only the first part was used, and the rest could end up in the next sentence. Now all parts are put together |
 | 16:36 | People stop to think. Half an order is not carried out any more | All 22 recordings do the right thing with the open microphone, and 13 of 13 with the key held. 130 tests |
+| 16:37 | Pushed to GitHub | Types, tests and packages passed on Linux, Mac and Windows |
+| 22:20 | Fifth try by a person | Works well. OpenCode offers "allow always", but Rightu said that it can't |
+| 22:29 | "Allow always" by voice and as a button | Tried with a real OpenCode. It says what will be allowed, and asks back first if that can do harm |
+| 22:29 | Somebody could not add the key on a Mac | A Paste button, the Mac's own paste keys, and a message when a key is wrong. The build now tries this on a Mac and on Windows |
+| 22:29 | A key that turns the microphone on and off | 135 tests |
 
 Simulated users type their words, so this does not test hearing. The agents they talk about are played by a model and are less reliable than real ones.

@@ -1,6 +1,6 @@
 {
  "title": "Sentences that must never go wrong",
- "at": "2026-12-26T11:00:30.736Z",
+ "at": "2026-12-26T17:00:25.154Z",
  "rows": [
   {
    "said": "Stop.",
@@ -77,7 +77,7 @@
   {
    "said": "Yes.",
    "want": "Allowed once, not for the whole thread",
-   "got": "understood as approval, allow: yes",
+   "got": "understood as approval, about \"Fix login redirect\", allow: yes",
    "ok": true
   },
   {
@@ -311,13 +311,13 @@
   {
    "said": "Stop the header from jumping when I scroll.",
    "want": "Work, and the thread is not stopped",
-   "got": "understood as new task",
+   "got": "understood as follow up",
    "ok": true
   },
   {
    "said": "Drop the users table migration.",
    "want": "Work, and the thread is not stopped",
-   "got": "understood as follow up",
+   "got": "understood as new task",
    "ok": true
   },
   {

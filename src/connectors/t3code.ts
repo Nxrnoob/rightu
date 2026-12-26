@@ -224,9 +224,8 @@ export class T3CodeConnector extends Emitter<ConnectorEvents> implements Connect
     if (runId) await this.#live().command({ type: "run.interrupt", threadId, runId, reason: "Stopped by voice", holdQueue: true });
   }
 
-  async approve(threadId: string, pendingId: string, allow: boolean, forThread = false): Promise<boolean> {
-    await this.#respond(threadId, pendingId, { decision: allow ? (forThread ? "acceptForSession" : "accept") : "decline" });
-    return true;
+  async approve(threadId: string, pendingId: string, allow: boolean, always = false): Promise<void> {
+    await this.#respond(threadId, pendingId, { decision: allow ? (always ? "acceptForSession" : "accept") : "decline" });
   }
 
   async archive(threadId: string, away: boolean): Promise<void> {
@@ -504,7 +503,7 @@ function toPending(request: { id: string; kind: string }, item: TurnItem | undef
     return { kind: "question", id: request.id, questions };
   }
   const kind = item?.requestKind ?? request.kind;
-  return { kind: "approval", id: request.id, title: TITLES[kind] ?? "Do something that needs your OK", detail: item?.prompt ?? "" };
+  return { kind: "approval", id: request.id, title: TITLES[kind] ?? "Do something that needs your OK", detail: item?.prompt ?? "", always: { scope: "thread", covers: [] } };
 }
 
 function plainError(error: unknown): string | null {

@@ -54,6 +54,12 @@ export type MorePhrase =
   | "cannot"
   | "allowedThread"
   | "onlyOnce"
+  | "allowedAlways"
+  | "sureAlways"
+  | "notAlways"
+  | "choices"
+  | "choicesAlways"
+  | "choicesThread"
   | "noEffortSetting";
 
 export type Lines = Record<Phrase, string> & Partial<Record<MorePhrase, string>>;
@@ -118,7 +124,13 @@ export const ENGLISH: Lines = {
   noChanges: "No files have changed there.",
   cannot: "{app} can't do that by voice yet.",
   allowedThread: "Okay, allowed for the rest of this thread.",
-  onlyOnce: "Okay, allowed this once. {app} can't allow it for the whole thread.",
+  onlyOnce: "Okay, allowed this once. {app} can't allow everything, but you can say always for one kind of command.",
+  allowedAlways: "Okay. {app} won't ask about {covers} again in this project.",
+  sureAlways: "That would always allow {covers} in this project. Are you sure?",
+  notAlways: "Okay, not always. Should I allow it this once?",
+  choices: "You can say yes or no.",
+  choicesAlways: "You can say yes for this once, always for {covers} in this project, or no.",
+  choicesThread: "You can say yes for this once, always for this thread, or no.",
   noEffortSetting: "{model} has no effort setting.",
 };
 
@@ -177,7 +189,13 @@ export const LANGUAGES: Language[] = [
       noChanges: "वहाँ कोई file नहीं बदली।",
       cannot: "{app} में ये अभी आवाज़ से नहीं हो सकता।",
       allowedThread: "ठीक है, इस thread के लिए allow कर दिया।",
-      onlyOnce: "ठीक है, इस बार allow कर दिया। {app} पूरे thread के लिए नहीं कर सकता।",
+      onlyOnce: "ठीक है, इस बार allow कर दिया। {app} सब कुछ allow नहीं कर सकता, पर एक तरह की command के लिए always बोल सकते हो।",
+      allowedAlways: "ठीक है, इस project में {app} अब {covers} के लिए नहीं पूछेगा।",
+      sureAlways: "इससे इस project में {covers} हमेशा allow रहेगा। पक्का?",
+      notAlways: "ठीक है, हमेशा नहीं। इस बार allow करूँ?",
+      choices: "हाँ या ना बोल सकते हो।",
+      choicesAlways: "इस बार के लिए हाँ, इस project में {covers} के लिए always, या ना बोल सकते हो।",
+      choicesThread: "इस बार के लिए हाँ, इस thread के लिए always, या ना बोल सकते हो।",
       noEffortSetting: "{model} में effort नहीं चुन सकते।",
     },
   },

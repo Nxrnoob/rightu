@@ -13,13 +13,13 @@ function socketPath() {
 const usage = `Usage: rightu <command>
   talk start|stop|toggle|cancel
   say <text>
-  mic on|off
+  mic on|off|toggle
   status | mute | unmute | quit | help`;
 const [group, ...args] = process.argv.slice(2);
 if (group === 'help' || !group) { console.log(usage); process.exit(0); }
 let line;
 if (group === 'talk' && ['start', 'stop', 'toggle', 'cancel'].includes(args[0])) line = `talk ${args[0]}`;
-else if (group === 'mic' && ['on', 'off'].includes(args[0])) line = `mic ${args[0]}`;
+else if (group === 'mic' && ['on', 'off', 'toggle'].includes(args[0])) line = `mic ${args[0]}`;
 else if (group === 'say' && args.length) line = `say ${args.join(' ')}`;
 else if (['status', 'mute', 'unmute', 'quit'].includes(group) && !args.length) line = group;
 else { console.error(usage); process.exit(2); }

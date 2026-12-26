@@ -19,9 +19,17 @@ export interface Question {
   multiple: boolean;
 }
 
+/** The app can also stop asking about this. */
+export interface Always {
+  /** For the rest of this thread, or in this project from now on. */
+  scope: "thread" | "project";
+  /** What it covers, such as "df" for every df command. Empty when the app does not say. */
+  covers: string[];
+}
+
 /** Something the agent is waiting on the user for. */
 export type Pending =
-  | { kind: "approval"; id: string; title: string; detail: string }
+  | { kind: "approval"; id: string; title: string; detail: string; always?: Always }
   | { kind: "question"; id: string; questions: Question[] };
 
 export interface Thread {
@@ -97,8 +105,8 @@ export interface Connector {
   redirect(threadId: string, text: string, how?: { use?: Use }): Promise<void>;
   /** Stops the current work. */
   stop(threadId: string): Promise<void>;
-  /** `forThread` also allows the same kind of thing later in this thread. False when the app can't, and it was allowed once. */
-  approve(threadId: string, pendingId: string, allow: boolean, forThread?: boolean): Promise<boolean | void>;
+  /** With `always`, the app is told not to ask about this again, as far as its request offers that. */
+  approve(threadId: string, pendingId: string, allow: boolean, always?: boolean): Promise<void>;
   answer(threadId: string, pendingId: string, answers: Answers): Promise<void>;
   /** The latest complete reply, looked up when the live feed does not carry it. */
   lastReply(threadId: string): Promise<string | null>;

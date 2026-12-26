@@ -36,12 +36,16 @@ const CONTROL_WORDS: Record<Control, RegExp> = {
 export const namesControl = (control: Control, text: string): boolean => CONTROL_WORDS[control].test(text);
 
 /** Allowing more than this one time has to be said in so many words. */
-const FOR_ALL = word("always|every ?time|from now on|(?:don't|do not|stop) ask\\w*|(?:whole|entire|rest of (?:the|this)) (?:thread|session|run|chat)|(?:this|the) (?:thread|session|run)|all (?:the |of the )?(?:access|permissions?)|(?:everything|anything|whatever) (?:that )?it asks\\w*|हमेशा|हर बार|पूरे thread");
+const FOR_ALL = word("always|every ?time|from now on|(?:don't|do not|stop) ask\\w*|(?:whole|entire|rest of (?:the|this)) (?:thread|session|run|chat)|(?:this|the) (?:thread|session|run)|all (?:the |of the )?(?:access|permissions?)|(?:everything|anything|whatever) (?:that )?it asks\\w*|हमेशा|हर बार|पूरे thread|எப்பவும்|எப்போதும்");
 /** Settings of a thread that can't be changed by voice yet. */
 export const unsupported = (text: string): boolean => word(`fast mode|full access|access mode|permission mode|(?:delete|remove) (?:this|that|the) (?:\\S+ ){0,4}(?:${THREAD})(?!\\s+(?:button|link|icon|option|menu|page|dialog|endpoint|route|function|variable))`).test(text);
 export const undoes = (text: string): boolean => word("undo|revert|roll ?back").test(text);
 export const bringsBack = (text: string): boolean => word("bring (?:\\S+ ){0,6}back|unarchive|वापस (?:ला\\S*|कर\\S*)").test(text);
 
+/** "Always", and not only "everything in this thread". */
+export const saysAlways = (text: string): boolean => word("always|every ?time|from now on|(?:don't|do not|stop) ask\\w*|हमेशा|हर बार|எப்பவும்|எப்போதும்").test(text);
+/** "What are my options?", while a request waits. */
+export const asksChoices = (text: string): boolean => /\b(?:options?|choices|what can i (?:say|answer|choose))\b/i.test(text) && text.trim().split(/\s+/).length <= 10;
 export const allowsAll = (text: string): boolean => FOR_ALL.test(text);
 
 export const saysNow = (text: string): boolean => word("right now|right away|immediately|straight away|urgent\\w*|while (?:you're|you are|it's|it is) at it|before you (?:go on|continue|finish)|अभी|तुरंत|abhi").test(text);
