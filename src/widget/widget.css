@@ -42,6 +42,14 @@ header strong { font-weight: 500; font-size: 17px; }
 @keyframes talk { from { transform: scaleY(0.5); } to { transform: scaleY(1.15); } }
 @media (prefers-reduced-motion: reduce) { .bars path { animation: none !important; } .dot { transition: none; } }
 
+#gear { -webkit-app-region: no-drag; color: var(--soft); font-size: 17px; line-height: 1; }
+#gear:hover { color: var(--orange); }
+.row { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 5px 0; }
+.row .hint { grid-column: 1 / -1; color: var(--soft); font-size: 13px; margin-top: -4px; }
+.row select, .row input { font: inherit; width: 132px; margin: 0; padding: 3px 6px; border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); }
+.row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--orange); }
+.row .button { padding: 3px 14px; }
+
 section { border-top: 1.5px solid var(--line); padding: 10px 16px 12px; }
 .label { color: var(--soft); font-size: 13px; }
 .label + p { margin-bottom: 8px; }

@@ -5,10 +5,11 @@ import { join } from "node:path";
 import type { AgentName } from "../core/types.ts";
 
 export interface Config {
-  /** hi-IN, ta-IN, te-IN, kn-IN, bn-IN, mr-IN or en-IN. The Indian ones also understand English and the mix. */
-  language: string;
-  /** A Bulbul v4 Flash voice. Null picks one that suits the language. */
-  voice: string | null;
+  /** "always" keeps the microphone open. "key" listens only while the talk key is used. */
+  listening: "always" | "key";
+  muted: boolean;
+  /** Notes what was heard and done, on this computer only. */
+  keepLog: boolean;
   pace: number;
   /** Press once to talk, press again to finish. Works on Mac, Windows and most Linux desktops. */
   shortcut: string;
@@ -21,8 +22,9 @@ export interface Config {
 }
 
 const DEFAULTS: Config = {
-  language: "hi-IN",
-  voice: null,
+  listening: "always",
+  muted: false,
+  keepLog: true,
   pace: 1.05,
   shortcut: "CommandOrControl+Shift+Space",
   holdKey: null,
@@ -36,6 +38,10 @@ export function configDir(platform = process.platform, env: NodeJS.ProcessEnv = 
   if (platform === "darwin") return join(home, "Library", "Application Support", "Rightu");
   if (platform === "win32") return join(env.APPDATA ?? join(home, "AppData", "Roaming"), "Rightu");
   return join(env.XDG_CONFIG_HOME || join(home, ".config"), "rightu");
+}
+
+export function saveConfig(dir: string, config: Config): void {
+  writeFileSync(join(dir, "config.json"), `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
 }
 
 export function loadConfig(dir: string): Config {

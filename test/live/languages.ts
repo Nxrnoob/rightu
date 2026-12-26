@@ -29,7 +29,7 @@ const results = await Promise.all(
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
       ears.end();
-      out.push(`  said  ${text}\n  heard ${await words}`);
+      out.push(`  said  ${text}\n  heard ${(await words).text}`);
     }
     voice.close();
     ears.close();

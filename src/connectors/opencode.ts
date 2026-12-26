@@ -4,6 +4,7 @@ import type {
   Answers,
   Connector,
   ConnectorEvents,
+  Message,
   Option,
   Pending,
   Project,
@@ -17,12 +18,13 @@ export interface OpenCodeModel {
   id: string;
 }
 
-export interface OpenCodeConnectorOptions {
+export interface OpenCodeAccess {
   url: string;
   password: string;
   username?: string;
-  model?: OpenCodeModel;
 }
+
+export type OpenCodeConnectorOptions = (OpenCodeAccess | { access: () => Promise<OpenCodeAccess> }) & { model?: OpenCodeModel };
 
 type FormFieldType = "string" | "number" | "integer" | "boolean" | "multiselect" | "external";
 type FormValue = string | number | boolean | string[];
@@ -57,7 +59,8 @@ interface RunWaiter {
 const BACKOFF_INITIAL_MS = 1000;
 const BACKOFF_MAX_MS = 30_000;
 const REDIRECT_WAIT_MS = 5000;
-const RECENT_SESSION_LIMIT = 50;
+/** Many of them are subagents, which are left out. */
+const RECENT_SESSION_LIMIT = 150;
 
 /** Every command is asked about. Rightu itself says yes to plain reading (see safe.ts). */
 const ASK_FIRST = ["shell", "bash"].map((action) => ({ action, resource: "*", effect: "ask" as const }));
@@ -67,9 +70,10 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
   readonly agent = "opencode" as const;
   readonly label = "OpenCode";
 
-  #baseUrl: string;
-  #authHeader: string;
-  #secrets: string[];
+  #access: () => Promise<OpenCodeAccess>;
+  #baseUrl = "";
+  #authHeader = "";
+  #secrets: string[] = [];
   #model?: OpenCodeModel;
 
   #projects: Project[] = [];
@@ -77,6 +81,10 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
   #shellToSession = new Map<string, string>();
   /** Sessions Rightu started. Others follow the rules their user chose. */
   #started = new Set<string>();
+  /** Subagent sessions and the session they work for. Only their requests are shown, on the parent. */
+  #parents = new Map<string, string>();
+  /** Requests that a subagent made, with the session they must be answered in. */
+  #askedBy = new Map<string, string>();
   #emittedSnapshots = new Map<string, string>();
   #runWaiters = new Map<string, Set<RunWaiter>>();
 
@@ -87,12 +95,17 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
 
   constructor(options: OpenCodeConnectorOptions) {
     super();
-    this.#baseUrl = options.url.replace(/\/+$/, "");
-    const token = Buffer.from(`${options.username ?? "opencode"}:${options.password}`).toString("base64");
-    this.#authHeader = `Basic ${token}`;
+    this.#access = "access" in options ? options.access : async () => options;
     this.#model = options.model;
-    this.#secrets = [...new Set([options.password, encodeURIComponent(options.password), token].filter(Boolean))]
-      .sort((a, b) => b.length - a.length);
+  }
+
+  /** Looked up at every connection, because OpenCode's background service changes port and password. */
+  async #lookUp(): Promise<void> {
+    const { url, password, username = "opencode" } = await this.#access();
+    const token = Buffer.from(`${username}:${password}`).toString("base64");
+    this.#baseUrl = url.replace(/\/+$/, "");
+    this.#authHeader = `Basic ${token}`;
+    this.#secrets = [...new Set([password, encodeURIComponent(password), token].filter(Boolean))].sort((x, y) => y.length - x.length);
   }
 
   async connect(): Promise<void> {
@@ -208,11 +221,25 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
     await this.#stopSessionShells(threadId);
   }
 
+  #noteParent(raw: Record<string, unknown>): void {
+    const id = asString(raw.id);
+    const parent = asString(raw.parentID);
+    if (id && parent) this.#parents.set(id, parent);
+  }
+
+  /** The session the user knows about, for a request that may come from a subagent. */
+  #ownerOf(sessionId: string, pendingId: string | null): string {
+    let owner = sessionId;
+    for (let parent = this.#parents.get(owner); parent; parent = this.#parents.get(owner)) owner = parent;
+    if (owner !== sessionId && pendingId) this.#askedBy.set(pendingId, sessionId);
+    return owner;
+  }
+
   async approve(threadId: string, pendingId: string, allow: boolean): Promise<void> {
     this.#mustBeWaiting(threadId, pendingId);
     await this.#requestJson(
       "POST",
-      `/api/session/${encodeURIComponent(threadId)}/permission/${encodeURIComponent(pendingId)}/reply`,
+      `/api/session/${encodeURIComponent(this.#askedBy.get(pendingId) ?? threadId)}/permission/${encodeURIComponent(pendingId)}/reply`,
       // With a message, a "no" lets the agent carry on another way. Without one, it ends the run.
       allow ? { decision: "once" } : { decision: "reject", message: "The user did not allow this. Do not try it again." },
     );
@@ -225,7 +252,7 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
     if (!fields) {
       const raw = await this.#requestJson(
         "GET",
-        `/api/session/${encodeURIComponent(threadId)}/form/${encodeURIComponent(pendingId)}`,
+        `/api/session/${encodeURIComponent(this.#askedBy.get(pendingId) ?? threadId)}/form/${encodeURIComponent(pendingId)}`,
       );
       const parsed = isRecord(raw) && isRecord(raw.data) ? parseQuestionForm(raw.data) : null;
       if (!parsed) throw new Error(`Form ${pendingId} not found or is not a question form`);
@@ -234,7 +261,7 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
 
     await this.#requestJson(
       "POST",
-      `/api/session/${encodeURIComponent(threadId)}/form/${encodeURIComponent(pendingId)}/reply`,
+      `/api/session/${encodeURIComponent(this.#askedBy.get(pendingId) ?? threadId)}/form/${encodeURIComponent(pendingId)}/reply`,
       { answer: buildFormAnswer(fields, answers) },
     );
     this.#resolvePending(threadId, pendingId);
@@ -262,7 +289,20 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
     return extractLastAssistantText(await this.#fetchDataArray(`/api/session/${encodeURIComponent(threadId)}/message?type=assistant&order=desc&limit=10`));
   }
 
+  async messages(threadId: string, limit: number): Promise<Message[]> {
+    const raw = await this.#fetchDataArray(`/api/session/${encodeURIComponent(threadId)}/message?order=desc&limit=${Math.min(limit * 6, 100)}`);
+    const messages: Message[] = [];
+    for (const item of raw) {
+      if (!isRecord(item) || (item.type !== "assistant" && item.type !== "user")) continue;
+      const text = messageText(item);
+      if (text) messages.push({ from: item.type === "user" ? "user" : "agent", text });
+      if (messages.length === limit) break;
+    }
+    return messages.reverse();
+  }
+
   async #openAndReload(): Promise<{ res: Response | null; changed: ThreadState[]; goneIds: string[] }> {
+    await this.#lookUp();
     const res = await this.#openEventStream();
     let reloaded: { changed: ThreadState[]; goneIds: string[] };
     try {
@@ -356,8 +396,10 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
       for (const state of changed) this.#emitThread(state, false, false);
       for (const id of goneIds) this.emit("gone", `${this.agent}:${id}`);
       this.#consumeEventStream(res);
-    } catch {
-      if (!this.#closed) this.#scheduleReconnect();
+    } catch (error) {
+      if (this.#closed) return;
+      this.emit("connection", false, this.#redact(rawErrorText(error)));
+      this.#scheduleReconnect();
     }
   }
 
@@ -381,7 +423,9 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
       byPath.set(normalizeDir(project.path), project);
     }
 
-    const sessions = isRecord(sessionsRaw) ? asArray(sessionsRaw.data).filter(isRecord) : [];
+    const all = isRecord(sessionsRaw) ? asArray(sessionsRaw.data).filter(isRecord) : [];
+    for (const raw of all) this.#noteParent(raw);
+    const sessions = all.filter((raw) => !raw.parentID).slice(0, 60);
     const home = isRecord(here) && isRecord(here.location) ? asString(here.location.directory) : null;
     for (const raw of [...sessions, ...(home ? [{ location: { directory: home } }] : [])]) {
       const dir = sessionDirectory(raw);
@@ -411,9 +455,10 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
           const sid = asString(item.sessionID);
           const pending = parseApproval(item);
           if (!sid || !pending) continue;
-          const list = permsBySession.get(sid) ?? [];
+          const owner = this.#ownerOf(sid, pending.id);
+          const list = permsBySession.get(owner) ?? [];
           list.push(pending);
-          permsBySession.set(sid, list);
+          permsBySession.set(owner, list);
         }
       }),
       ...sessions.map(async (raw) => {
@@ -552,15 +597,19 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
       const sid = formRaw ? asString(formRaw.sessionID) : null;
       const parsed = formRaw ? parseQuestionForm(formRaw) : null;
       if (!sid || !parsed) return;
-      const state = this.#ensureState(sid, eventDir, null, null);
+      const state = this.#ensureState(this.#ownerOf(sid, parsed.pending.id), eventDir, null, null);
       state.forms.set(parsed.pending.id, parsed.fields);
       this.#flushProgress(state);
       this.#addPending(state, parsed.pending);
       return;
     }
 
-    const sessionID = asString(data.sessionID);
-    if (!sessionID) return;
+    const from = asString(data.sessionID);
+    if (!from) return;
+    if (type === "session.created") this.#noteParent({ id: from, ...data });
+    const isSubagent = this.#parents.has(from);
+    if (isSubagent && !/^(permission|form)\./.test(type)) return;
+    const sessionID = isSubagent ? this.#ownerOf(from, asString(data.requestID) ?? asString(data.id)) : from;
 
     const dir = sessionDirectory(data) || eventDir;
     const projectID = asString(data.projectID);
@@ -1047,16 +1096,19 @@ function resolveOptionValue(field: FormFieldSpec, input: string): string {
   throw new Error(`Invalid option "${input}" for field "${field.key}"`);
 }
 
+/** Only what was written. Thinking and tool calls are left out. */
+function messageText(message: Record<string, unknown>): string {
+  const blocks = asArray(message.content)
+    .filter((block): block is Record<string, unknown> => isRecord(block) && block.type === "text")
+    .map((block) => asString(block.text) ?? "");
+  return (blocks.join("\n").trim() || (asString(message.text) ?? "")).trim();
+}
+
 function extractLastAssistantText(messages: unknown[]): string | null {
-  // GET /api/session/{id}/message?order=desc returns newest messages first.
-  for (const msg of messages) {
-    if (!isRecord(msg) || msg.type !== "assistant") continue;
-    const text = asArray(msg.content)
-      .filter((b): b is Record<string, unknown> => isRecord(b) && b.type === "text")
-      .map((b) => asString(b.text) ?? "")
-      .filter(Boolean)
-      .join("\n");
-    if (text.trim().length > 0) return text;
+  // Newest first.
+  for (const message of messages) {
+    const text = isRecord(message) && message.type === "assistant" ? messageText(message) : "";
+    if (text) return text;
   }
   return null;
 }

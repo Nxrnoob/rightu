@@ -45,7 +45,7 @@ const results = await Promise.all(
         await new Promise((resolve) => setTimeout(resolve, 100)); // the speed of a real microphone
       }
       ears.end();
-      return words;
+      return (await words).text;
     };
     const wrong: string[] = [];
     const lines: string[] = [];

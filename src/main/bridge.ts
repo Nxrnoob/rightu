@@ -1,10 +1,20 @@
 // The messages between the widget and the app behind it.
 import type { View } from "../core/rightu.ts";
 
+export type AppState = "connected" | "waiting" | "not-connected" | "not-installed";
+
 export interface Setup {
   /** True when a Sarvam key is saved. The key itself never goes to the widget. */
   key: boolean;
-  t3: "connected" | "not-connected" | "not-installed";
+  t3: AppState;
+  opencode: AppState;
+  listening: "always" | "key";
+  /** The microphone was turned off for now. */
+  micOff: boolean;
+  muted: boolean;
+  keepLog: boolean;
+  /** The key to hold on Sway, and the shortcut elsewhere. */
+  talkKey: string;
   /** How to talk, in words for this computer. */
   hint: string;
 }
@@ -13,8 +23,12 @@ export interface ToWidget {
   view: [View];
   setup: [Setup];
   mic: [boolean];
+  /** Keep the microphone open all the time. */
+  openMic: [boolean];
+  settings: [];
   audio: [Uint8Array];
   hush: [];
+  hold: [boolean];
 }
 
 export interface FromWidget {
@@ -32,6 +46,8 @@ export interface FromWidget {
   menu: [];
   saveKey: [string];
   connectT3: [];
+  connectOpenCode: [boolean];
+  set: [name: "listening" | "muted" | "keepLog" | "talkKey" | "micOff", value: string | boolean];
 }
 
 export interface Bridge {

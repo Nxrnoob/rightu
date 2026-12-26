@@ -24,6 +24,7 @@ let cardSince = 0;
 let lastBusy = 0;
 let open = false;
 let micProblem = "";
+let showSettings = false;
 
 const STATUS: Record<View["threads"][number]["status"], string> = { running: "working", waiting: "waiting", finished: "done", failed: "failed", stopped: "stopped", idle: "" };
 
@@ -64,7 +65,8 @@ function draw(): void {
   card.dataset.look = view?.state === "idle" && asking ? "needs" : (view?.state ?? "idle");
   $("state").textContent = headline();
 
-  const needsSetup = setup && (!setup.key || setup.t3 !== "connected") && (!setup.key || open || !view?.connections.length);
+  fill("settings", showSettings && setup, () => drawSettings(setup!));
+  const needsSetup = setup && !showSettings && (!setup.key || setup.t3 !== "connected") && (!setup.key || open || !view?.connections.length);
   fill("setup", needsSetup && { key: setup!.key, t3: setup!.t3 }, () => drawSetup(setup!));
   fill("ask", asking && { asking, picked: [...picked] }, () => drawAsk(asking!));
 
@@ -144,6 +146,49 @@ function drawThread(thread: View["threads"][number]): Node {
   return row;
 }
 
+function row(name: string, control: HTMLElement, hint = ""): HTMLElement {
+  const line = make("label", "row");
+  line.append(make("span", "", name), control);
+  if (hint) line.append(make("span", "hint", hint));
+  return line;
+}
+
+function toggle(on: boolean, change: (on: boolean) => void): HTMLInputElement {
+  const box = make("input");
+  box.type = "checkbox";
+  box.checked = on;
+  box.onchange = () => change(box.checked);
+  return box;
+}
+
+function appRow(name: string, state: Setup["t3"], connect: () => void): HTMLElement {
+  if (state === "connected") return row(name, make("span", "finished", "connected"));
+  if (state === "waiting") return row(name, make("span", "label", "not running"));
+  if (state === "not-installed") return row(name, make("span", "label", "not found"));
+  const line = make("div", "row");
+  line.append(make("span", "", name), button("Connect", "yes", connect));
+  return line;
+}
+
+function drawSettings(now: Setup): Node[] {
+  const listening = make("select");
+  listening.append(new Option("all the time", "always"), new Option("with a key", "key"));
+  listening.value = now.listening;
+  listening.onchange = () => app.send("set", "listening", listening.value);
+  const key = make("input");
+  key.value = now.talkKey;
+  key.placeholder = "none";
+  key.onchange = () => app.send("set", "talkKey", key.value);
+  return [
+    row("Listen", listening, now.listening === "always" ? "Sound is sent to Sarvam only while someone is talking." : ""),
+    row("Talk key", key),
+    row("Speak out loud", toggle(!now.muted, (on) => app.send("set", "muted", !on))),
+    row("Keep a log on this computer", toggle(now.keepLog, (on) => app.send("set", "keepLog", on))),
+    appRow("T3 Code", now.t3, () => app.send("connectT3")),
+    appRow("OpenCode", now.opencode, () => app.send("connectOpenCode", true)),
+  ];
+}
+
 function drawSetup(now: Setup): Node[] {
   if (!now.key) {
     const input = make("input");
@@ -181,8 +226,24 @@ app.on("mic", (on) => {
     draw();
   });
 });
+app.on("openMic", (on) => {
+  if (on) micProblem = "";
+  mic.stayOpen(on).catch((error: DOMException) => {
+    micProblem = error.name === "NotAllowedError" ? "Rightu is not allowed to use the microphone." : "No microphone was found.";
+    draw();
+  });
+});
+app.on("settings", () => {
+  showSettings = true;
+  draw();
+});
+$("gear").onclick = () => {
+  showSettings = !showSettings;
+  draw();
+};
 app.on("audio", (pcm) => speaker.play(pcm));
 app.on("hush", () => speaker.hush());
+app.on("hold", (on) => speaker.hold(on));
 app.on("view", (next) => {
   view = next;
   draw();

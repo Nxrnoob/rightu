@@ -62,7 +62,7 @@ const run = async ([text, want, more]: (typeof cases)[number]) => {
   const from = performance.now();
   const got = await director.understand({ ...base, ...more, text });
   times.push(performance.now() - from);
-  const seen = { kind: got.kind, thread: got.thread?.title, project: got.project?.name, agent: got.agent, allow: got.allow, picked: got.picked, own: got.ownAnswer, to: got.toRightu, all: got.all } as Record<string, unknown>;
+  const seen = { kind: got.kind, thread: got.thread?.title, project: got.project?.name, agent: got.agent, allow: got.allow, picked: got.picked, own: got.ownAnswer, to: got.addressed > 0.3, all: got.all } as Record<string, unknown>;
   const wrong = Object.entries(want).filter(([key, value]) => JSON.stringify(seen[key]) !== JSON.stringify(value));
   if (!wrong.length) right++;
   return `${wrong.length ? "WRONG" : "ok   "} ${got.kind.padEnd(9)} ${got.sure.toFixed(2)} ${text}${wrong.map(([key, value]) => `\n        ${key}: wanted ${JSON.stringify(value)}, got ${JSON.stringify(seen[key])}`).join("")}`;

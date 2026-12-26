@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Emitter } from "../core/emitter.ts";
-import type { Answers, Connector, ConnectorEvents, Pending, Project, Question, Thread, ThreadStatus } from "../core/types.ts";
+import type { Answers, Connector, ConnectorEvents, Message, Pending, Project, Question, Thread, ThreadStatus } from "../core/types.ts";
 import { T3Rpc } from "./t3rpc.ts";
 
 interface ModelSelection {
@@ -156,8 +156,15 @@ export class T3CodeConnector extends Emitter<ConnectorEvents> implements Connect
   }
 
   async lastReply(threadId: string): Promise<string | null> {
+    return (await this.messages(threadId, Infinity)).findLast((message) => message.from === "agent")?.text ?? null;
+  }
+
+  async messages(threadId: string, limit: number): Promise<Message[]> {
     const projection = await this.#live().call<Projection>("orchestration.getThreadProjection", { threadId, fields: ["messages"] });
-    return projection.messages?.findLast((message) => message.role === "assistant" && message.text.trim())?.text ?? null;
+    return (projection.messages ?? [])
+      .filter(({ role, text }) => (role === "assistant" || role === "user") && text.trim())
+      .slice(-limit)
+      .map(({ role, text }) => ({ from: role === "user" ? "user" : "agent", text }));
   }
 
   #live(): T3Rpc {

@@ -32,7 +32,7 @@ for (const text of ["ठीक है, शुरू कर रहा हूँ�
   for (let i = 0; i < sound.length; i += 3200) ears.audio(sound.slice(i, i + 3200));
   const ended = performance.now();
   ears.end();
-  console.log(`said  ${text}\nheard ${await words}\n      first sound ${Math.round(first)} ms, ${(pcm.length / 2 / VOICE_RATE).toFixed(1)} s long, words back in ${Math.round(performance.now() - ended)} ms`);
+  console.log(`said  ${text}\nheard ${(await words).text}\n      first sound ${Math.round(first)} ms, ${(pcm.length / 2 / VOICE_RATE).toFixed(1)} s long, words back in ${Math.round(performance.now() - ended)} ms`);
 }
 
 // Cutting in: nothing may arrive after hush, and the next line must still work.

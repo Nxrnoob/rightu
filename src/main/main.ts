@@ -1,6 +1,6 @@
 import { app, BrowserWindow, ipcMain, Menu, net, protocol, screen, session, systemPreferences } from "electron";
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { OpenCodeConnector } from "../connectors/opencode.ts";
 import { T3CodeConnector } from "../connectors/t3code.ts";
@@ -8,15 +8,18 @@ import { T3_REFUSED } from "../connectors/t3rpc.ts";
 import { controlPath, serveControl } from "../core/control.ts";
 import { Director } from "../core/director.ts";
 import { pickTerms, projectTerms } from "../core/keyterms.ts";
+import { Hearing } from "../core/hearing.ts";
 import { languageFor } from "../core/languages.ts";
+import { OpenMic } from "../core/openmic.ts";
 import { Rightu } from "../core/rightu.ts";
 import { problem, SarvamApi } from "../core/sarvam/api.ts";
-import { Ears } from "../core/sarvam/ears.ts";
 import { Voice } from "../core/sarvam/voice.ts";
 import type { Connector } from "../core/types.ts";
 import type { FromWidget, Setup, ToWidget } from "./bridge.ts";
-import { configDir, loadConfig } from "./config.ts";
+import { configDir, loadConfig, saveConfig } from "./config.ts";
 import { openDesktop, type Desktop } from "./desktop.ts";
+import { Log } from "./log.ts";
+import { openCodeAccess, serviceFile } from "./opencodeaccess.ts";
 import { Secrets } from "./secrets.ts";
 import { issueT3Token, t3Command, t3Url } from "./t3access.ts";
 
@@ -38,7 +41,7 @@ app.setPath("userData", join(dir, "window"));
 // The project's own .env is only for running from source.
 for (const file of [...(app.isPackaged ? [] : [join(app.getAppPath(), ".env")]), join(dir, ".env")]) if (existsSync(file)) process.loadEnvFile(file);
 const config = loadConfig(dir);
-const language = languageFor(config.language);
+const log = new Log(dir);
 
 let window: BrowserWindow | null = null;
 let rightu: Rightu | null = null;
@@ -50,6 +53,7 @@ let quitting = false;
 let askForKey = false;
 /** T3 Code no longer accepts the saved token, so the Connect button comes back. */
 let t3Refused = false;
+let micOff = false;
 
 const send = <K extends keyof ToWidget>(channel: K, ...args: ToWidget[K]) => window?.webContents.send(channel, ...args);
 const hear = <K extends keyof FromWidget>(channel: K, handler: (...args: FromWidget[K]) => void) =>
@@ -106,12 +110,39 @@ const talk = {
   },
 };
 
+/** The open microphone. It notices talking on this computer, and only then is anything sent to Sarvam. */
+const openMic = new OpenMic({
+  start(before) {
+    rightu?.speechStart();
+    for (const pcm of before) rightu?.audio(pcm);
+  },
+  sound: (pcm) => rightu?.audio(pcm),
+  end: () => void rightu?.speechEnd(),
+});
+const alwaysOn = () => config.listening === "always" && !micOff && Boolean(rightu);
+
+function updateMic(): void {
+  if (!alwaysOn()) openMic.reset();
+  send("openMic", alwaysOn());
+}
+
 // --- Starting up ---
 
 function setup(): Setup {
-  const connected = !t3Refused && (rightu?.view.connections.some(({ agent }) => agent === "t3code") ?? false);
-  const installed = existsSync(config.t3code.home) || t3Command(config.t3code.home) !== "t3";
-  return { key: Boolean(sarvamKey()) && !askForKey, t3: connected || !config.t3code.enabled ? "connected" : installed ? "not-connected" : "not-installed", hint: desktop?.hint ?? "" };
+  const up = (agent: "t3code" | "opencode") => rightu?.view.connections.find((connection) => connection.agent === agent)?.up;
+  const t3Installed = existsSync(config.t3code.home) || t3Command(config.t3code.home) !== "t3";
+  const openCodeInstalled = existsSync(dirname(serviceFile())) || Boolean(process.env.OPENCODE_SERVER_PASSWORD);
+  return {
+    key: Boolean(sarvamKey()) && !askForKey,
+    t3: up("t3code") ? "connected" : up("t3code") === false && !t3Refused ? "waiting" : t3Installed ? "not-connected" : "not-installed",
+    opencode: up("opencode") ? "connected" : up("opencode") === false ? "waiting" : openCodeInstalled ? "not-connected" : "not-installed",
+    listening: config.listening,
+    micOff,
+    muted: config.muted,
+    keepLog: config.keepLog,
+    talkKey: (process.env.SWAYSOCK ? config.holdKey : config.shortcut) ?? "",
+    hint: config.listening === "always" ? (micOff ? "microphone off" : "listening") : (desktop?.hint ?? ""),
+  };
 }
 
 /** Builds Rightu from the current keys. Runs again when a key or connection is added. */
@@ -122,23 +153,22 @@ function begin(): void {
   const key = sarvamKey();
   if (!key) return void send("setup", setup());
 
-  const ears = new Ears({ key, language: language.code });
-  const voice = new Voice({ key, speaker: config.voice ?? language.voice, language: language.code, pace: config.pace });
+  const language = languageFor("hi-IN"); // Where it starts. It follows the user from there.
+  const ears = new Hearing(key, language);
+  const voice = new Voice({ key, speaker: language.voice, language: language.code, pace: config.pace });
   const connectors: Connector[] = [];
   const token = t3Token();
   if (config.t3code.enabled && token) {
     connectors.push(new T3CodeConnector({ access: async () => ({ url: await t3Url(config.t3code.home), token }), permissions: config.t3code.permissions, ...(config.t3code.model && { model: config.t3code.model }) }));
   }
-  const password = process.env.OPENCODE_SERVER_PASSWORD || secrets.get("opencode");
-  if (config.opencode.enabled && password) {
-    connectors.push(new OpenCodeConnector({ url: config.opencode.url, username: config.opencode.username, password }));
-  }
+  if (config.opencode.enabled) connectors.push(new OpenCodeConnector({ access: () => openCodeAccess(config.opencode) }));
 
   const made = new Rightu({
     ears,
     voice,
     director: new Director(new SarvamApi(key), language),
-    lines: language.lines,
+    language,
+    muted: config.muted,
     connectors,
     defaultAgent: config.defaultAgent,
     termsFor: async (project, titles, names) => pickTerms({ titles, names, project: project ? await projectTerms(project.path) : [] }),
@@ -151,6 +181,12 @@ function begin(): void {
   });
   made.on("audio", (pcm) => send("audio", pcm));
   made.on("hush", () => send("hush"));
+  made.on("hold", (on) => send("hold", on));
+  made.on("trace", (entry) => {
+    if (config.keepLog) log.write(entry);
+    if (process.env.RIGHTU_DEBUG) console.log(`trace: ${JSON.stringify(entry)}`);
+  });
+  made.on("timing", (step, ms) => config.keepLog && log.write({ what: "timing", step, ms }));
   if (process.env.RIGHTU_DEBUG) made.on("timing", (step, ms) => console.log(`timing: ${step} ${ms} ms`));
   rightu = made;
   closing.push(() => made.close(), () => ears.close(), () => voice.close());
@@ -160,6 +196,7 @@ function begin(): void {
   voice.warm().catch(() => {});
   send("setup", setup());
   send("view", made.view);
+  updateMic();
 }
 
 /** The coding app may be started after Rightu. Once connected, the connector reconnects by itself. */
@@ -167,8 +204,7 @@ function keepTrying(connector: Connector): void {
   let timer: NodeJS.Timeout | undefined;
   let stopped = false;
   const refused = (detail?: string) => {
-    if (connector.agent !== "t3code" || t3Refused === (detail === T3_REFUSED)) return;
-    t3Refused = detail === T3_REFUSED;
+    if (connector.agent === "t3code") t3Refused = detail === T3_REFUSED;
     send("setup", setup());
   };
   connector.on("connection", (_up, detail) => refused(detail));
@@ -227,12 +263,22 @@ function listenToWidget(): void {
   hear("ready", () => {
     send("setup", setup());
     if (rightu) send("view", rightu.view);
+    updateMic();
     window?.showInactive();
     setTimeout(() => desktop?.settle(corner()), 150);
   });
   hear("press", talk.start);
   hear("release", talk.stop);
-  hear("sound", (pcm) => rightu?.audio(pcm));
+  hear("sound", (pcm) => {
+    if (rightu?.view.state === "listening") rightu.audio(pcm);
+    else if (alwaysOn()) openMic.audio(pcm);
+  });
+  hear("set", change);
+  hear("connectOpenCode", (on) => {
+    config.opencode.enabled = on;
+    saveConfig(dir, config);
+    begin();
+  });
   hear("soundEnd", talk.finish);
   hear("micProblem", (message) => (console.log(`mic: ${message}`), talk.cancel()));
   hear("approve", (key, pendingId, allow) => void rightu?.approve(key, pendingId, allow));
@@ -240,9 +286,10 @@ function listenToWidget(): void {
   hear("focus", (key) => rightu?.focus(key));
   hear("height", resize);
   hear("menu", () => {
-    const muted = rightu?.view.muted ?? false;
     Menu.buildFromTemplate([
-      { label: muted ? "Unmute" : "Mute", enabled: Boolean(rightu), click: () => rightu?.mute(!muted) },
+      { label: config.muted ? "Turn voice on" : "Turn voice off", enabled: Boolean(rightu), click: () => change("muted", !config.muted) },
+      ...(config.listening === "always" ? [{ label: micOff ? "Turn microphone on" : "Turn microphone off", click: () => change("micOff", !micOff) }] : []),
+      { label: "Settings", click: () => send("settings") },
       { label: "Change Sarvam key", click: () => ((askForKey = true), send("setup", setup())) },
       { type: "separator" },
       { label: "Quit Rightu", click: () => app.quit() },
@@ -270,12 +317,29 @@ function cliCommand(): string {
   return `env ELECTRON_RUN_AS_NODE=1 '${process.execPath}' '${join(process.resourcesPath, "bin", "rightu.mjs")}'`;
 }
 
+function change(name: FromWidget["set"][0], value: string | boolean): void {
+  if (name === "listening" && (value === "always" || value === "key")) config.listening = value;
+  else if (name === "muted") (config.muted = Boolean(value)), rightu?.mute(config.muted);
+  else if (name === "keepLog") config.keepLog = Boolean(value);
+  else if (name === "micOff") micOff = Boolean(value);
+  else if (name === "talkKey" && typeof value === "string") {
+    if (process.env.SWAYSOCK) config.holdKey = value.trim() || null;
+    else config.shortcut = value.trim() || config.shortcut;
+    desktop?.close();
+    desktop = openDesktop(config, talk, cliCommand());
+  }
+  saveConfig(dir, config);
+  updateMic();
+  send("setup", setup());
+}
+
 async function command(name: string, rest: string): Promise<string> {
   if (name === "quit") return setTimeout(() => app.quit(), 50), "";
   if (!rightu) throw new Error("Rightu needs a Sarvam key first. Add it in the widget.");
   if (name === "talk" && (rest === "start" || rest === "stop" || rest === "toggle" || rest === "cancel")) return talk[rest](), "";
   if (name === "say") return void rightu.say(rest), "";
-  if (name === "mute" || name === "unmute") return rightu.mute(name === "mute"), "";
+  if (name === "mute" || name === "unmute") return change("muted", name === "mute"), "";
+  if (name === "mic" && (rest === "on" || rest === "off")) return change("micOff", rest === "off"), "";
   if (name === "status") {
     const { state, threads, connections, problem } = rightu.view;
     return [

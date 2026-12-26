@@ -468,7 +468,7 @@ test("first connect loads bare projects, fallback session folders, active status
     ]);
 
     const sessionListReq = server.requests.find((r) => r.method === "GET" && r.path === "/api/session");
-    assert.equal(sessionListReq?.search, "?limit=50&order=desc");
+    assert.equal(sessionListReq?.search, "?limit=150&order=desc");
 
     // 5 sessions across 2 directories -> only 2 permission requests total, never /session/{id}/permission.
     const permReqs = server.requests.filter((r) => r.path.includes("permission"));

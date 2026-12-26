@@ -44,6 +44,11 @@ export interface Project {
   path: string;
 }
 
+export interface Message {
+  from: "user" | "agent";
+  text: string;
+}
+
 export type Answers = Record<string, string[]>;
 
 export interface ConnectorEvents {
@@ -79,4 +84,6 @@ export interface Connector {
   answer(threadId: string, pendingId: string, answers: Answers): Promise<void>;
   /** The latest complete reply, looked up when the live feed does not carry it. */
   lastReply(threadId: string): Promise<string | null>;
+  /** What was written in the thread most recently, oldest first. */
+  messages(threadId: string, limit: number): Promise<Message[]>;
 }

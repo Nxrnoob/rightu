@@ -2,6 +2,21 @@
 
 ## 26 December 2026
 
+### Hands-free, and answers from the threads
+
+After the first use by a person:
+
+- The microphone can stay open, and no key is needed. Rightu works out what is meant for it. If something would change your work and that isn't clear, it asks "Was that for me?"
+- Sound leaves the computer only while someone is talking.
+- It pauses when somebody talks, and carries on if it wasn't for Rightu.
+- Ask what a thread did, how something is set up or what is still open. Rightu reads the thread's own conversation, and asks the thread if the answer isn't there.
+- "Ask the media session in OpenCode" goes to OpenCode only. If an app isn't connected, Rightu says so.
+- OpenCode connects with one click. Subagents are left out of the list, but their requests are shown.
+- Results start with what you asked for, then what failed, was not tested or is open. What you already heard is not repeated.
+- Two orders in one sentence go to two places.
+- The language setting is gone. Rightu follows the language you speak, and Hindi is shown in Latin letters.
+- Settings in the widget, and a log of what was heard and done, kept on this computer for 14 days.
+
 ### First working app
 
 - Hold a key, speak in English, Hindi or a mix, and Rightu starts a T3 Code thread with a clear written instruction.

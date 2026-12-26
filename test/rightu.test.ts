@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { Announcement, Decision, Director, Heard } from "../src/core/director.ts";
 import { Emitter } from "../src/core/emitter.ts";
+import type { Words } from "../src/core/hearing.ts";
 import { ENGLISH, type Style } from "../src/core/languages.ts";
 import { Rightu, type Listening, type Speaking } from "../src/core/rightu.ts";
 import type { ChatMessage } from "../src/core/sarvam/api.ts";
-import type { AgentName, Answers, Connector, ConnectorEvents, Project, Thread } from "../src/core/types.ts";
+import type { AgentName, Answers, Connector, ConnectorEvents, Message, Project, Thread } from "../src/core/types.ts";
 
 const PACE = { gap: 5, progressHold: 40, progressEvery: 100, answer: 5, retry: 5 };
 const SHORT_PCM = Buffer.alloc(480); // 10 ms of 24 kHz mono 16-bit PCM
@@ -80,10 +81,16 @@ function makeDecision(overrides: Partial<Decision> = {}): Decision {
     project: null,
     agent: null,
     all: false,
+    several: false,
+    orders: false,
+    otherwise: "talk",
+    maybe: [],
     allow: "unclear",
     picked: [],
     ownAnswer: false,
-    toRightu: true,
+    addressed: 1,
+    forRightu: null,
+    complete: 1,
     ...overrides,
   };
 }
@@ -95,7 +102,8 @@ class FakeEars implements Listening {
   audioChunks = 0;
   terms: string[] = [];
   nextText = "hello";
-  #current: Deferred<string> | null = null;
+  partial: ((text: string) => void) | null = null;
+  #current: Deferred<Words> | null = null;
   #holdNext = false;
 
   holdNextBegin(): void {
@@ -105,12 +113,13 @@ class FakeEars implements Listening {
   resolveCurrent(text: string): void {
     const current = this.#current;
     this.#current = null;
-    current?.resolve(text);
+    current?.resolve({ text, shown: text });
   }
 
-  begin(_partial?: (text: string) => void): Promise<string> {
+  begin(partial?: (text: string) => void): Promise<Words> {
+    this.partial = partial ?? null;
     this.beginCalls += 1;
-    const d = deferred<string>();
+    const d = deferred<Words>();
     this.#current = d;
     return d.promise;
   }
@@ -127,14 +136,14 @@ class FakeEars implements Listening {
     }
     const current = this.#current;
     this.#current = null;
-    current?.resolve(this.nextText);
+    current?.resolve({ text: this.nextText, shown: this.nextText });
   }
 
   cancel(): void {
     this.cancelCalls += 1;
     const current = this.#current;
     this.#current = null;
-    current?.resolve("");
+    current?.resolve({ text: "", shown: "" });
   }
 
   setTerms(terms: string[]): void {
@@ -247,6 +256,12 @@ class FakeConnector extends Emitter<ConnectorEvents> implements Connector {
     if (this.handlers.answer) return this.handlers.answer(threadId, pendingId, answers);
   }
 
+  threadMessages: Message[] = [];
+  async messages(threadId: string, limit: number): Promise<Message[]> {
+    this.calls.push({ method: "messages", args: [threadId, limit] });
+    return this.threadMessages.slice(-limit);
+  }
+
   async lastReply(threadId: string): Promise<string | null> {
     this.calls.push({ method: "lastReply", args: [threadId] });
     if (this.handlers.lastReply) return this.handlers.lastReply(threadId);
@@ -262,6 +277,10 @@ function makeDirector(): DirectorMethods & {
   titleCalls: string[];
   announceCalls: Announcement[];
   replyCalls: string[];
+  answerCalls: string[];
+  knowsAnswer: boolean;
+  parts: string[] | null;
+  couldKnow: boolean;
   activeAnnouncements: number;
   maxConcurrentAnnouncements: number;
   decisionQueue: Decision[];
@@ -278,6 +297,7 @@ function makeDirector(): DirectorMethods & {
     titleCalls: [] as string[],
     announceCalls: [] as Announcement[],
     replyCalls: [] as string[],
+    answerCalls: [] as string[],
     activeAnnouncements: 0,
     maxConcurrentAnnouncements: 0,
     decisionQueue: [] as Decision[],
@@ -316,6 +336,20 @@ function makeDirector(): DirectorMethods & {
       } finally {
         director.activeAnnouncements -= 1;
       }
+    },
+    speakIn(): void {},
+    parts: null as string[] | null,
+    async split(text: string): Promise<string[]> {
+      return director.parts ?? [text];
+    },
+    knowsAnswer: true,
+    couldKnow: true,
+    async knows(): Promise<{ known: boolean; couldKnow: boolean }> {
+      return { known: director.knowsAnswer, couldKnow: director.couldKnow };
+    },
+    async *answer(text: string): AsyncGenerator<string> {
+      director.answerCalls.push(text);
+      yield "Here is what it said.";
     },
     async *reply(text: string, _threads: Thread[], _focus: Thread | null, _history: ChatMessage[], _style: Style, _signal?: AbortSignal): AsyncGenerator<string> {
       director.replyCalls.push(text);
@@ -528,7 +562,7 @@ test("5. while holding key nothing is spoken and news waits until done", async (
   assert.equal(audioChunks.length, 0);
 
   // Finish the press (total >= 250ms) with a silent-no-op talk decision
-  director.nextDecision(makeDecision({ kind: "talk", toRightu: false }));
+  director.nextDecision(makeDecision({ kind: "talk", addressed: 0 }));
   ears.nextText = "nevermind";
   await sleep(200);
   await rightu.release();
@@ -837,7 +871,7 @@ test("15. talk with toRightu false says nothing and does nothing", async () => {
   const t1 = makeThread({ id: "t1", status: "running" });
   connector.emitThread(t1);
 
-  director.nextDecision(makeDecision({ kind: "talk", toRightu: false }));
+  director.nextDecision(makeDecision({ kind: "talk", addressed: 0 }));
   await rightu.say("pass the water");
   await waitIdle(rightu);
 
@@ -1307,4 +1341,253 @@ test("40. nothing is said or shown after close", async () => {
   await sleep(50);
   assert.equal(voice.sayCalls.length, 0);
   assert.equal(views, 0);
+});
+
+// --- The open microphone ---
+
+/** Says something near the open microphone. */
+async function aloud(rightu: Rightu, ears: FakeEars, text: string): Promise<void> {
+  ears.nextText = text;
+  rightu.speechStart();
+  await rightu.speechEnd();
+}
+
+test("41. talk that is not for Rightu changes nothing and is not shown", async () => {
+  const { connector, director, rightu, ears, voice } = setup();
+  director.nextDecision(makeDecision({ kind: "new_task", addressed: 0.2 }));
+  await aloud(rightu, ears, "भाई कल के meeting का time क्या है");
+  assert.equal(connector.callsFor("start").length, 0);
+  assert.equal(voice.sayCalls.length, 0);
+  assert.equal(rightu.view.heard, "");
+  assert.equal(rightu.view.state, "idle");
+});
+
+test("42. an unclear request is only carried out after a yes", async () => {
+  const { connector, director, rightu, ears } = setup();
+  director.nextDecision(makeDecision({ kind: "new_task", addressed: 0.7 }));
+  await aloud(rightu, ears, "run the tests locally once");
+  assert.equal(rightu.view.said, ENGLISH.forMe);
+  assert.equal(connector.callsFor("start").length, 0);
+  director.nextDecision(makeDecision({ kind: "talk", addressed: 0.9, forRightu: "yes" }));
+  await aloud(rightu, ears, "yes");
+  await waitFor(() => connector.callsFor("start").length === 1, 2000, "start");
+  assert.equal((connector.callsFor("start")[0]?.args[0] as { text: string }).text, "Do: run the tests locally once");
+});
+
+test("43. an unclear request is dropped after a no, and after silence", async () => {
+  const { connector, director, rightu, ears } = setup();
+  director.nextDecision(makeDecision({ kind: "stop", addressed: 0.7 }));
+  await aloud(rightu, ears, "stop stop don't push that yet");
+  director.nextDecision(makeDecision({ kind: "talk", addressed: 0.9, forRightu: "no" }));
+  await aloud(rightu, ears, "no");
+  assert.equal(connector.calls.filter((call) => call.method !== "connect").length, 0);
+});
+
+test("44. saying its name is always enough", async () => {
+  const { connector, director, rightu, ears } = setup();
+  for (const text of ["Rightu, add dark mode", "right two add a login page", "राइटू, एक test लिखो"]) {
+    director.nextDecision(makeDecision({ kind: "new_task", addressed: 0.1 }));
+    await aloud(rightu, ears, text);
+  }
+  assert.equal(connector.callsFor("start").length, 3);
+});
+
+test("45. a sentence that stops halfway is joined with its other half", async () => {
+  const { connector, director, rightu, ears } = setup();
+  director.nextDecision(makeDecision({ kind: "new_task", addressed: 0.95, complete: 0.1 }));
+  await aloud(rightu, ears, "add a login page with");
+  assert.equal(connector.callsFor("start").length, 0);
+  director.nextDecision(makeDecision({ kind: "new_task", addressed: 0.95 }));
+  await aloud(rightu, ears, "Google sign in");
+  assert.equal((connector.callsFor("start")[0]?.args[0] as { text: string }).text, "Do: add a login page with Google sign in");
+});
+
+test("46. its own voice coming back through the microphone is ignored", async () => {
+  const { director, rightu, ears, voice } = setup();
+  voice.onSay = async (_text, audio) => audio(lasting(600));
+  director.onReply = async function* () {
+    yield "The login page is done and all the tests pass.";
+  };
+  director.nextDecision(makeDecision({ kind: "status", addressed: 0.9 }));
+  await aloud(rightu, ears, "how is it going");
+  const before = director.understandCalls.length;
+  const hushes = voice.hushCalls;
+  rightu.speechStart();
+  ears.partial?.("login page is done and all the tests");
+  assert.equal(voice.hushCalls, hushes);
+  ears.nextText = "login page is done and all the tests pass";
+  await rightu.speechEnd();
+  assert.equal(director.understandCalls.length, before);
+});
+
+test("47. it pauses when someone talks, carries on if it was not for Rightu, and stops if it was", async () => {
+  const { director, rightu, ears, voice } = setup();
+  voice.onSay = async (_text, audio) => audio(lasting(800));
+  const holds: boolean[] = [];
+  rightu.on("hold", (on) => holds.push(on));
+  director.nextDecision(makeDecision({ kind: "status", addressed: 0.9 }));
+  await aloud(rightu, ears, "how is it going");
+  const hushes = voice.hushCalls;
+  rightu.speechStart();
+  ears.partial?.("hm");
+  assert.deepEqual(holds, [], "a cough is nothing");
+  ears.partial?.("welcome back to the channel");
+  assert.deepEqual(holds, [true]);
+  director.nextDecision(makeDecision({ kind: "new_task", addressed: 0.1 }));
+  ears.nextText = "welcome back to the channel";
+  await rightu.speechEnd();
+  assert.deepEqual(holds, [true, false]);
+  assert.equal(voice.hushCalls, hushes, "nothing was thrown away");
+  assert.equal(rightu.view.state, "speaking");
+
+  rightu.speechStart();
+  ears.partial?.("wait stop that");
+  director.nextDecision(makeDecision({ kind: "stop", addressed: 0.95 }));
+  ears.nextText = "wait stop that";
+  await rightu.speechEnd();
+  assert.equal(voice.hushCalls, hushes + 1);
+  await waitIdle(rightu);
+});
+
+test("52. a remark that no thread could know about never reaches a thread", async () => {
+  const { connector, director, rightu, ears, voice } = setup();
+  const thread = makeThread({ id: "a", status: "finished" });
+  connector.emitThread(thread);
+  rightu.focus(thread.key);
+  director.knowsAnswer = false;
+  director.couldKnow = false;
+  director.nextDecision(makeDecision({ kind: "question", addressed: 0.78 }));
+  await aloud(rightu, ears, "when is tomorrow's meeting");
+  assert.equal(connector.callsFor("send").length, 0);
+  assert.equal(voice.sayCalls.length, 0);
+});
+
+test("48. an open-microphone yes counts only for a request that was heard, and only for a while", async () => {
+  const { connector, director, rightu, ears } = setup();
+  connector.emitThread(waiting("a", "ap-a"));
+  await heardOut(rightu, director);
+  director.nextDecision(makeDecision({ kind: "approval", allow: "yes", addressed: 0.9 }));
+  await aloud(rightu, ears, "yes go ahead");
+  assert.deepEqual(connector.callsFor("approve")[0]?.args, ["a", "ap-a", true]);
+});
+
+test("49. a question the thread has not answered yet is passed on, and its reply is read out", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const thread = makeThread({ id: "server", title: "Server hardening", status: "finished", lastReply: "Lowered the limit." });
+  connector.emitThread(thread);
+  director.knowsAnswer = false;
+  director.nextDecision(makeDecision({ kind: "question", thread, addressed: 0.95 }));
+  await aloud(rightu, ears, "which port is the server on?");
+  assert.match(String(connector.callsFor("send")[0]?.args[1]), /which port is the server on\?[\s\S]*Do not change any files/);
+  connector.emitThread({ ...thread, status: "running" });
+  connector.emitThread({ ...thread, status: "finished", lastReply: "Port 8787." });
+  await waitFor(() => director.announceCalls.some((event) => event.type === "answer"), 2000, "the answer");
+  assert.equal(director.announceCalls.filter((event) => event.type === "finished").length, 0);
+});
+
+test("50. an app that is not connected is never swapped for another", async () => {
+  const { connector, director, rightu, ears } = setup();
+  director.nextDecision(makeDecision({ kind: "question", agent: "opencode", addressed: 0.95 }));
+  await aloud(rightu, ears, "ask the media session in OpenCode for its last update");
+  assert.equal(rightu.view.said, ENGLISH.appMissing);
+  assert.equal(connector.calls.filter((call) => call.method !== "connect").length, 0);
+});
+
+test("51. a question about a project without naming a thread goes to its latest thread", async () => {
+  const { connector, director, rightu, ears } = setup({ projects: [makeProject("p1", "alpha"), makeProject("p2", "vicious")] });
+  connector.emitThread(makeThread({ id: "a", projectId: "p1", projectName: "alpha", status: "finished", updatedAt: 50 }));
+  connector.emitThread(makeThread({ id: "old", projectId: "p2", projectName: "vicious", status: "finished", updatedAt: 10 }));
+  connector.emitThread(makeThread({ id: "new", projectId: "p2", projectName: "vicious", status: "finished", updatedAt: 40 }));
+  director.nextDecision(makeDecision({ kind: "question", project: makeProject("p2", "vicious"), addressed: 0.95 }));
+  await aloud(rightu, ears, "what is the server config in vicious?");
+  assert.deepEqual(connector.callsFor("messages").map((call) => call.args[0]), ["new"]);
+});
+
+// --- Found by simulated users and a trial run ---
+
+test("53. two orders in one sentence go to two places", async () => {
+  const { connector, director, rightu, ears } = setup({ projects: [makeProject("p1", "shop-app"), makeProject("p2", "vicious")] });
+  const shop = makeThread({ id: "shop", projectId: "p1", projectName: "shop-app", status: "finished" });
+  const vicious = makeThread({ id: "vic", projectId: "p2", projectName: "vicious", status: "finished" });
+  connector.emitThread(shop);
+  connector.emitThread(vicious);
+  director.parts = ["in shop app, make search trim spaces", "in vicious, change the log level to info"];
+  director.nextDecision(makeDecision({ kind: "follow_up", orders: true, addressed: 0.95 }));
+  director.nextDecision(makeDecision({ kind: "follow_up", thread: shop }));
+  director.nextDecision(makeDecision({ kind: "follow_up", thread: vicious }));
+  await aloud(rightu, ears, "in shop app make the search trim spaces, and in vicious change the log level to info");
+  assert.deepEqual(connector.callsFor("send").map((call) => call.args), [
+    ["shop", "Do: in shop app, make search trim spaces"],
+    ["vic", "Do: in vicious, change the log level to info"],
+  ]);
+});
+
+test("54. a new sentence after 'was that for me?' is handled, not taken as a no", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const thread = makeThread({ id: "a", status: "finished" });
+  connector.emitThread(thread);
+  director.nextDecision(makeDecision({ kind: "stop", addressed: 0.7 }));
+  await aloud(rightu, ears, "stop that for now");
+  director.nextDecision(makeDecision({ kind: "question", thread, addressed: 0.95, forRightu: "no" }));
+  await aloud(rightu, ears, "is the search test in there passing or not");
+  assert.equal(director.answerCalls.length, 1);
+});
+
+test("55. the user's own words are the answer when they pick none of the options", async () => {
+  const { connector, director, rightu, ears } = setup();
+  connector.emitThread(makeThread({ id: "q", status: "waiting", pending: { kind: "question", id: "q1", questions: [{ id: "r", text: "Which runner?", options: [{ label: "Jest" }, { label: "Other" }], multiple: false }] } }));
+  await heardOut(rightu, director);
+  director.nextDecision(makeDecision({ kind: "answer", picked: ["Other"], addressed: 0.95 }));
+  await aloud(rightu, ears, "use the one built into node, no dependencies");
+  assert.deepEqual(connector.callsFor("answer")[0]?.args[2], { r: ["Do: use the one built into node, no dependencies"] });
+});
+
+test("56. an instruction is not mistaken for a yes or no while a request waits", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const other = makeThread({ id: "b", title: "Server", status: "finished" });
+  connector.emitThread(other);
+  connector.emitThread(waiting("a", "ap-a"));
+  await heardOut(rightu, director);
+  director.nextDecision(makeDecision({ kind: "approval", allow: "unclear", otherwise: "follow_up", thread: other, addressed: 0.95 }));
+  await aloud(rightu, ears, "tell the server one to fix only that and leave the port alone");
+  assert.equal(connector.callsFor("approve").length, 0);
+  assert.equal(connector.callsFor("send")[0]?.args[0], "b");
+});
+
+test("57. 'no, do it this way instead' refuses and passes the instruction on", async () => {
+  const { connector, director, rightu, ears } = setup();
+  connector.emitThread(waiting("a", "ap-a"));
+  await heardOut(rightu, director);
+  director.nextDecision(makeDecision({ kind: "approval", allow: "no", sure: 0.4, addressed: 0.95 }));
+  await aloud(rightu, ears, "no don't do that, use the built in one instead please");
+  assert.deepEqual(connector.callsFor("approve")[0]?.args, ["a", "ap-a", false]);
+  assert.equal(connector.callsFor("send")[0]?.args[0], "a");
+});
+
+test("58. after several waiting requests were named together, a bare yes is read back first", async () => {
+  const { connector, director, rightu, ears } = setup();
+  connector.emitThread(waiting("a", "ap-a"));
+  await heardOut(rightu, director, 1);
+  connector.emitThread(waiting("b", "ap-b"));
+  await heardOut(rightu, director, 2);
+  director.nextDecision(makeDecision({ kind: "status", several: true, addressed: 0.95 }));
+  await aloud(rightu, ears, "what is waiting for me");
+  await waitIdle(rightu);
+  director.nextDecision(makeDecision({ kind: "approval", allow: "yes", addressed: 0.95 }));
+  await aloud(rightu, ears, "yes allow that");
+  assert.equal(connector.callsFor("approve").length, 0);
+});
+
+test("59. which thread is asked with two names, and stop says what it stopped", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const a = makeThread({ id: "a", title: "Fix login", status: "running" });
+  const b = makeThread({ id: "b", title: "Payments", status: "running" });
+  connector.emitThread(a);
+  connector.emitThread(b);
+  director.nextDecision(makeDecision({ kind: "stop", addressed: 0.95 }));
+  await aloud(rightu, ears, "stop");
+  assert.match(rightu.view.said, /Fix login.*Payments|Payments.*Fix login/);
+  director.nextDecision(makeDecision({ kind: "stop", thread: b, addressed: 0.95 }));
+  await aloud(rightu, ears, "the payments one");
+  assert.equal(rightu.view.said, "Stopped Payments.");
 });

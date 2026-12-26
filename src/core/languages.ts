@@ -6,6 +6,10 @@ export type Phrase =
   | "sent"
   | "redirected"
   | "stopped"
+  | "stoppedOne"
+  | "asking"
+  | "forMe"
+  | "appMissing"
   | "approved"
   | "denied"
   | "answered"
@@ -15,6 +19,7 @@ export type Phrase =
   | "notSure"
   | "nothingRunning"
   | "whichThread"
+  | "whichOf"
   | "whichProject"
   | "noProject"
   | "failed"
@@ -36,9 +41,13 @@ export interface Language {
 
 export const ENGLISH: Lines = {
   started: "On it.",
-  sent: "Okay, passed it on.",
-  redirected: "Okay, changing course.",
+  sent: "Okay, {thread} is on it.",
+  redirected: "Okay, new plan for {thread}.",
   stopped: "Stopped.",
+  forMe: "Was that for me?",
+  asking: "Let me ask {thread}.",
+  appMissing: "That app isn't connected yet. Connect it in settings.",
+  stoppedOne: "Stopped {thread}.",
   approved: "Okay, allowed.",
   denied: "Okay, I said no.",
   answered: "Okay, sent.",
@@ -48,6 +57,7 @@ export const ENGLISH: Lines = {
   notSure: "I didn't get that. Say it again?",
   nothingRunning: "Nothing is running right now.",
   whichThread: "Which thread?",
+  whichOf: "Do you mean {a}, or {b}?",
   whichProject: "Which project?",
   noProject: "Open a project in your coding app first.",
   failed: "That didn't go through.",
@@ -63,9 +73,13 @@ export const LANGUAGES: Language[] = [
     example: "Login page बन गया है, सारे tests pass हैं।",
     lines: {
       started: "ठीक है, शुरू करते हैं।",
-      sent: "ठीक है, बता दिया।",
-      redirected: "ठीक है, plan बदल दिया।",
+      sent: "ठीक है, {thread} को बता दिया।",
+      redirected: "ठीक है, {thread} का plan बदल दिया।",
       stopped: "रोक दिया।",
+      forMe: "मुझसे कहा?",
+      asking: "{thread} से पूछते हैं, एक second।",
+      appMissing: "वो app अभी connected नहीं है। Settings में connect कर लो।",
+      stoppedOne: "{thread} रोक दिया।",
       approved: "ठीक है, allow कर दिया।",
       denied: "ठीक है, मना कर दिया।",
       answered: "ठीक है, भेज दिया।",
@@ -75,6 +89,7 @@ export const LANGUAGES: Language[] = [
       notSure: "समझ नहीं आया। फिर से बोलोगे?",
       nothingRunning: "अभी कुछ चल नहीं रहा।",
       whichThread: "कौन सा thread?",
+      whichOf: "{a}, या {b}?",
       whichProject: "कौन से project में?",
       noProject: "पहले coding app में एक project खोलो।",
       failed: "वो नहीं हो पाया।",
@@ -89,9 +104,13 @@ export const LANGUAGES: Language[] = [
     example: "Login page ready ஆயிடுச்சு, எல்லா tests-உம் pass ஆயிடுச்சு.",
     lines: {
       started: "ஓகே, start பண்றேன்.",
-      sent: "ஓகே, நான் சொல்லிட்டேன்.",
-      redirected: "ஓகே, plan-அ மாத்திட்டேன்.",
+      sent: "ஓகே, {thread}-கிட்ட சொல்லிட்டேன்.",
+      redirected: "ஓகே, {thread} plan-அ மாத்திட்டேன்.",
       stopped: "அத stop பண்ணிட்டேன்.",
+      forMe: "எனக்கா சொன்னீங்க?",
+      asking: "{thread}-கிட்ட கேக்கறேன், ஒரு second.",
+      appMissing: "அந்த app இன்னும் connect ஆகல. Settings-ல connect பண்ணுங்க.",
+      stoppedOne: "{thread} stop பண்ணிட்டேன்.",
       approved: "ஓகே, allow பண்ணிட்டேன்.",
       denied: "ஓகே, நான் no சொல்லிட்டேன்.",
       answered: "ஓகே, அனுப்பிட்டேன்.",
@@ -101,6 +120,7 @@ export const LANGUAGES: Language[] = [
       notSure: "எனக்கு அது புரியல. மறுபடியும் சொல்ல முடியுமா?",
       nothingRunning: "இப்போ எதுவுமே run ஆகல.",
       whichThread: "எந்த thread?",
+      whichOf: "{a}-ஆ, இல்ல {b}-ஆ?",
       whichProject: "எந்த project-ல?",
       noProject: "முதல்ல coding app-ல ஒரு project open பண்ணுங்க.",
       failed: "அது work ஆகல.",
@@ -115,9 +135,13 @@ export const LANGUAGES: Language[] = [
     example: "Login page ready అయ్యింది, అన్ని tests pass అయ్యాయి.",
     lines: {
       started: "ఓకే, start చేస్తున్నా.",
-      sent: "ఓకే, చెప్పేశా.",
-      redirected: "ఓకే, plan మార్చేశా.",
+      sent: "ఓకే, {thread} కి చెప్పేశా.",
+      redirected: "ఓకే, {thread} plan మార్చేశా.",
       stopped: "ఆపేసా.",
+      forMe: "నాతోనా అన్నావు?",
+      asking: "{thread} ని అడుగుతున్నా, ఒక్క second.",
+      appMissing: "ఆ app ఇంకా connect అవ్వలేదు. Settings లో connect చెయ్.",
+      stoppedOne: "{thread} ఆపేసా.",
       approved: "ఓకే, allow చేశా.",
       denied: "ఓకే, వద్దని చెప్పా.",
       answered: "ఓకే, పంపించా.",
@@ -127,6 +151,7 @@ export const LANGUAGES: Language[] = [
       notSure: "నాకు అర్థం కాలేదు. మళ్ళీ చెప్తావా?",
       nothingRunning: "ఇప్పుడు ఏదీ run అవ్వట్లేదు.",
       whichThread: "ఏ thread?",
+      whichOf: "{a} నా, లేదా {b} నా?",
       whichProject: "ఏ project లో?",
       noProject: "ముందు coding app లో ఒక project open చెయ్.",
       failed: "అది work అవ్వలేదు.",
@@ -141,9 +166,13 @@ export const LANGUAGES: Language[] = [
     example: "Login page ready ಆಯ್ತು, ಎಲ್ಲಾ tests pass ಆಗಿದೆ.",
     lines: {
       started: "ಓಕೆ, start ಮಾಡ್ತಾ ಇದ್ದೀನಿ.",
-      sent: "ಓಕೆ, ಹೇಳಿಬಿಟ್ಟೆ.",
-      redirected: "ಓಕೆ, plan change ಮಾಡಿದೆ.",
+      sent: "ಓಕೆ, {thread} ಗೆ ಹೇಳಿದೆ.",
+      redirected: "ಓಕೆ, {thread} plan change ಮಾಡಿದೆ.",
       stopped: "stop ಮಾಡಿದೆ.",
+      forMe: "ನನಗೆ ಹೇಳಿದ್ದಾ?",
+      asking: "{thread} ನ ಕೇಳ್ತಾ ಇದ್ದೀನಿ, ಒಂದು second.",
+      appMissing: "ಆ app ಇನ್ನೂ connect ಆಗಿಲ್ಲ. Settings ಅಲ್ಲಿ connect ಮಾಡಿ.",
+      stoppedOne: "{thread} stop ಮಾಡಿದೆ.",
       approved: "ಓಕೆ, allow ಮಾಡಿದೆ.",
       denied: "ಓಕೆ, no ಅಂತ ಹೇಳಿದೆ.",
       answered: "ಓಕೆ, send ಮಾಡಿದೆ.",
@@ -153,6 +182,7 @@ export const LANGUAGES: Language[] = [
       notSure: "ಅದು ನನಗೆ ಅರ್ಥ ಆಗಿಲ್ಲ. ಇನ್ನೊಮ್ಮೆ ಹೇಳ್ತೀರಾ?",
       nothingRunning: "ಈಗ ಏನೂ run ಆಗ್ತಾ ಇಲ್ಲ.",
       whichThread: "ಯಾವ thread?",
+      whichOf: "{a} ನಾ, ಅಥವಾ {b} ನಾ?",
       whichProject: "ಯಾವ project-ಅಲ್ಲಿ?",
       noProject: "ಮೊದಲು coding app-ಅಲ್ಲಿ ಒಂದು project open ಮಾಡಿ.",
       failed: "ಅದು ಹೋಗಿಲ್ಲ.",
@@ -167,9 +197,13 @@ export const LANGUAGES: Language[] = [
     example: "Login page হয়ে গেছে, সব tests pass করেছে।",
     lines: {
       started: "ঠিক আছে, শুরু করছি।",
-      sent: "ঠিক আছে, আমি ওকে বলে দিয়েছি।",
-      redirected: "ঠিক আছে, plan টা change করে দিয়েছি।",
+      sent: "ঠিক আছে, {thread} কে বলে দিয়েছি।",
+      redirected: "ঠিক আছে, {thread} এর plan change করে দিয়েছি।",
       stopped: "ওটা stop করে দিয়েছি।",
+      forMe: "আমাকে বললে?",
+      asking: "{thread} কে জিজ্ঞেস করছি, এক second।",
+      appMissing: "ওই app টা এখনো connect হয়নি। Settings থেকে connect করে নাও।",
+      stoppedOne: "{thread} stop করে দিয়েছি।",
       approved: "ঠিক আছে, allow করে দিলাম।",
       denied: "ঠিক আছে, আমি না বলে দিয়েছি।",
       answered: "ঠিক আছে, পাঠিয়ে দিয়েছি।",
@@ -179,6 +213,7 @@ export const LANGUAGES: Language[] = [
       notSure: "আমি বুঝতে পারিনি। আবার বলতে পারবে?",
       nothingRunning: "এখন কিছুও running নেই।",
       whichThread: "কোন thread?",
+      whichOf: "{a}, নাকি {b}?",
       whichProject: "কোন project-এ?",
       noProject: "আগে coding app-এ একটা project open করো।",
       failed: "ওটা কাজ করেনি।",
@@ -193,9 +228,13 @@ export const LANGUAGES: Language[] = [
     example: "Login page तयार झालं, सगळे tests pass झाले.",
     lines: {
       started: "ठीक आहे, सुरू करतोय.",
-      sent: "ठीक आहे, मी सांगितलं.",
-      redirected: "ठीक आहे, प्लॅन बदलला.",
+      sent: "ठीक आहे, {thread} ला सांगितलं.",
+      redirected: "ठीक आहे, {thread} चा plan बदलला.",
       stopped: "थांबवलं.",
+      forMe: "मला सांगितलं का?",
+      asking: "{thread} ला विचारतोय, एक second.",
+      appMissing: "ते app अजून connect झालेलं नाही. Settings मध्ये connect कर.",
+      stoppedOne: "{thread} थांबवलं.",
       approved: "ठीक आहे, allow केलं.",
       denied: "ठीक आहे, नाही म्हटलं.",
       answered: "ठीक आहे, पाठवलं.",
@@ -205,6 +244,7 @@ export const LANGUAGES: Language[] = [
       notSure: "मला ते समजलं नाही. परत सांगशील का?",
       nothingRunning: "आत्ता काहीही run होत नाहीये.",
       whichThread: "कोणता thread?",
+      whichOf: "{a}, की {b}?",
       whichProject: "कोणत्या project मध्ये?",
       noProject: "आधी coding app मध्ये project open कर.",
       failed: "ते झालं नाही.",

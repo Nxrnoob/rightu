@@ -54,6 +54,13 @@ export class Voice {
     });
   }
 
+  /** Changes the voice for everything said from now on. */
+  speakAs(speaker: string, language: string): void {
+    if (speaker === this.#options.speaker) return;
+    this.#options = { ...this.#options, speaker, language };
+    if (!this.#lines.length) this.#drop();
+  }
+
   /** Goes quiet now and drops everything that was waiting. */
   hush(): void {
     const lines = this.#lines.splice(0);

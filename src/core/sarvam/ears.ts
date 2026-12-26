@@ -9,15 +9,24 @@ const FINAL_TIMEOUT_MS = 8000;
 interface Message {
   event: string;
   text?: string;
+  language?: string;
+  language_confidence?: number | string;
   code?: string;
   message?: string;
   is_fatal?: boolean;
   status_code?: number;
 }
 
+export interface HeardText {
+  text: string;
+  /** Only when listening on "auto". */
+  language: string | null;
+  confidence: number;
+}
+
 interface Turn {
   partial?: (text: string) => void;
-  resolve: (text: string) => void;
+  resolve: (heard: HeardText) => void;
   reject: (error: Error) => void;
 }
 
@@ -60,12 +69,12 @@ export class Ears {
   }
 
   /** Starts a sentence. Audio can be sent straight away, even while still connecting. */
-  begin(partial?: (text: string) => void): Promise<string> {
+  begin(partial?: (text: string) => void): Promise<HeardText> {
     this.#turn?.reject(new Error("A new sentence started"));
     this.#held = [];
     // Pings are answered, so a long quiet means the computer slept and the connection is dead.
     if (this.#ws && Date.now() - this.#lastFrame > KEEP_ALIVE_MS * 2) this.#drop();
-    const words = new Promise<string>((resolve, reject) => {
+    const words = new Promise<HeardText>((resolve, reject) => {
       this.#turn = { ...(partial && { partial }), resolve, reject };
     });
     this.#send({ event: "speech_start" });
@@ -171,7 +180,7 @@ export class Ears {
     if (message.event !== "transcript.final") return;
     const turn = this.#turn;
     this.#turn = null;
-    turn?.resolve((message.text ?? "").trim());
+    turn?.resolve({ text: (message.text ?? "").trim(), language: message.language ?? null, confidence: Number(message.language_confidence) || 0 });
     this.#updateTerms();
   }
 
