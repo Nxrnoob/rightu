@@ -1,11 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { Emitter } from "../core/emitter.ts";
-import type { Answers, Connector, ConnectorEvents, Message, Pending, Project, Question, Thread, ThreadStatus } from "../core/types.ts";
+import type { Answers, Changes, Connector, ConnectorEvents, Message, Pending, Project, Question, Thread, ThreadStatus } from "../core/types.ts";
+import type { Model, Use } from "../core/models.ts";
 import { T3Rpc } from "./t3rpc.ts";
 
 interface ModelSelection {
   instanceId: string;
   model: string;
+  options?: { id: string; value: string | boolean }[] | null;
+}
+
+interface T3Provider {
+  instanceId: string;
+  enabled?: boolean;
+  status?: string;
+  models?: { slug: string; name?: string; capabilities?: { optionDescriptors?: { id: string; role?: string; type: string; options?: { id: string }[] }[] } | null }[];
 }
 
 interface T3Project {
@@ -22,6 +31,7 @@ interface T3Thread {
   title: string;
   status: string;
   modelSelection: ModelSelection;
+  worktreePath?: string | null;
   activeRunId: string | null;
   latestRunId: string | null;
   pendingRuntimeRequest: { id: string; kind: string; blocking: boolean } | null;
@@ -65,6 +75,7 @@ export interface T3Options {
   permissions?: "auto" | "approval-required";
 }
 
+const EFFORT = /^(?:effort|reasoning|reasoningEffort|thinking|thinkingLevel|variant)$/i;
 const BUSY = new Set(["queued", "preparing", "starting", "running"]);
 const FAILED = new Set(["failed", "error"]);
 const STOPPED = new Set(["cancelled", "interrupted", "stopped"]);
@@ -82,6 +93,10 @@ export class T3CodeConnector extends Emitter<ConnectorEvents> implements Connect
   #pending = new Map<string, Pending>();
   #replies = new Map<string, { runId: string | null; text: string | null }>();
   #followed = new Set<string>();
+  /** Messages from Rightu that waited for the current work. */
+  #queued = new Map<string, string[]>();
+  /** What each model calls its effort setting. */
+  #efforts = new Map<string, string>();
   /** Threads are looked up one change at a time, so an older answer can never overwrite a newer one. */
   #work = new Map<string, Promise<void>>();
 
@@ -108,7 +123,8 @@ export class T3CodeConnector extends Emitter<ConnectorEvents> implements Connect
       .map((project) => ({ id: project.id, name: project.title, path: project.workspaceRoot }));
   }
 
-  async start(input: { projectId: string; title: string; text: string }): Promise<string> {
+  async start(input: { projectId: string; title: string; text: string | null; use?: Use; plan?: boolean }): Promise<string> {
+    const modelSelection = input.use ? await this.#selection(input.use, this.#usual(input.projectId)) : this.#modelFor(input.projectId);
     const threadId = randomUUID();
     this.#followed.add(threadId);
     await this.#live().call("orchestration.launchThread", {
@@ -117,38 +133,132 @@ export class T3CodeConnector extends Emitter<ConnectorEvents> implements Connect
       threadId,
       projectId: input.projectId,
       title: input.title,
-      modelSelection: this.#modelFor(input.projectId),
+      modelSelection,
       runtimeMode: this.#options.permissions ?? "auto",
-      interactionMode: "default",
+      interactionMode: input.plan ? "plan" : "default",
       workspaceStrategy: { type: "root" },
-      initialMessage: { text: input.text, attachments: [] },
+      ...(input.text !== null && { initialMessage: { text: input.text, attachments: [] } }),
     });
     this.#follow(threadId);
     return threadId;
   }
 
-  async send(threadId: string, text: string): Promise<void> {
-    const busy = this.#raw.get(threadId)?.activeRunId;
-    await this.#message(threadId, text, busy ? { type: "queue_after_active" } : { type: "start_immediately" });
+  async models(threadId: string | null, projectId: string): Promise<{ list: Model[]; now: Use | null }> {
+    const now = threadId ? this.#raw.get(threadId)?.modelSelection : this.#usual(projectId);
+    const effort = now?.options?.find((option) => EFFORT.test(option.id))?.value;
+    return { list: await this.#models(), now: now ? { model: `${now.instanceId}/${now.model}`, ...(typeof effort === "string" && { effort }) } : null };
   }
 
-  async redirect(threadId: string, text: string): Promise<void> {
+  async useModel(threadId: string, use: Use): Promise<void> {
+    const before = this.#raw.get(threadId)?.modelSelection ?? null;
+    const modelSelection = await this.#selection(use, before);
+    // Another provider means another agent, which T3 Code hands the thread over to.
+    const type = before && before.instanceId !== modelSelection.instanceId ? "provider.switch" : "thread.model-selection.set";
+    await this.#live().command({ type, threadId, modelSelection });
+  }
+
+  async #models(): Promise<Model[]> {
+    // This answer holds all of T3 Code's settings. Only the model names are kept.
+    const { providers = [] } = await this.#live().call<{ providers?: T3Provider[] }>("server.getConfig", {});
+    this.#efforts.clear();
+    return providers.filter((provider) => provider.enabled && provider.status === "ready").flatMap((provider) =>
+      (provider.models ?? []).map((model) => {
+        const id = `${provider.instanceId}/${model.slug}`;
+        const effort = model.capabilities?.optionDescriptors?.find((option) => option.type === "select" && (option.role === "reasoning" || EFFORT.test(option.id)));
+        if (effort) this.#efforts.set(id, effort.id);
+        return { id, name: model.name ?? model.slug, provider: provider.instanceId, efforts: effort?.options?.map((option) => option.id) ?? [] };
+      }),
+    );
+  }
+
+  /** Other settings, such as fast mode, stay when only the effort changes. */
+  async #selection(use: Use, before: ModelSelection | null): Promise<ModelSelection> {
+    const at = use.model.indexOf("/");
+    const [instanceId, model] = [use.model.slice(0, at), use.model.slice(at + 1)];
+    if (use.effort && !this.#efforts.has(use.model)) await this.#models();
+    const id = this.#efforts.get(use.model);
+    const kept = before?.instanceId === instanceId && before.model === model ? (before.options ?? []) : [];
+    const options = use.effort && id ? [...kept.filter((option) => option.id !== id), { id, value: use.effort }] : kept;
+    return { instanceId, model, ...(options.length && { options }) };
+  }
+
+  /** T3 Code only works in projects, so a new folder is added as one. */
+  async addProject(name: string, path: string): Promise<Project> {
+    const known = [...this.#projects.values()].find((project) => project.workspaceRoot === path);
+    const command = known ? { type: "project.update", projectId: known.id, archived: false } : { type: "project.create", projectId: randomUUID(), title: name, workspaceRoot: path };
+    const project = known && !known.archivedAt ? known : await this.#live().call<T3Project>("projects.mutate", { commandId: randomUUID(), ...command });
+    this.#projects.set(project.id, project);
+    return { id: project.id, name: project.title, path: project.workspaceRoot };
+  }
+
+  async send(threadId: string, text: string, how: { use?: Use; now?: boolean } = {}): Promise<void> {
+    const busy = this.#raw.get(threadId)?.activeRunId;
+    await this.#message(threadId, text, !busy ? { type: "start_immediately" } : how.now ? { type: "steer_active", targetRunId: busy } : { type: "queue_after_active" }, how.use);
+    const last = busy && !how.now ? (await this.#waiting(threadId).catch(() => [])).at(-1) : undefined;
+    if (last) this.#queued.set(threadId, [...(this.#queued.get(threadId) ?? []), last]);
+  }
+
+  /** The messages that wait for the current work, newest last. */
+  async #waiting(threadId: string): Promise<string[]> {
+    const { runs = [] } = await this.#live().call<{ runs?: { id: string; status: string }[] }>("orchestration.getThreadProjection", { threadId, fields: ["runs"] });
+    return runs.filter((run) => run.status === "queued").map((run) => run.id);
+  }
+
+  async redirect(threadId: string, text: string, how: { use?: Use } = {}): Promise<void> {
     const runId = this.#raw.get(threadId)?.activeRunId;
-    await this.#message(threadId, text, runId ? { type: "restart_active", targetRunId: runId } : { type: "start_immediately" });
+    await this.#message(threadId, text, runId ? { type: "restart_active", targetRunId: runId } : { type: "start_immediately" }, how.use);
   }
 
   async stop(threadId: string): Promise<void> {
+    // What Rightu put in the queue would otherwise run later. What the user typed there stays, on hold.
+    const mine = this.#queued.get(threadId) ?? [];
+    this.#queued.delete(threadId);
+    const waiting = mine.length ? await this.#waiting(threadId).catch(() => []) : [];
+    for (const runId of mine.filter((id) => waiting.includes(id))) await this.#live().command({ type: "queued-run.cancel", threadId, runId }).catch(() => {});
     // A thread that is only just starting gets its run a moment later.
     let runId = this.#raw.get(threadId)?.activeRunId;
     for (let i = 0; !runId && i < 30 && BUSY.has(this.#raw.get(threadId)?.status ?? "queued"); i++) {
       await wait(100);
       runId = this.#raw.get(threadId)?.activeRunId;
     }
-    if (runId) await this.#live().command({ type: "run.interrupt", threadId, runId, reason: "Stopped by voice" });
+    if (runId) await this.#live().command({ type: "run.interrupt", threadId, runId, reason: "Stopped by voice", holdQueue: true });
   }
 
-  async approve(threadId: string, pendingId: string, allow: boolean): Promise<void> {
-    await this.#respond(threadId, pendingId, { decision: allow ? "accept" : "decline" });
+  async approve(threadId: string, pendingId: string, allow: boolean, forThread = false): Promise<boolean> {
+    await this.#respond(threadId, pendingId, { decision: allow ? (forThread ? "acceptForSession" : "accept") : "decline" });
+    return true;
+  }
+
+  async archive(threadId: string, away: boolean): Promise<void> {
+    await this.#live().command({ type: away ? "thread.archive" : "thread.unarchive", threadId });
+  }
+
+  async rename(threadId: string, title: string): Promise<void> {
+    await this.#live().command({ type: "thread.metadata.update", threadId, title });
+  }
+
+  async compact(threadId: string): Promise<void> {
+    await this.send(threadId, "/compact");
+  }
+
+  async planMode(threadId: string, on: boolean): Promise<void> {
+    await this.#live().command({ type: "thread.interaction-mode.set", threadId, interactionMode: on ? "plan" : "default" });
+  }
+
+  async forgetLast(threadId: string): Promise<boolean> {
+    // Only what Rightu sent. The user may have typed another one in T3 Code since.
+    const waiting = await this.#waiting(threadId);
+    const last = this.#queued.get(threadId)?.findLast((id) => waiting.includes(id));
+    if (!last) return false;
+    await this.#live().command({ type: "queued-run.cancel", threadId, runId: last });
+    return true;
+  }
+
+  async changes(threadId: string): Promise<Changes> {
+    const raw = this.#raw.get(threadId);
+    const cwd = raw?.worktreePath ?? this.#projects.get(raw?.projectId ?? "")?.workspaceRoot;
+    const { workingTree } = await this.#live().call<{ workingTree?: { files?: { path: string }[]; insertions?: number; deletions?: number } }>("vcs.refreshStatus", { cwd });
+    return { files: workingTree?.files?.map((file) => file.path) ?? [], added: workingTree?.insertions ?? 0, removed: workingTree?.deletions ?? 0 };
   }
 
   async answer(threadId: string, pendingId: string, answers: Answers): Promise<void> {
@@ -318,6 +428,15 @@ export class T3CodeConnector extends Emitter<ConnectorEvents> implements Connect
       .catch(() => {});
   }
 
+  /** Null in a new T3 Code, where no model has been used yet. */
+  #usual(projectId: string): ModelSelection | null {
+    try {
+      return this.#modelFor(projectId);
+    } catch {
+      return null;
+    }
+  }
+
   #modelFor(projectId: string): ModelSelection {
     const latest = (threads: T3Thread[]) => threads.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]?.modelSelection;
     const all = [...this.#raw.values()];
@@ -327,10 +446,10 @@ export class T3CodeConnector extends Emitter<ConnectorEvents> implements Connect
       latest(all.filter((thread) => thread.projectId === projectId)) ??
       latest(all);
     if (!model) throw new Error("Pick a model in T3 Code first, by starting one thread there");
-    return { instanceId: model.instanceId, model: model.model };
+    return { instanceId: model.instanceId, model: model.model, ...(model.options?.length && { options: model.options }) };
   }
 
-  async #message(threadId: string, text: string, dispatchMode: object): Promise<void> {
+  async #message(threadId: string, text: string, dispatchMode: object, use?: Use): Promise<void> {
     if (!this.#followed.has(threadId)) {
       this.#followed.add(threadId);
       this.#follow(threadId);
@@ -344,6 +463,10 @@ export class T3CodeConnector extends Emitter<ConnectorEvents> implements Connect
       text,
       attachments: [],
       dispatchMode,
+      // With the message, a waiting one keeps its own model, and a busy thread does not refuse it.
+      ...(use && { modelSelection: await this.#selection(use, this.#raw.get(threadId)?.modelSelection ?? null) }),
+      // T3 Code names a thread after its first message, if it still has this title.
+      ...(this.#raw.get(threadId)?.title === "New thread" && { titleSeed: text }),
     });
   }
 

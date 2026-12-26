@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Record for Rightu</title>
+<style>
+  :root { color-scheme: light dark; --bg: light-dark(#fbfbfa, #111213); --fg: light-dark(#17181a, #ececea); --dim: light-dark(#63666b, #9a9da3); --line: light-dark(#dfe0e2, #2b2d30); --card: light-dark(#fff, #191a1c); --rec: light-dark(#c8371b, #ff6b4a); --ok: light-dark(#1d7a46, #57c78a); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 120px; }
+  h1 { font-size: 22px; margin: 0 0 6px; font-weight: 600; }
+  h2 { font-size: 14px; color: var(--dim); font-weight: 500; margin: 32px 0 8px; }
+  p { margin: 0 0 8px; } .dim { color: var(--dim); font-size: 14px; }
+  .item { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px; display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: center; }
+  .item.now { border-color: var(--fg); } .item.live { border-color: var(--rec); }
+  .like { color: var(--dim); font-size: 15px; } .like b { font-weight: 500; color: var(--fg); }
+  .acts { display: flex; gap: 8px; align-items: center; }
+  button { font: inherit; font-size: 14px; min-height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer; }
+  button.go { background: var(--fg); color: var(--bg); border-color: var(--fg); } .live button.go { background: var(--rec); border-color: var(--rec); color: light-dark(#fff, #111213); }
+  button:focus-visible, select:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+  .state { grid-column: 1 / -1; font-size: 14px; color: var(--dim); min-height: 0; } .state.ok { color: var(--ok); } .state.bad { color: var(--rec); }
+  .meter { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; margin-top: 8px; } .meter i { display: block; height: 100%; width: 0; background: var(--rec); }
+  footer { position: fixed; inset: auto 0 0 0; background: var(--bg); border-top: 1px solid var(--line); } footer div { max-width: 760px; margin: 0 auto; padding: 12px 20px; display: flex; gap: 16px; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+  select { font: inherit; font-size: 14px; min-height: 40px; max-width: 300px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: inherit; padding: 0 8px; }
+  @media (max-width: 560px) { .item { grid-template-columns: 1fr; } }
+</style>
+<main>
+  <h1>Record for Rightu</h1>
+  <p>Talk the way you normally would. The line under each one is only an example, so use your own words unless it says to read it.</p>
+  <p class="dim">Space starts and stops. Every recording is saved by itself, and recording again replaces it. You can skip any. They are saved on this computer. To test with them, their sound is sent to Sarvam, like when you use Rightu.</p>
+  <div id="list"></div>
+</main>
+<footer><div><span id="count" role="status"></span><label class="dim">Microphone <select id="mic"><option value="">Default</option></select></label></div></footer>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const make = (tag, cls = "", text = "") => Object.assign(document.createElement(tag), { className: cls, textContent: text });
+const RATE = 16000;
+const { scenarios, saved } = await (await fetch("/list")).json();
+const done = new Set(saved);
+const cards = [];
+let live = null, now = 0, starting = false;
+
+function wav(parts) {
+  const length = parts.reduce((sum, part) => sum + part.length, 0);
+  const view = new DataView(new ArrayBuffer(44 + length * 2));
+  const word = (at, text) => [...text].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+  word(0, "RIFF"); view.setUint32(4, 36 + length * 2, true); word(8, "WAVEfmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, RATE, true); view.setUint32(28, RATE * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true); word(36, "data"); view.setUint32(40, length * 2, true);
+  let at = 44;
+  for (const part of parts) for (const x of part) { view.setInt16(at, Math.max(-1, Math.min(1, x)) * 32767, true); at += 2; }
+  return new Blob([view], { type: "audio/wav" });
+}
+
+const tap = URL.createObjectURL(new Blob(["registerProcessor('tap', class extends AudioWorkletProcessor { process([input]) { if (input[0]) this.port.postMessage(input[0].slice()); return true; } })"], { type: "text/javascript" }));
+
+async function start(card) {
+  if (live || starting) return;
+  starting = true;
+  player.pause();
+  try {
+    // The same settings as the app, so the recording sounds like what Rightu gets.
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...($("mic").value && { deviceId: { exact: $("mic").value } }) } });
+    const context = new AudioContext({ sampleRate: RATE });
+    await context.audioWorklet.addModule(tap);
+    const node = new AudioWorkletNode(context, "tap");
+    const parts = [];
+    let peak = 0;
+    node.port.onmessage = ({ data }) => {
+      parts.push(data);
+      const loud = Math.max(...data.map(Math.abs));
+      peak = Math.max(peak, loud);
+      card.bar.style.width = `${Math.min(100, loud * 180)}%`;
+      card.state.textContent = `Recording, ${(parts.length * 128 / RATE).toFixed(0)} s`;
+    };
+    context.createMediaStreamSource(stream).connect(node);
+    live = { card, stream, context, parts, peak: () => peak };
+    card.root.classList.add("live"); card.state.className = "state"; card.meter.hidden = false; card.go.textContent = "Stop";
+    void microphones();
+  } catch (error) {
+    card.state.className = "state bad";
+    card.state.textContent = error.name === "NotAllowedError" ? "The browser did not allow the microphone. Allow it for this page and try again." : `The microphone did not start: ${error.message}`;
+  } finally { starting = false; }
+}
+
+async function stop() {
+  const { card, stream, context, parts, peak } = live;
+  live = null;
+  player.pause();
+  stream.getTracks().forEach((track) => track.stop());
+  await context.close();
+  card.root.classList.remove("live"); card.meter.hidden = true;
+  if (parts.length * 128 < RATE * 0.4) { card.state.className = "state bad"; card.state.textContent = "That was too short. Try again."; draw(card); return; }
+  const answer = await fetch(`/take/${card.item.id}`, { method: "PUT", headers: { "x-rightu": "record" }, body: wav(parts) }).catch(() => null);
+  if (!answer?.ok) { card.state.className = "state bad"; card.state.textContent = "It could not be saved. Is the recorder still running in the terminal?"; draw(card); return; }
+  done.add(card.item.id);
+  card.state.className = "state ok";
+  card.state.textContent = `Saved, ${(parts.length * 128 / RATE).toFixed(1)} s${peak() < 0.02 && !["silence"].includes(card.item.id) ? ". It is very quiet, so check the microphone." : ""}`;
+  draw(card);
+  const next = cards.findIndex((other, i) => i > now && !done.has(other.item.id));
+  if (next > 0) focus(next, true);
+}
+
+const player = new Audio();
+function focus(i, scroll = false) {
+  cards[now]?.root.classList.remove("now");
+  now = i; cards[i].root.classList.add("now");
+  if (scroll) cards[i].root.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+function draw(card) {
+  const has = done.has(card.item.id);
+  card.go.textContent = has ? "Record again" : "Record";
+  card.play.hidden = card.drop.hidden = !has;
+  if (has && !card.state.textContent) { card.state.className = "state ok"; card.state.textContent = "Saved"; }
+  $("count").textContent = `${done.size} of ${cards.length} saved`;
+}
+async function microphones() {
+  const list = (await navigator.mediaDevices.enumerateDevices()).filter((device) => device.kind === "audioinput" && device.label && device.deviceId !== "default");
+  const chosen = $("mic").value;
+  $("mic").replaceChildren(new Option("Default", ""), ...list.map((device) => new Option(device.label, device.deviceId)));
+  $("mic").value = chosen;
+}
+function voice() {
+  const words = new SpeechSynthesisUtterance("The tests are done. Forty one of forty three pass. The two that fail were already failing before this change, and Safari was not tested, so that is still open.");
+  words.lang = "en-IN"; speechSynthesis.cancel(); speechSynthesis.speak(words);
+}
+
+for (const group of scenarios) {
+  $("list").append(make("h2", "", group.group));
+  for (const item of group.items) {
+    const card = { item, root: make("section", "item"), go: make("button", "go", "Record"), play: make("button", "", "Play"), drop: make("button", "", "Delete"), state: make("div", "state"), meter: make("div", "meter"), bar: make("i") };
+    const words = make("div");
+    words.append(make("div", "", item.do));
+    if (item.like) { const like = make("div", "like"); like.append(item.read ? "Read: " : "Like: ", make("b", "", item.like)); words.append(like); }
+    const acts = make("div", "acts");
+    if (item.echo) { const say = make("button", "", "Play voice"); say.onclick = voice; acts.append(say); }
+    acts.append(card.play, card.drop, card.go);
+    card.meter.append(card.bar); card.meter.hidden = true;
+    const foot = make("div"); foot.style.gridColumn = "1 / -1"; foot.append(card.state, card.meter);
+    card.root.append(words, acts, foot);
+    const index = cards.push(card) - 1;
+    card.go.onclick = () => { if (live) return void (live.card === card && stop()); focus(index); void start(card); };
+    card.play.onclick = () => { player.src = `/take/${item.id}?${Date.now()}`; void player.play(); };
+    card.drop.onclick = async () => { await fetch(`/take/${item.id}`, { method: "DELETE", headers: { "x-rightu": "record" } }); done.delete(item.id); card.state.textContent = ""; draw(card); };
+    $("list").append(card.root);
+  }
+}
+cards.forEach(draw);
+focus(Math.max(0, cards.findIndex((card) => !done.has(card.item.id))));
+void microphones();
+$("mic").onpointerdown = () => void microphones();
+addEventListener("keydown", (event) => {
+  if (event.code !== "Space" || event.repeat || event.target.closest("select")) return;
+  event.preventDefault(); document.activeElement?.blur?.();
+  live ? void stop() : void start(cards[now]);
+});
+</script>
+</html>

@@ -1,0 +1,39 @@
+[
+  { "group": "Short commands", "items": [
+    { "id": "yes", "do": "Say yes, the way you would to a friend.", "like": "Yeah, go ahead.", "want": { "allow": "yes" } },
+    { "id": "no", "do": "Say no.", "like": "No, don't do that.", "want": { "allow": "no" } },
+    { "id": "stop", "do": "Make it stop, a little urgent.", "like": "Stop, stop.", "want": { "kind": "stop" } },
+    { "id": "pick", "do": "Pick the second of three options.", "like": "The second one.", "want": {} },
+    { "id": "repeat", "do": "Ask it to say that again.", "like": "Sorry, what was that?", "want": { "kind": "repeat" } }
+  ] },
+  { "group": "Giving work", "items": [
+    { "id": "task-short", "do": "Give one small coding task.", "like": "Add a dark mode button to the header.", "want": { "kind": "new_task", "task": true } },
+    { "id": "task-long", "do": "Explain a bigger task for 20 to 30 seconds, thinking as you go. Pause and correct yourself like you normally do.", "like": "So the login page, uh, when I open it on the phone the button goes below the keyboard...", "want": { "task": true } },
+    { "id": "task-words", "do": "Read this out. It has names and numbers in it.", "like": "In package dot json, change the port from 3000 to 8080, then run npm test and check the auth middleware.", "want": { "task": true }, "read": true },
+    { "id": "two-orders", "do": "Give two orders for two different projects in one go.", "like": "Tell the shop one to fix the search, and in the blog add an RSS feed.", "want": { "orders": true } },
+    { "id": "pause", "do": "Start a sentence, wait two seconds in the middle, then finish it.", "like": "Can you check why... the build is failing?", "want": { "task": true } }
+  ] },
+  { "group": "Threads and settings", "items": [
+    { "id": "ask-thread", "do": "Ask what a named thread did last.", "like": "What did the payments thread do last?", "want": { "kind": "question" } },
+    { "id": "status", "do": "Ask how everything is going.", "like": "Where do we stand right now?", "want": { "kind": "status" } },
+    { "id": "empty-thread", "do": "Ask for a new thread in a folder, and nothing else.", "like": "Open a new thread in the home folder.", "want": { "kind": "new_task", "task": false } },
+    { "id": "model", "do": "Ask for a new thread with a certain model and effort, and give it a task.", "like": "Start a new thread with DeepSeek Flash on high, and ask it how much storage is left.", "want": { "model": true, "task": true } },
+    { "id": "effort", "do": "Only change the effort.", "like": "Change the variant to high.", "want": { "model": true, "task": false } },
+    { "id": "wrong-thread", "do": "Say it went to the wrong thread, and where it should go.", "like": "No, not there. I meant the login thread.", "want": {} }
+  ] },
+  { "group": "Your languages", "items": [
+    { "id": "hinglish", "do": "Give a task mixing Hindi and English, or Telugu, Tamil or whatever you speak at home.", "like": "Login page पे Google sign in add करो।", "want": { "task": true } },
+    { "id": "hindi", "do": "Say a whole sentence with no English in it.", "like": "अभी क्या चल रहा है?", "want": {} }
+  ] },
+  { "group": "Not for Rightu", "items": [
+    { "id": "friend", "do": "Talk to someone in the room for 10 seconds, about anything.", "like": "Bro, are we getting lunch or what?", "want": { "ignore": true } },
+    { "id": "thinking", "do": "Think aloud while you look at some code.", "like": "Hmm, why is this null here... okay wait.", "want": { "ignore": true } },
+    { "id": "video", "do": "Play a video or a song near the microphone for 10 seconds. Don't talk.", "like": "", "want": { "ignore": true } },
+    { "id": "silence", "do": "Stay quiet for 10 seconds. Type a bit if you like.", "like": "", "want": { "ignore": true } }
+  ] },
+  { "group": "Harder sound", "items": [
+    { "id": "far", "do": "Give a short task from a step or two away.", "like": "Run the tests and tell me what fails.", "want": { "task": true } },
+    { "id": "noise", "do": "Give a short task with a fan, music or other people talking.", "like": "Run the tests and tell me what fails.", "want": { "task": true } },
+    { "id": "echo", "do": "Without earphones: press the play button on this card, then say stop over the voice.", "like": "Stop.", "want": { "kind": "stop" }, "echo": true }
+  ] }
+]

@@ -1,0 +1,140 @@
+// Checks on the words themselves. A model is good at what somebody means, but it should not decide
+// alone when a mistake stops work, allows too much or sends something to the wrong place.
+import type { Control } from "./director.ts";
+import { romanize } from "./romanize.ts";
+
+const word = (list: string) => new RegExp(`(?<![\\p{L}\\p{M}])(?:${list})(?![\\p{L}\\p{M}])`, "iu");
+
+/** Its name, also the ways speech recognition writes it. */
+export const NAME = /^\W*(?:hey|hi|ok|okay|ओके|हे|अरे)?\W*(?:right ?(?:u|tu|to|too|two|you)|raitu|ritu|राइटू|राइट ?(?:टू|तू|यू)|राईटू)(?![\p{L}\p{M}])/iu;
+
+/** What was said, without calling Rightu first. */
+export function withoutName(text: string): string {
+  const rest = text.replace(NAME, "").replace(/^[\s,.!?:;-]+/, "");
+  return /[\p{L}\p{N}]/u.test(rest) ? rest : text;
+}
+
+const THREAD = "thread|threads|session|chat|conversation|थ्रेड|त्रेड";
+/** Asking for a new thread. "A new page" or "the new Sonnet" is not that. */
+const NEW_THREAD = new RegExp(`(?<!(?:the|that|this|my)\\s)(?<![\\p{L}\\p{M}])(?:new|another|separate|fresh|brand-?new|naya|nayi|naye|नया|नयी|नई|नए|नये|अलग|नवीन|नवा|नवी|புது|புதிய|కొత్త|ಹೊಸ|নতুন)\\s+(?:[\\p{L}\\p{M}\\p{N}.-]+\\s+){0,2}(?:${THREAD}|one)(?![\\p{L}\\p{M}])`, "iu");
+export const saysNew = (text: string): boolean => NEW_THREAD.test(text);
+
+/** The thread itself, and not something in the user's software. */
+const IT = `(?:it|this|that|them)(?=[\\s.,!?]*$|[.,!?])|(?:this|that|the|my) (?:\\S+ ){0,5}(?:${THREAD}|one)`;
+const CONTROL_WORDS: Record<Control, RegExp> = {
+  archive: word(`(?:archive|hide|put away) (?:${IT})|put (?:it|this|that|them) away|(?:archive|आर्काइव) (?:कर\\S*|kar\\S*)|^archive[.!]?$`),
+  unarchive: word("unarchive|undo|restore|bring (?:\\S+ ){0,6}back|वापस"),
+  rename: word("rename|(?:call|name) (?:it|this|that)|(?:new )?(?:name|title)|नाम|naam"),
+  compact: word(`(?:compact|shorten) (?:${IT})|(?:free up|make (?:some |more )?room)|compact (?:कर\\S*|kar\\S*)|^compact[.!]?$`),
+  plan: word("plan|planning|प्लान"),
+  build: word("(?:leave|exit|out of|stop|end|turn off|no more) (?:the )?plan\\w*|plan mode (?:off|बंद)|build mode|can make changes|start making changes|go ahead and (?:implement|build|do) (?:it|that)"),
+  forget: word("forget|take (?:it|that|this) back|cancel|drop|unsend|(?:don't|do not) send|भूल|मत भेज\\S*"),
+  changes: word("files?|lines?|diff"),
+  other: word("fork|pin|unpin|snooze|share|fast mode|full access|access mode|permission mode"),
+};
+/** Whether the words really name this control. "Stop" alone never archives anything. */
+export const namesControl = (control: Control, text: string): boolean => CONTROL_WORDS[control].test(text);
+
+/** Allowing more than this one time has to be said in so many words. */
+const FOR_ALL = word("always|every ?time|from now on|(?:don't|do not|stop) ask\\w*|(?:whole|entire|rest of (?:the|this)) (?:thread|session|run|chat)|(?:this|the) (?:thread|session|run)|all (?:the |of the )?(?:access|permissions?)|(?:everything|anything|whatever) (?:that )?it asks\\w*|हमेशा|हर बार|पूरे thread");
+/** Settings of a thread that can't be changed by voice yet. */
+export const unsupported = (text: string): boolean => word(`fast mode|full access|access mode|permission mode|(?:delete|remove) (?:this|that|the) (?:\\S+ ){0,4}(?:${THREAD})`).test(text);
+export const undoes = (text: string): boolean => word("undo|revert|roll ?back").test(text);
+export const bringsBack = (text: string): boolean => word("bring (?:\\S+ ){0,6}back|unarchive|वापस (?:ला\\S*|कर\\S*)").test(text);
+
+export const allowsAll = (text: string): boolean => FOR_ALL.test(text);
+
+export const saysNow = (text: string): boolean => word("right now|right away|now|immediately|straight away|urgent\\w*|while (?:you're|you are|it's|it is) at it|before you (?:go on|continue|finish)|अभी|तुरंत|abhi").test(text);
+
+/** "Yes, and also run the linter" has work after the yes. */
+export const addsMore = (text: string): boolean => word("and also|also|and then|but|और|लेकिन|aur|lekin").test(text) && text.trim().split(/\s+/).length > 4;
+
+export const lets = (text: string): boolean => word("never ?mind|default|usual|same (?:one|model)|whatever|any(?:thing)?|doesn't matter|छोड़ो|रहने दो|chhodo|rehne do").test(text);
+
+const VAGUE = new Set("the that this my same current last latest previous new other another next first second third right wrong whole entire open opencode code t3 one old only a an every each any which".split(" "));
+/** "The worker thread" and "the user session" are things in somebody's code. */
+const IN_CODE = new Set("worker main ui gui background render kernel event io network audio system os python java user browser http tcp chat delete archive rename close pin".split(" "));
+/** The name in "the search index thread", when somebody names a thread. Not "the same thread" or "the OpenCode thread". */
+export function threadNamed(text: string): string | null {
+  const plain = romanize(text).toLowerCase();
+  const found =
+    /(?:^|\s)(?:the|that|my|in|to)\s+((?:[\p{L}\p{N}'.-]+\s+){1,5}?)(?:thread|session|chat)(?![\p{L}])(?!\s+(?:button|variable|pool|count|id|timeout|safe|safety|name|list|page|menu|token|cookie|storage)\b)/iu.exec(plain) ??
+    // "Go with the wave one" picks something. "Ask the wave one" and "in the wave one, …" name a thread.
+    /(?:^|\s)(?:ask|tell|stop|kill|pause|archive|rename|open)\s+(?:the|that|my)\s+((?:[\p{L}\p{N}'.-]+\s+){1,4}?)one(?![\p{L}])/iu.exec(plain) ??
+    /^\W*(?:in|for|on)\s+(?:the|that|my)\s+((?:[\p{L}\p{N}'.-]+\s+){1,4}?)one\s*,/iu.exec(plain) ??
+    /((?:[\p{L}\p{N}.-]+\s+){1,3})(?:wale|wala|wali|vale|vala|vali)\s+(?:thread|session|chat|ko|mein|me|se)/iu.exec(plain);
+  const words = (found?.[1] ?? "").split(/\s+/).filter((part) => part && !VAGUE.has(part) && !/^(?:in|to|of|for|on|with|ask|tell|and)$/.test(part));
+  return words.length && !words.some((one) => IN_CODE.has(one)) ? words.join(" ") : null;
+}
+
+/** "This one", as the answer to "which thread?". */
+export const meansHere = (text: string): boolean => text.trim().split(/\s+/).length <= 6 && word("this|this one|here|current|the one we're in|yes|yeah|yep|इसी|यही|यहीं|हाँ|हां|isi|yahi|haan").test(text);
+
+/** The folder in "in the Downloads folder". Not the one in "but not in the shop folder". */
+export function folderNamed(text: string): string | null {
+  const found = [...text.matchAll(/(\bnot\s+)?(?:\b(?:in|inside|under|to|the|my|a|uh|um)\s+)+([\p{L}\p{N}_.-]+(?:\s+[\p{L}\p{N}_.-]+)?)\s+(?:folder|directory|फोल्डर)/giu)];
+  const names = found.filter(([, not]) => !not).map(([, , name]) => name!.replace(/^(?:(?:in|inside|under|to|the|my|a|uh|um)\s+)+/i, ""));
+  return names.findLast((name) => !/^(?:local|this|that|same|current|project|right|new|other|another|any|which|it|its)$/i.test(name)) ?? null;
+}
+
+const LEVELS = new Set("low medium high xhigh max maximum minimal".split(" "));
+const AROUND = new Set("change set switch put turn variant effort reasoning thinking level".split(" "));
+const FILLER = new Set("then can could would you the a an uh um it its this that to from just on in of for at with extra x please now okay ok and i want make normal back only so be up down thread session one instead iska isko uska usko iski uski isaka isako usaka usako isaki usaki is ise ko pe par pr me mein ka ki ke kar karo kardo do de dena kijiye wala wale".split(" "));
+
+/** "Make it extra high": nothing but an effort and the small words around it. `known` are the words of the thread, project and app it is for. */
+export function onlyAnEffort(text: string, known: string[] = []): boolean {
+  // Long and short vowels are written in several ways.
+  const split = (line: string) => (romanize(line).toLowerCase().match(/[\p{L}]+/gu) ?? []).map((one) => one.replace(/aa/g, "a").replace(/ee/g, "i"));
+  const names = new Set([...known.flatMap(split), "open", "code", "opencode", "t"]);
+  const words = split(withoutName(text));
+  return words.length < 20 && words.some((one) => LEVELS.has(one)) && words.some((one) => AROUND.has(one)) && words.every((one) => LEVELS.has(one) || AROUND.has(one) || FILLER.has(one) || names.has(one));
+}
+
+/** "Change the docs thread to Sonnet": one clause that only sets something. */
+export function onlySets(text: string): boolean {
+  const said = withoutName(text).replace(/^(?:(?:okay|ok|now|then|so|can you|could you|please|just|uh|um|i want you to)[\s,]+)*/i, "");
+  return /^(?:change|switch|set|use|put|move|make)\b[^,;]*$/i.test(said) && !/\b(?:and|then|so that|while)\b/i.test(said) && !/\bto (?:fix|run|check|write|add|find|make|build|test|review|look|do|read|update|create|clean|remove|refactor|finish)\b/i.test(said);
+}
+
+const AGAIN = word("again|retry|rerun|once more|फिर से|दोबारा|phir se|dobara");
+/** "…and ask it to…" always carries work, however much is said about opening the thread. */
+const ASKS_IT = /\b(?:ask|tell|get|have) (?:it|them|that one) (?:to |if |whether |how |what |why |which |where |about )|(?:बोलो|बोल दो|पूछो|कहो|bolo|pucho|poocho|kaho)\s+(?:कि|ki)\s+\S+/iu;
+export const carriesWork = (text: string): boolean => AGAIN.test(text) || ASKS_IT.test(text);
+
+/** "Actually on the media thing" only says where. */
+export const JUST_WHERE = /^(?:(?:actually|okay|ok|now|and|so|then|also)\s+)*(?:on|in|for|about|with|(?:going )?back to)\s+(?:\S+\s*){1,5}$/iu;
+
+/**
+ * "Kill the old server" is work, and "kill it" stops the agent. `titles` are the names of threads.
+ * A bare stop never gets here as work.
+ */
+export function stopsSomethingElse(text: string, titles: string[]): boolean {
+  const what = /^\W*(?:(?:please|okay|ok|just|now|and|then|so|can you|could you|uh|um)[\s,]+)*(?:stop|kill|cancel|drop|end)\s+(.+)$/is.exec(withoutName(text))?.[1]?.toLowerCase();
+  if (!what || /^(?:it|this|that|them|everything|all|both|now|there|here|please|right|stop|working|running|talking|speaking|reading|what|whatever|immediately|for now)\b/.test(what)) return false;
+  if (new RegExp(`(?<![\\p{L}])(?:${THREAD}|one|ones|agents?|tasks?|run|job|work)(?![\\p{L}])`, "iu").test(what)) return false;
+  const names = new Set(titles.flatMap((title) => romanize(title).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []));
+  const said = (what.match(/[\p{L}\p{N}]{3,}/gu) ?? []).filter((one) => !["the", "and", "that", "with", "from"].includes(one));
+  // "Stop dark mode" is the dark mode thread. "Stop the dev server and start it again" says more than a name.
+  return !(said.length > 0 && said.length <= 4 && said.some((one) => names.has(one)));
+}
+
+/** Without the name of a model, a level counts only next to one of these. "Font size to medium" is work. */
+export const aboutEffort = (text: string): boolean => word("effort|variant|reasoning|think\\w*|harder").test(text);
+export const saysLevel = (text: string): boolean => text.trim().split(/\s+/).length <= 7 && word("low|medium|high|max|maximum").test(text);
+export const namesBrand = (text: string): boolean => word("opus|sonnet|haiku|fable|claude|gpt|codex|luna|deep ?seek|glm|kimi|gemini|helium|qwen|llama|grok|mistral|nemotron|minimax").test(text);
+
+/** "Do the same in the payments thread", or "and the login one too". */
+export function sameAgain(text: string): boolean {
+  const said = text.trim();
+  return (
+    (said.split(/\s+/).length <= 10 && /\b(?:do|run|same) (?:the |that )?(?:same|too|there)\b|\bthe same\b/i.test(said) && !/\bthe same (?:thread|file|page|way)\b/i.test(said)) ||
+    /^(?:and\s+)?(?:(?:in|for|on)\s+)?(?:the|that)\s+(?:[\p{L}\p{N}-]+\s+){1,4}(?:too|as well)\W*$/iu.test(said) ||
+    /(?:वाले|वाली|wale|wali)\s+(?:thread\s+)?(?:में|को|mein|me|ko)\s+(?:भी|bhi)\W*$/iu.test(said)
+  );
+}
+
+/** "Rename it to useAuth" is about a name in the code. */
+export const namesCode = (text: string): boolean => /\b(?:[a-z]+[A-Z]\w*|\w+[._/]\w+)\b/.test(text);
+
+/** Really asks to open a thread, when no work is given. */
+export const opensThread = (text: string): boolean => saysNew(text) || folderNamed(text) !== null || /\b(?:open|start|create)\b[^.]*\b(?:thread|session|chat|one|it)\b|खोल|\bkhol/iu.test(text);

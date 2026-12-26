@@ -50,7 +50,7 @@ await Promise.all([0, 1, 2, 3].map(async (lane) => {
   for (let i = lane; i < CASES.length; i += 4) {
     const [to, text, want, never] = CASES[i]!;
     const since = Date.now();
-    const written = await director.instruction(text, [], ["all_prompts.jsonl", "swww", "media-toggle.sh"], to, model).catch((error) => `FAILED ${error}`);
+    const written = await director.instruction(text, [], ["all_prompts.jsonl", "swww", "media-toggle.sh"], to, false, undefined, model).catch((error) => `FAILED ${error}`);
     times.push(Date.now() - since);
     const ok = want.every((part) => part.test(written)) && !never.test(written);
     if (ok) right++;

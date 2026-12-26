@@ -1,5 +1,7 @@
 // The shapes every part of Rightu shares. Connectors turn each agent's own protocol into these.
 
+import type { Model, Use } from "./models.ts";
+
 export type AgentName = "t3code" | "opencode";
 
 export type ThreadStatus = "idle" | "running" | "waiting" | "finished" | "failed" | "stopped";
@@ -49,6 +51,13 @@ export interface Message {
   text: string;
 }
 
+/** Files that differ from the last commit, or that the thread changed, depending on the app. */
+export interface Changes {
+  files: string[];
+  added: number;
+  removed: number;
+}
+
 export type Answers = Record<string, string[]>;
 
 export interface ConnectorEvents {
@@ -72,18 +81,41 @@ export interface Connector {
   connect(): Promise<void>;
   close(): void;
   projects(): Project[];
-  /** Starts a new thread with approvals turned on. Resolves with its id. */
-  start(input: { projectId: string; title: string; text: string }): Promise<string>;
-  /** Adds a message. If the agent is busy, it runs after the current work. */
-  send(threadId: string, text: string): Promise<void>;
+  /** New threads can start in any folder. Its path is then the project id. */
+  readonly anyFolder?: boolean;
+  /** Adds a folder as a project, for apps that only work in projects. */
+  addProject?(name: string, path: string): Promise<Project>;
+  /** Starts a new thread with approvals turned on. Without a text it stays empty. Resolves with its id. */
+  start(input: { projectId: string; title: string; text: string | null; use?: Use; plan?: boolean }): Promise<string>;
+  /** The models that can be used, and what this thread uses. For a new thread, `threadId` is null and it is the default. */
+  models?(threadId: string | null, projectId: string): Promise<{ list: Model[]; now: Use | null }>;
+  /** Changes the model from the next message on. */
+  useModel?(threadId: string, use: Use): Promise<void>;
+  /** Adds a message. If the agent is busy, it runs after the current work, or with `now` it is taken into account right away. */
+  send(threadId: string, text: string, how?: { use?: Use; now?: boolean }): Promise<void>;
   /** Stops the current work and starts again with this message. */
-  redirect(threadId: string, text: string): Promise<void>;
+  redirect(threadId: string, text: string, how?: { use?: Use }): Promise<void>;
   /** Stops the current work. */
   stop(threadId: string): Promise<void>;
-  approve(threadId: string, pendingId: string, allow: boolean): Promise<void>;
+  /** `forThread` also allows the same kind of thing later in this thread. False when the app can't, and it was allowed once. */
+  approve(threadId: string, pendingId: string, allow: boolean, forThread?: boolean): Promise<boolean | void>;
   answer(threadId: string, pendingId: string, answers: Answers): Promise<void>;
   /** The latest complete reply, looked up when the live feed does not carry it. */
   lastReply(threadId: string): Promise<string | null>;
   /** What was written in the thread most recently, oldest first. */
   messages(threadId: string, limit: number): Promise<Message[]>;
+
+  /** Looks for threads that were not listed, because they are old. Those it finds are sent as events. */
+  find?(name: string): Promise<void>;
+
+  // What can be done to the thread itself. An app leaves out what it can't do.
+  archive?(threadId: string, away: boolean): Promise<void>;
+  rename?(threadId: string, title: string): Promise<void>;
+  /** Shortens a long conversation, so that the agent has room again. */
+  compact?(threadId: string): Promise<void>;
+  /** With plan mode on, the agent plans and changes nothing. */
+  planMode?(threadId: string, on: boolean): Promise<void>;
+  /** Takes back the last message that is still waiting to be sent. False when there is none. */
+  forgetLast?(threadId: string): Promise<boolean>;
+  changes?(threadId: string): Promise<Changes>;
 }

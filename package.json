@@ -12,6 +12,7 @@
     "node": ">=22.18"
   },
   "scripts": {
+    "record": "node tools/record/server.mjs",
     "build": "node build.mjs",
     "start": "node build.mjs && electron .",
     "check": "tsc --noEmit",

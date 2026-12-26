@@ -123,5 +123,15 @@ Tried with a real microphone and the T3 Code used for daily work.
 | 09:36 | Gemma 4 now writes the instructions, with DeepSeek as the backup when it is slow. 105B still does the talking | 28 of 28 in the last four runs, about 0.26 s |
 | 09:36 | Numbers in English sentences were read in Hindi | The voice was always set to Hindi. Each sentence now has its own language |
 | 09:36 | Six voices to choose from in the settings | Tried in a separate copy of the app. 96 tests |
+| 09:38 | Fourth try by a person | A new OpenCode thread failed with "Variant unavailable". "Change the variant to high" was sent to the agent as work. "Open a new thread in the home folder" was sent to another project as work |
+| 09:47 | Traced all three | OpenCode's default agent asks for "xhigh", which its model does not have. Models, efforts and empty threads could not be controlled at all |
+| 09:54 | A page to record test sentences with one's own voice | `npm run record`, 25 scenarios. The recordings stay on the computer |
+| 09:57 | Separate copies of both apps, with the same wrong default | The error was reproduced |
+| 09:58 | Claude Opus listed everything both apps can do, and read the new code | 15 faults found and fixed. The list is in `docs/controls.md` |
+| 10:07 | Model, effort, empty threads, home folder, plan mode, archive, rename, compact, taking back a message and changed files work by voice | 31 of 31 sentences understood. All steps pass on both copies. 103 tests |
+| 10:13 | Claude Opus checked everything again, against the list of requests | Not ready. 16 findings. The worst: "stop" could archive a thread, and a plain yes could allow a whole thread |
+| 10:22 | All 16 worked on. Stop, archive, allowing everything and naming a thread now also need the right words | One of the user's own sentences broke on the way. It is a fixed test now |
+| 10:27 | The same reviewer checked again | 16 fixed or nearly fixed. 4 new mistakes that had to be fixed first, among them "kill the old server" stopping the agent. 9 smaller ones |
+| 10:31 | Those 13 worked on as well | 76 risky sentences, 119 tests, all steps on both copies |
 
 Simulated users type their words, so this does not test hearing. The agents they talk about are played by a model and are less reliable than real ones.

@@ -30,5 +30,20 @@ const lines = await Promise.all(
     return `${ok ? "ok   " : "WRONG"} ${text}\n      -> ${written}`;
   }),
 );
-console.log(`${lines.join("\n")}\n${right} of ${CASES.length} right`);
+/** First messages of new threads. Where they open and with which model must not be in them. */
+const NEW: [string, { app: string; project: string }, boolean, RegExp, RegExp][] = [
+  ["Alright, in the OpenCode, can you start a new thread and ask it to say the current free storage in this laptop?", { app: "OpenCode", project: "shop" }, false, /storage/i, /opencode|thread|\bask\b/i],
+  ["Open a new thread in OpenCode with GLM 5.3 on high and ask it how much storage is left.", { app: "OpenCode", project: "shop" }, true, /storage/i, /opencode|thread|glm|high/i],
+  ["T3 code में नया thread खोलो, sonnet use करो, और login page ठीक करो", { app: "T3 Code", project: "shop" }, true, /login/i, /t3|thread|sonnet/i],
+  ["In vicious, start a fresh one and change the log level to info.", { app: "T3 Code", project: "vicious" }, false, /log level.*info/i, /vicious|fresh|t3/i],
+  ["New thread in the home folder. Find the ten biggest files in Downloads.", { app: "T3 Code", project: "the home folder" }, false, /downloads/i, /thread|home folder/i],
+  ["Start a new thread in the rightu project and write how to install OpenCode in the README.", { app: "T3 Code", project: "rightu" }, false, /opencode/i, /new thread|t3/i],
+];
+lines.push(...(await Promise.all(NEW.map(async ([text, where, saysModel, want, never]) => {
+  const [written, title] = await Promise.all([director.instruction(text, past, [], undefined, saysModel, where), director.title(text)]);
+  const ok = want.test(written) && !never.test(written) && !/thread|glm|sonnet/i.test(title);
+  if (ok) right++;
+  return `${ok ? "ok   " : "WRONG"} ${text}\n      -> ${written}   [${title}]`;
+}))));
+console.log(`${lines.join("\n")}\n${right} of ${CASES.length + NEW.length} right`);
 process.exit(0);

@@ -2,6 +2,8 @@
 // It only decides and writes. Rightu (rightu.ts) does the acting.
 import { ENGLISH, languageFor, type Language, type Style } from "./languages.ts";
 import { romanize } from "./romanize.ts";
+import { aboutEffort, allowsAll, carriesWork, JUST_WHERE, namesBrand, namesCode, namesControl, onlyAnEffort, onlySets, saysNow, stopsSomethingElse, threadNamed, undoes, unsupported } from "./words.ts";
+import { likelyModels, off, type Model, type Use } from "./models.ts";
 import type { ChatMessage, PrismAnswer, PrismQuestion, SarvamApi } from "./sarvam/api.ts";
 import type { AgentName, Message, Pending, Project, Question, Thread } from "./types.ts";
 
@@ -35,7 +37,19 @@ export interface Decision {
   /** The last order went to the wrong thread. This is where it should go, or null if that isn't clear. */
   moveTo: { thread: Thread | null } | null;
   project: Project | null;
+  /** A folder was named, and there is none like that. */
+  noFolder?: boolean;
   agent: AgentName | null;
+  /** They say what work to do or what to ask, and not only where or with which model. */
+  task: boolean;
+  /** They talk about which model a thread uses, or how hard it thinks. */
+  model: boolean;
+  /** Something to do to the thread itself, such as archiving it. */
+  control: Control | null;
+  /** A working agent should take this into account right away, and not after its current work. */
+  now: boolean;
+  /** Only for approvals: they allow this kind of thing for the rest of the thread. */
+  forThread: boolean;
   /** They mean every running thread, as in "stop everything". */
   all: boolean;
   /** They ask about more than one thread. */
@@ -61,6 +75,21 @@ export interface Decision {
   complete: number;
 }
 
+export type Control = "archive" | "unarchive" | "rename" | "compact" | "plan" | "build" | "forget" | "changes" | "other";
+
+const CONTROLS: Record<Control | "none", string> = {
+  none: "None of these. Work for the agent, a question about it, or something about files, code, data or settings in the user's software",
+  archive: "Archive, close, hide or put away the thread or session itself",
+  unarchive: "Bring back a thread that was archived, or undo the archiving that the assistant just reported",
+  rename: "Give the thread or session itself another name or title",
+  compact: "Compact or shorten the thread's conversation, to free up its context",
+  plan: "Switch the agent to plan mode: it should only plan and change nothing yet",
+  build: "Leave plan mode: the agent may make changes again",
+  forget: "Take back the last message that was queued for the agent and has not started yet",
+  changes: "Hear which files changed, or how many lines were added and removed",
+  other: "Fork, pin, snooze or share the thread itself, or switch its fast mode or its permission or access mode",
+};
+
 const KINDS: Record<Exclude<Kind, "approval" | "answer">, string> = {
   new_task: "Asks for coding work that has nothing to do with the current thread's title, or asks for a new thread. They may also say how to do it, such as to ask them something first",
   follow_up: "Asks for more work on the same thing a thread is about, or wants an instruction passed on to a thread, without saying the agent is doing it wrong",
@@ -73,6 +102,12 @@ const KINDS: Record<Exclude<Kind, "approval" | "answer">, string> = {
   talk: "Small talk, thanks, thinking aloud, saying to leave something for later, or words not meant for the agent",
 };
 
+const ABOUT: Record<string, string> = {
+  setting: "Only about the coding agent's own model, effort, variant or level: choosing it, changing it to something such as high or extra high, or asking which one is used. No other work",
+  open: "Only opens a thread or says where: a new thread, a folder, a project, an app. No work for it, also when a model or effort is named for the new thread",
+  work: "Work or a question for an agent, or an answer to it. Also work on software that has its own levels, models, volumes or settings, and docs about them",
+  work_setting: "Work or a question for an agent, and also which model or effort the agent should use for it",
+};
 const WHO: Record<string, string> = {
   assistant: "The voice assistant: a request, question or answer that an assistant for coding agents can act on, spoken directly to it",
   person: "Someone else: a colleague, a friend, family, or people in a call or meeting. Talks about people, plans, tickets, calls, or uses a name, भाई, यार, dude",
@@ -80,6 +115,8 @@ const WHO: Record<string, string> = {
   media: "A video, podcast, film, song, advertisement or teacher that is explaining something",
 };
 
+const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
+const NO_MODEL = "- Leave out which AI model, effort, reasoning level or variant to use. That has been set already.";
 /** In 28 spoken requests, 105B often passed on "in the prompts thread in T3 Code" as part of the task. This one did not. */
 const WRITER = "gemma4";
 /** Nearly as good. It starts too when the first one is slow or not there, and the first answer counts. */
@@ -124,20 +161,19 @@ export function alike(text: string, names: string[]): string[] {
   const said = words.flatMap((_, i) => [1, 2, 3].map((size) => words.slice(i, i + size).join("")));
   return names.filter((name) => {
     const wanted = plain(name.replace(/\.\w{1,4}$/, "")) || plain(name);
-    return said.some((other) => distance(wanted, other) <= Math.max(wanted.length, other.length) * 0.5);
+    return said.some((other) => off(wanted, other) <= Math.max(wanted.length, other.length) * 0.5);
   });
 }
 
-/** How many letters have to change to get from one word to the other. */
-function distance(a: string, b: string): number {
-  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    const next = [i];
-    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
-    row = next;
-  }
-  return row[b.length]!;
+/** What the home folder is called among the projects. */
+/** Whether a sentence has any word from a thread's name, project or last words. Without one, picking that thread was a guess. */
+export function mentions(text: string, thread: Thread): boolean {
+  const words = (line: string) => (romanize(line).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => (word.length > 2 || /\d/.test(word)) && !COMMON.has(word) && !SMALL.has(word));
+  const said = words(text);
+  return words(`${thread.title} ${thread.projectName} ${thread.lastReply?.slice(0, 1500) ?? ""}`).some((word) => said.some((other) => word.startsWith(other) || other.startsWith(word)));
 }
+const SMALL = new Set("say says said now can could will would should have has had also just all any some then than but out one two more use using used get got let please hello okay yes only else nothing".split(" "));
+export const HOME = "the home folder";
 const COMMON = new Set("the and for with that this from into thread threads session project code open opencode ask tell run want make you your its was are did not there where what which last update".split(" "));
 
 export class Director {
@@ -192,9 +228,17 @@ export class Director {
     }
     if (heard.projects.length > 1) {
       const criteria: Record<string, string> = { none: "The user did not name a project" };
-      heard.projects.slice(0, 40).forEach((project, i) => (criteria[`p${i}`] = `The user named the project "${project.name}"`));
-      questions.project = { type: "choice", instructions: "Which project did the user name in user_said?", criteria };
+      heard.projects.slice(0, 40).forEach((project, i) => (criteria[`p${i}`] = project.name === HOME ? "The user named the home folder" : `The user named the project "${project.name}"`));
+      questions.project = { type: "choice", instructions: "In which project or folder does the user want this? Not one they say it should not be in. Choose none when they named none.", criteria };
     }
+    questions.control = { type: "choice", instructions: "Does the user want one of these done to a thread of a coding agent?", criteria: CONTROLS };
+    questions.own_thread = { type: "noul", instructions: "Is it the thread or chat with the coding agent itself that should be archived, renamed, compacted, switched or looked at, and not something the user's software has or does?" };
+    if (threads.some((thread) => thread.status === "running")) questions.now = { type: "noul", instructions: "Should the agent that is working take this into account right now, while it works, and not after it is done? Such as 'right now', 'while you're at it' or 'before you go on'." };
+    questions.about = { type: "choice", instructions: "What is in user_said?", criteria: ABOUT };
+    questions.work = { type: "noul", instructions: "Does the user give the agent work to do or a question to answer, even in a few words? Changing files, settings, configs or features is work. Opening a thread, naming a folder, an app or a thread, and choosing the agent's model or effort are not." };
+    questions.names_model = { type: "noul", instructions: "Does the user name an AI model (Opus, Sonnet, GPT, DeepSeek) that the coding agent itself should run on, or ask which one it runs on?" };
+    questions.sets_effort = { type: "noul", instructions: "Does the user set how hard the agent thinks: its effort, variant or level, such as low, medium, high, extra high or max? 'Change it to extra high' does." };
+    questions.own_software = { type: "noul", instructions: "Is the level, model or setting that the user talks about part of their own software, such as a feature, a config, a log level, a volume or its docs, and not a setting of the coding agent?" };
     questions.orders = { type: "noul", instructions: "Does the user give two or more separate orders that belong to different threads or projects?" };
     if (threads.length > 1) questions.several = { type: "noul", instructions: "Does the user ask about more than one thread at once, or about everything?" };
     if (heard.agents.length > 1) {
@@ -207,6 +251,7 @@ export class Director {
     }
     if (asked?.pending.kind === "approval") {
       questions.yes = { type: "noul", instructions: "Did the user clearly allow the agent to do this action now? They may also ask for something more." };
+      questions.for_thread = { type: "noul", instructions: "Does the user allow this for more than this one time: for the whole run, the whole thread, everything it asks, or from now on?" };
       questions.no = { type: "noul", instructions: "Did the user clearly refuse this action?" };
     }
     const question = asked?.question;
@@ -247,7 +292,28 @@ export class Director {
       return pick && pick.id !== "none" && pick.p > 0.6 ? (list[Number(pick.id.slice(1))] ?? null) : null;
     };
 
-    const kind = bestKind(answers.kind);
+    const about = choice("about")?.id ?? "work";
+    const control = choice("control");
+    const thread = named("thread", threads);
+    const onlyEffort = onlyAnEffort(heard.text, [thread?.title ?? "", ...heard.projects.map((project) => project.name)]);
+    const model = onlyEffort || (((chance("names_model") > 0.5 && (namesBrand(heard.text) || /model/i.test(heard.text) || !onlySets(heard.text))) || (chance("sets_effort") > 0.5 && (aboutEffort(heard.text) || namesBrand(heard.text)))) && chance("own_software") < 0.5) || (onlySets(heard.text) && namesBrand(heard.text) && chance("own_software") < 0.6);
+    const work = about.startsWith("work") && chance("work") > 0.25;
+    const task = onlyEffort ? false : carriesWork(heard.text) || (model ? work && !onlySets(heard.text) : about !== "open" || chance("work") > 0.5);
+    // A thread that was named but is not there. A model tends to take the current one instead.
+    const unknown = !thread && threadNamed(heard.text);
+    const isProject = unknown && heard.projects.some((project) => romanize(project.name).toLowerCase().includes(unknown) || unknown.includes(romanize(project.name).toLowerCase()));
+
+    let kind = bestKind(answers.kind);
+    // "Write a test for this too" can look like new work. A second thread is the worse mistake.
+    const more = answers.kind?.type === "choice" ? (answers.kind.probabilities.follow_up ?? 0) : 0;
+    if (focus && kind?.id === "new_task" && kind.p < 0.7 && more > 0.2) kind = { id: "follow_up", p: kind.p };
+    // "Undo the last change" is work. Nothing has to be running for it.
+    if (kind?.id === "stop" && undoes(heard.text)) kind = { id: "follow_up", p: Math.max(kind.p, 0.6) };
+    // "Kill the old server" is work for the agent, and not the end of it.
+    const elseStops = kind?.id === "stop" && stopsSomethingElse(heard.text, threads.map((one) => one.title));
+    if (elseStops) kind = { id: "follow_up", p: 0.6 };
+    // Clearly work, only not clear which kind.
+    if (kind && (kind.id === "talk" || kind.p < 0.5) && !asked && chance("work") > (kind.p < 0.5 ? 0.5 : 0.8) && !["question", "status", "stop"].includes(kind.id)) kind = { id: focus ? "follow_up" : "new_task", p: 0.5 };
     const { approval: _a, answer: _b, ...others } = answers.kind?.type === "choice" ? answers.kind.probabilities : {};
     const likely = answers.thread?.type === "choice" ? Object.entries(answers.thread.probabilities) : [];
     const agent = choice("agent");
@@ -256,8 +322,13 @@ export class Director {
     return {
       kind: (kind?.id ?? "talk") as Kind,
       sure: kind?.p ?? 0,
-      thread: named("thread", threads),
-      specific: chance("specific") > 0.7,
+      thread,
+      specific: chance("specific") > 0.7 || Boolean(unknown && !isProject),
+      task: task || elseStops,
+      model,
+      control: unsupported(heard.text) && chance("own_software") < 0.6 ? "other" : elseStops || (control?.id === "rename" && namesCode(heard.text)) ? null : control && control.id !== "none" && control.p > 0.5 && namesControl(control.id as Control, heard.text) && (chance("own_thread") > 0.5 || (control.id === "plan" && /plan mode/i.test(heard.text)) || control.id === "forget" || control.id === "changes") ? (control.id as Control) : null,
+      now: chance("now") > 0.6 && saysNow(heard.text),
+      forThread: chance("for_thread") > 0.7 && allowsAll(heard.text),
       moveTo: last && chance("moved") > 0.7 ? { thread: named("instead", elsewhere) } : null,
       project: named("project", heard.projects),
       agent: agent && agent.id !== "none" && agent.p > 0.6 ? (agent.id as AgentName) : null,
@@ -280,8 +351,8 @@ export class Director {
   }
 
   /** Turns speech into the written instruction the coding agent gets. */
-  async instruction(text: string, history: ChatMessage[], terms: string[], to?: Thread, model = WRITER): Promise<string> {
-    if (to) return this.#passOn(text, terms, to, model);
+  async instruction(text: string, history: ChatMessage[], terms: string[], to?: Thread, saysModel = false, where?: { app: string; project: string }, model = WRITER): Promise<string> {
+    if (to) return this.#passOn(text, terms, to, saysModel, model);
     const earlier = history.length && (await this.#pointsBack(text, history)) ? transcript(history.slice(-4)) : "";
     const written = await this.#writeWell(
       [
@@ -290,11 +361,14 @@ export class Director {
           content:
             "The user speaks English, an Indian language, or a mix. Translate what they said into one clear written instruction for a coding agent, in English only. " +
             "Keep every detail, name, number and limit they gave. Do not add steps, advice or details they did not say. " +
-            "Leave out words that only talk to the assistant, such as 'tell it to' or 'start a new thread'. " +
+            `The agent gets it as the first message of a new thread, which is being opened${where ? ` in ${where.project} in ${where.app}` : ""}. So leave out everything about opening that thread and where: 'start a new thread', 'tell it to', 'ask it', ${where ? `'in ${where.app}', 'in ${where.project}'` : "and the app, project or folder it is opened in"}. Names of apps and folders stay only when they are part of the work itself. ` +
+            (saysModel ? `${NO_MODEL} ` : "") +
             "The words come from speech recognition. If one was clearly a misheard name from this project, write the real name. " +
             `Names in this project that sound like something they said: ${alike(text, terms).join(", ") || "none"}. ` +
             "Output only the English instruction, with no quotes and no introduction. A question stays a question.\n" +
-            "Example: \"cart page पे coupon box add करो और checkout को मत छेड़ना\" becomes: Add a coupon box to the cart page. Do not touch checkout.",
+            "Example: \"cart page पे coupon box add करो और checkout को मत छेड़ना\" becomes: Add a coupon box to the cart page. Do not touch checkout.\n" +
+            "Example: \"in T3 code open a new thread and ask it to list the biggest folders here\" becomes: List the biggest folders here.\n" +
+            "Example: \"in the OpenCode can you start a new thread and ask it which tests are slow\" becomes: Which tests are slow?",
         },
         { role: "user", content: earlier ? `Already dealt with, only here to explain words like "it" and "that". Repeat nothing else from it:\n${earlier}\n\nTranslate only this:\n${text}\n\nThe agent has not seen the earlier part and won't know what "it", "that", "उसको" or "उसके" is. So name the thing in the instruction, for example "Move the search box to the top" and not "Move it to the top".` : text },
       ],
@@ -331,7 +405,7 @@ export class Director {
    * Writes a request the way the user would type it in that thread. Which thread it is for has been
    * settled by then, so nothing about that is passed on.
    */
-  async #passOn(text: string, terms: string[], to: Thread, model: string): Promise<string> {
+  async #passOn(text: string, terms: string[], to: Thread, saysModel: boolean, model: string): Promise<string> {
     // "Random." only means something next to what the agent just offered.
     const last = to.lastReply?.slice(-1500);
     const needsLast = last && (text.trim().split(/\s+/).length <= 6 || (await this.#pointsBack(text, [{ role: "assistant", content: last }])));
@@ -344,6 +418,7 @@ export class Director {
             `The thread is already open: "${to.title}", project ${to.projectName}, in ${label(to)}. The agent in it reads only your text.\n` +
             "- Write in English, as the developer talking to that agent. The agent is \"you\".\n" +
             "- Leave out where the request goes and who should be asked: the thread, session, app or project it is for, \"the same thread\", \"ask it\", \"tell it\", \"I want you to\". The agent would look for another thread.\n" +
+            (saysModel ? `${NO_MODEL}\n` : "") +
             "- Keep every detail, name, number, limit and reason they gave. Names of apps and projects stay when they are part of the work itself.\n" +
             "- Add nothing. A question stays a question.\n" +
             "- If they only answer or pick something the agent offered, write the full choice, so that it makes sense alone. If it isn't clear which one they mean, keep their own words and never guess.\n" +
@@ -389,10 +464,10 @@ export class Director {
     for (let i = 1; i < pieces.length; i++) {
       if (sure(`p${i}`) && !onlyNamed) {
         parts.push(pieces[i]!);
-        onlyNamed = !sure(`w${i}`, 0.85);
+        onlyNamed = JUST_WHERE.test(pieces[i]!) || !sure(`w${i}`, 0.85);
       } else {
         parts[parts.length - 1] += ` ${pieces[i]}`;
-        onlyNamed = false;
+        onlyNamed = JUST_WHERE.test(parts.at(-1)!);
       }
     }
     return parts.map((part) => part.replace(/^(?:and|then|also|और|फिर|aur|phir)\s+/iu, "")).filter((part) => part.split(/\s+/).length > 1);
@@ -408,10 +483,42 @@ export class Director {
     return Math.max(needed.noul, unnamed.noul) > 0.5;
   }
 
+  /** Which model and effort the user said. `named` without a `model` means it isn't in the list. */
+  async pick(text: string, models: Model[], now: Use | null): Promise<{ named: boolean; model: Model | null; effort: string | null }> {
+    const current = models.find((model) => model.id === now?.model) ?? null;
+    const likely = likelyModels(text, models, current?.provider);
+    const efforts = [...new Set([...EFFORTS, ...[...likely, ...(current ? [current] : [])].flatMap((model) => model.efforts)])];
+    const questions: Record<string, PrismQuestion> = {
+      named: { type: "noul", instructions: "Does the user name an AI model or a brand of models to use, such as Opus, GPT, DeepSeek, Llama, Mistral or Qwen? Also one that is unknown or not in the list. Only naming an effort or variant, such as high, is not that." },
+      says_effort: { type: "noul", instructions: "Does the user say an effort, reasoning level or variant in words, such as low, medium, high, extra high or max?" },
+      effort: { type: "choice", instructions: "Which effort, reasoning level or variant does the user want? 'xhigh' is said as extra high or X high.", criteria: Object.fromEntries([["none", "They did not say one"], ...efforts.map((effort) => [`e_${effort}`, effort === "xhigh" ? "extra high (xhigh)" : effort])]) as Record<string, string> },
+    };
+    if (likely.length) {
+      questions.model = { type: "choice", instructions: "Which model does the user want? Names may be misheard. Without a version, choose the newest one of that name.", criteria: { none: "None of these", ...Object.fromEntries(likely.map((model, i) => [`m${i}`, model.name])) } };
+    }
+    const answers = await this.#api.decide({ user_said: text, model_now: current?.name ?? null }, questions);
+    const named = answers.named?.type === "noul" && answers.named.noul > 0.5;
+    const saysEffort = answers.says_effort?.type === "noul" && answers.says_effort.noul > 0.5;
+    const effort = saysEffort && answers.effort?.type === "choice" && answers.effort.choice !== "none" ? answers.effort.choice.slice(2) : null;
+    const choice = answers.model?.type === "choice" ? answers.model : null;
+    const model = named && choice && choice.choice !== "none" && (choice.probabilities[choice.choice] ?? 0) > 0.4 ? (likely[Number(choice.choice.slice(1))] ?? null) : null;
+    return { named, model, effort };
+  }
+
+  /** The new name in "call this one the payments fix". */
+  async newName(text: string, thread: Thread): Promise<string> {
+    const name = await this.#writeWell([
+      { role: "system", content: `The user wants to rename the thread "${thread.title}". Output only the new name they said, exactly as they said it, starting with a capital letter, with no quotes and no full stop. If they gave none, output NONE.` },
+      { role: "user", content: text },
+    ], WRITER);
+    const clean = name.split("\n")[0]!.replace(/^["“']|["”'.]+$/g, "").trim().slice(0, 80);
+    return clean === "NONE" ? "" : clean;
+  }
+
   async title(text: string): Promise<string> {
     const title = await this.#api.write(
       [
-        { role: "system", content: "Write a title in English for this coding task. 2 to 5 words, sentence case, no quotes, no full stop. Output only the title." },
+        { role: "system", content: "Write a title in English for the work in this request. Name only the work itself, never the app, the thread, the folder or the AI model it runs on. 2 to 5 words, sentence case, no quotes, no full stop. Output only the title." },
         { role: "user", content: text },
       ],
       { maxTokens: 24 },

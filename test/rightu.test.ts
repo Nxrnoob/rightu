@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { alike, candidates, type Announcement, type Decision, type Director, type Heard } from "../src/core/director.ts";
+import { homedir } from "node:os";
+import { alike, candidates, HOME, mentions, type Announcement, type Decision, type Director, type Heard } from "../src/core/director.ts";
 import { Emitter } from "../src/core/emitter.ts";
 import type { Words } from "../src/core/hearing.ts";
 import { ENGLISH, type Style } from "../src/core/languages.ts";
@@ -87,6 +88,11 @@ function makeDecision(overrides: Partial<Decision> = {}): Decision {
     maybe: [],
     specific: false,
     moveTo: null,
+    task: true,
+    model: false,
+    control: null,
+    now: false,
+    forThread: false,
     allow: "unclear",
     picked: [],
     ownAnswer: false,
@@ -240,8 +246,8 @@ class FakeConnector extends Emitter<ConnectorEvents> implements Connector {
     return this.nextStartId;
   }
 
-  async send(threadId: string, text: string): Promise<void> {
-    this.calls.push({ method: "send", args: [threadId, text] });
+  async send(threadId: string, text: string, how: object = {}): Promise<void> {
+    this.calls.push({ method: "send", args: [threadId, text, ...(Object.keys(how).length ? [how] : [])] });
     if (this.handlers.send) return this.handlers.send(threadId, text);
   }
 
@@ -299,6 +305,7 @@ function makeDirector(): DirectorMethods & {
   onAnnounce: ((event: Announcement, style: Style, signal?: AbortSignal) => AsyncGenerator<string>) | null;
   onReply: ((text: string) => AsyncGenerator<string>) | null;
   nextDecision: (decision: Decision) => void;
+  picked: Awaited<ReturnType<Director["pick"]>>;
 } {
   const director = {
     understandCalls: [] as Heard[],
@@ -347,6 +354,15 @@ function makeDirector(): DirectorMethods & {
       }
     },
     speakIn(): void {},
+    picked: { named: true, model: null, effort: null } as Awaited<ReturnType<Director["pick"]>>,
+    async newName(): Promise<string> {
+      return "Payments fix";
+    },
+    pickCalls: [] as string[],
+    async pick(text: string): ReturnType<Director["pick"]> {
+      director.pickCalls.push(text);
+      return director.picked;
+    },
     brief: false,
     parts: null as string[] | null,
     async split(text: string): Promise<string[]> {
@@ -373,7 +389,7 @@ function makeDirector(): DirectorMethods & {
   return director;
 }
 
-function setup(options?: { projects?: Project[]; style?: Style; connected?: boolean }) {
+function setup(options?: { also?: FakeConnector; projects?: Project[]; style?: Style; connected?: boolean }) {
   const ears = new FakeEars();
   const voice = new FakeVoice();
   const director = makeDirector();
@@ -385,7 +401,7 @@ function setup(options?: { projects?: Project[]; style?: Style; connected?: bool
     ears,
     voice,
     director: director as unknown as Director,
-    connectors: [connector],
+    connectors: [connector, ...(options?.also ? [options.also] : [])],
     style: options?.style ?? "english",
     pace: PACE,
   });
@@ -1303,7 +1319,7 @@ test("37. stopping one thread does not drop work being written for another", asy
   director.nextDecision(makeDecision({ kind: "follow_up" }));
   const first = holdAndRelease(rightu, ears, "also add tests");
   await waitFor(() => director.instructionCalls.length === 1, 2000, "writing");
-  director.nextDecision(makeDecision({ kind: "stop", thread: b }));
+  director.nextDecision(makeDecision({ kind: "stop", thread: b, specific: true }));
   await holdAndRelease(rightu, ears, "stop b");
   gate.resolve("Add tests");
   await first;
@@ -1723,4 +1739,184 @@ test("70. only names that sound like something said are offered to the writer", 
   assert.deepEqual(alike("make the wallpaper animation longer because it is very quick", names), []);
   assert.deepEqual(alike("restart it with cube cuttle", names), ["kubectl"]);
   assert.deepEqual(alike("look at the media toggle script", names), ["media-toggle.sh"]);
+});
+
+const MODELS = [
+  { id: "go/flash", name: "DeepSeek V4.1 Flash", provider: "go", efforts: ["low", "high", "max"] },
+  { id: "go/opus", name: "Claude Opus 5.6", provider: "go", efforts: ["low", "high"] },
+];
+/** A connector that can also change models and threads, and notes what it was asked. */
+function able(connector: FakeConnector) {
+  const calls: [string, ...unknown[]][] = [];
+  const note = (name: string) => async (...args: unknown[]) => void calls.push([name, ...args]);
+  Object.assign(connector, {
+    models: async () => ({ list: MODELS, now: { model: "go/opus", effort: "low" } }),
+    useModel: note("useModel"), archive: note("archive"), rename: note("rename"), compact: note("compact"), planMode: note("planMode"),
+    forgetLast: async () => (calls.push(["forgetLast"]), true),
+    changes: async () => ({ files: ["src/a.ts", "src/b.ts"], added: 12, removed: 3 }),
+  });
+  return calls;
+}
+
+test("71. 'open a new thread' opens one and sends nothing, and the next words go to it", async () => {
+  const { connector, director, rightu, ears } = setup();
+  director.nextDecision(makeDecision({ kind: "new_task", task: false, addressed: 0.95 }));
+  await aloud(rightu, ears, "open a new thread");
+  assert.equal((connector.callsFor("start")[0]?.args[0] as { text: unknown }).text, null);
+  assert.match(rightu.view.said, /Opened a new thread in alpha on T3 Code\. What should it do\?/);
+  connector.emitThread(makeThread({ id: connector.nextStartId, title: "New thread", status: "idle" }));
+  director.nextDecision(makeDecision({ kind: "new_task", addressed: 0.95 }));
+  await aloud(rightu, ears, "check the free storage");
+  assert.equal(connector.callsFor("start").length, 1);
+  assert.equal(connector.callsFor("send")[0]?.args[0], connector.nextStartId);
+});
+
+test("72. the home folder is never swapped for the current project", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const home = { id: homedir(), name: HOME, path: homedir() };
+  director.nextDecision(makeDecision({ kind: "new_task", task: false, project: home, addressed: 0.95 }));
+  await aloud(rightu, ears, "open a new thread in the home folder");
+  assert.equal(connector.callsFor("start").length, 0);
+  assert.match(rightu.view.said, /doesn't have that folder/);
+  const added: unknown[] = [];
+  Object.assign(connector, { addProject: async (name: string, path: string) => (added.push(path), { id: "home", name, path }) });
+  director.nextDecision(makeDecision({ kind: "new_task", task: false, project: home, addressed: 0.95 }));
+  await aloud(rightu, ears, "open a new thread in the home folder");
+  assert.deepEqual(added, [homedir()]);
+  assert.equal((connector.callsFor("start")[0]?.args[0] as { projectId: string }).projectId, "home");
+});
+
+test("73. changing the effort changes a setting and sends nothing", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const calls = able(connector);
+  const thread = makeThread({ id: "a", title: "Storage", status: "failed" });
+  connector.emitThread(thread);
+  director.picked = { named: false, model: null, effort: "high" };
+  director.nextDecision(makeDecision({ kind: "follow_up", thread, model: true, task: false, addressed: 0.95 }));
+  await aloud(rightu, ears, "change the variant to high");
+  assert.deepEqual(calls, [["useModel", "a", { model: "go/opus", effort: "high" }]]);
+  assert.equal(connector.callsFor("send").length, 0);
+  assert.equal(rightu.view.said, "Storage now uses Claude Opus 5.6, high.");
+});
+
+test("74. an effort the model lacks is asked about, and the answer keeps the model", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const calls = able(connector);
+  const thread = makeThread({ id: "a", title: "Storage", status: "finished" });
+  connector.emitThread(thread);
+  director.picked = { named: true, model: MODELS[0]!, effort: "medium" };
+  director.nextDecision(makeDecision({ kind: "follow_up", thread, model: true, addressed: 0.95 }));
+  await aloud(rightu, ears, "use DeepSeek on medium and check again");
+  assert.match(rightu.view.said, /DeepSeek V4.1 Flash only has low, high, max/);
+  assert.equal(connector.callsFor("send").length, 0);
+  director.picked = { named: false, model: null, effort: "high" };
+  director.nextDecision(makeDecision({ kind: "talk", model: true, task: false, addressed: 0.95 }));
+  await aloud(rightu, ears, "high");
+  assert.deepEqual(connector.callsFor("send")[0]?.args[2], { use: { model: "go/flash", effort: "high" } });
+  assert.equal(calls.length, 0);
+});
+
+test("75. answering 'which project?' keeps the task", async () => {
+  const projects = [makeProject("p1", "alpha"), makeProject("p2", "shop")];
+  const { connector, director, rightu, ears } = setup({ projects });
+  director.nextDecision(makeDecision({ kind: "new_task", addressed: 0.95 }));
+  await aloud(rightu, ears, "add dark mode");
+  assert.equal(rightu.view.said, "Which project?");
+  director.nextDecision(makeDecision({ kind: "talk", task: false, project: projects[1]!, addressed: 0.95 }));
+  await aloud(rightu, ears, "in the shop app");
+  const start = connector.callsFor("start")[0]?.args[0] as { projectId: string; text: string };
+  assert.equal(start.projectId, "p2");
+  assert.match(start.text, /dark mode/);
+});
+
+test("76. a thread can be archived, brought back, renamed and asked what changed", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const calls = able(connector);
+  const thread = makeThread({ id: "a", title: "Storage", status: "finished" });
+  connector.emitThread(thread);
+  const say = async (control: Decision["control"], text: string) => {
+    director.nextDecision(makeDecision({ kind: "follow_up", thread, control, addressed: 0.95 }));
+    await aloud(rightu, ears, text);
+    return rightu.view.said;
+  };
+  assert.equal(await say("changes", "what changed"), "2 files changed, 12 lines added and 3 removed: a.ts, b.ts.");
+  assert.equal(await say("rename", "call it payments fix"), "It's called Payments fix now.");
+  assert.match(await say("archive", "archive it"), /archived/);
+  assert.equal(await say("unarchive", "bring it back"), "Storage is back.");
+  assert.deepEqual(calls.filter(([name]) => name === "archive"), [["archive", "a", true], ["archive", "a", false]]);
+  assert.equal(connector.callsFor("send").length, 0);
+});
+
+test("77. an app that can't do something says so", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const thread = makeThread({ id: "a", title: "Storage", status: "finished" });
+  connector.emitThread(thread);
+  director.nextDecision(makeDecision({ kind: "follow_up", thread, control: "archive", addressed: 0.95 }));
+  await aloud(rightu, ears, "archive it");
+  assert.equal(rightu.view.said, "T3 Code can't do that by voice yet.");
+});
+
+test("78. a folder that was ruled out is never used", async () => {
+  const { connector, director, rightu, ears } = setup({ projects: [makeProject("p1", "shop")] });
+  Object.assign(connector, { addProject: async (name: string, path: string) => ({ id: "home", name, path }) });
+  director.nextDecision(makeDecision({ kind: "new_task", task: false, project: { id: homedir(), name: HOME, path: homedir() }, addressed: 0.95 }));
+  await aloud(rightu, ears, "new thread, but not in the shop folder. Just open it in the home folder");
+  assert.equal((connector.callsFor("start")[0]?.args[0] as { projectId: string }).projectId, "home");
+});
+
+test("79. a thread in another app than the one named is never used", async () => {
+  const other = new FakeConnector([makeProject("p9", "alpha")], "opencode", "OpenCode");
+  const { connector, director, rightu, ears } = setup({ also: other });
+  const thread = makeThread({ id: "a", title: "Fix login", status: "finished" });
+  connector.emitThread(thread);
+  other.emitConnection(true);
+  director.nextDecision(makeDecision({ kind: "follow_up", thread, agent: "opencode", addressed: 0.95 }));
+  await aloud(rightu, ears, "in OpenCode, tell the login thread to run the tests");
+  assert.equal(connector.callsFor("send").length + other.callsFor("send").length + other.callsFor("start").length, 0);
+  assert.equal(rightu.view.said, "Which thread?");
+});
+
+test("80. an order moved off a busy thread is taken back there", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const calls = able(connector);
+  const wrong = makeThread({ id: "wrong", title: "Login", status: "running" });
+  const right = makeThread({ id: "right", title: "Guide", status: "finished" });
+  connector.emitThread(wrong);
+  connector.emitThread(right);
+  director.nextDecision(makeDecision({ kind: "follow_up", thread: wrong, addressed: 0.95 }));
+  await aloud(rightu, ears, "run the linter");
+  director.nextDecision(makeDecision({ kind: "redirect", moveTo: { thread: right }, addressed: 0.95 }));
+  await aloud(rightu, ears, "no, in the guide thread");
+  assert.deepEqual(calls.map(([name]) => name), ["forgetLast"]);
+  assert.deepEqual(connector.callsFor("send").map((call) => call.args[0]), ["wrong", "right"]);
+  assert.equal(connector.callsFor("stop").length, 0);
+});
+
+test("81. a running thread is not archived in passing", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const calls = able(connector);
+  const thread = makeThread({ id: "a", title: "Login", status: "running" });
+  connector.emitThread(thread);
+  director.nextDecision(makeDecision({ kind: "stop", thread, control: "archive", addressed: 0.95 }));
+  await aloud(rightu, ears, "archive that thread");
+  assert.equal(calls.length + connector.callsFor("stop").length, 0);
+  assert.match(rightu.view.said, /still working/);
+});
+
+test("82. 'it' is the thread that was just opened, whatever a model picks", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const storage = makeThread({ id: "s", title: "Current free storage", status: "finished", lastReply: "18 GB are free." });
+  connector.emitThread(storage);
+  director.nextDecision(makeDecision({ kind: "new_task", task: false, addressed: 0.95 }));
+  await aloud(rightu, ears, "open a new thread");
+  connector.emitThread(makeThread({ id: connector.nextStartId, title: "New thread", status: "idle" }));
+  director.nextDecision(makeDecision({ kind: "follow_up", thread: storage, addressed: 0.95 }));
+  await aloud(rightu, ears, "ask it to say hello and nothing else");
+  assert.equal(connector.callsFor("send")[0]?.args[0], connector.nextStartId);
+});
+
+test("83. a thread is found by what it wrote, but not without any shared word", () => {
+  const thread = makeThread({ id: "a", title: "Recording screen", projectName: "sidekick", lastReply: "It is installed on the Pixel with adb." });
+  assert.equal(mentions("did it install on my Pixel", thread), true);
+  assert.equal(mentions("ask it to say hello and nothing else", thread), false);
 });

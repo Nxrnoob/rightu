@@ -1,8 +1,10 @@
+import { isAbsolute } from "node:path";
+import { closestEffort, type Model, type Use } from "../core/models.ts";
 import { Emitter } from "../core/emitter.ts";
 import { onlyReads } from "../core/safe.ts";
 import type {
   Answers,
-  Connector,
+  Changes, Connector,
   ConnectorEvents,
   Message,
   Option,
@@ -66,9 +68,32 @@ const RECENT_SESSION_LIMIT = 150;
 const ASK_FIRST = ["shell", "bash"].map((action) => ({ action, resource: "*", effect: "ask" as const }));
 const REQUEST_TIMEOUT_MS = 15_000;
 
+const BUSY_NOW = new Set<string>(["running", "waiting"]);
+
+interface ModelRef {
+  providerID: string;
+  id: string;
+  variant?: string;
+}
+
+function toModelRef(raw: unknown): ModelRef | null {
+  if (!isRecord(raw)) return null;
+  const [providerID, id, variant] = [asString(raw.providerID), asString(raw.id), asString(raw.variant)];
+  return providerID && id ? { providerID, id, ...(variant && { variant }) } : null;
+}
+
+function modelRef(use: Use): ModelRef {
+  const at = use.model.indexOf("/");
+  return { providerID: use.model.slice(0, at), id: use.model.slice(at + 1), ...(use.effort && { variant: use.effort }) };
+}
+
+const inFolder = (directory: string) => (directory ? `?location[directory]=${encodeURIComponent(directory)}` : "");
+
 export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Connector {
   readonly agent = "opencode" as const;
   readonly label = "OpenCode";
+  /** OpenCode works in any folder, not only in projects it knows. */
+  readonly anyFolder = true;
 
   #access: () => Promise<OpenCodeAccess>;
   #baseUrl = "";
@@ -85,6 +110,13 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
   #parents = new Map<string, string>();
   /** Requests that a subagent made, with the session they must be answered in. */
   #askedBy = new Map<string, string>();
+  #sentLast = new Map<string, string>();
+  /** Older sessions that were looked up. They stay, although the list leaves them out. */
+  #looked = new Set<string>();
+  /** Messages from Rightu that waited for the current work. */
+  #queued = new Map<string, string[]>();
+  /** The agent that worked before plan mode. */
+  #before = new Map<string, string>();
   #emittedSnapshots = new Map<string, string>();
   #runWaiters = new Map<string, Set<RunWaiter>>();
 
@@ -138,8 +170,65 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
     return this.#projects.map((p) => ({ ...p }));
   }
 
-  async start(input: { projectId: string; title: string; text: string }): Promise<string> {
-    const project = this.#projects.find((p) => p.id === input.projectId);
+  async models(threadId: string | null, projectId: string): Promise<{ list: Model[]; now: Use | null }> {
+    const directory = threadId ? (this.#states.get(threadId)?.directory ?? "") : (this.projects().find((p) => p.id === projectId)?.path ?? (isAbsolute(projectId) ? projectId : ""));
+    const [list, now] = await Promise.all([this.#models(directory), this.#modelNow(threadId, directory)]);
+    return { list, now: now && { model: `${now.providerID}/${now.id}`, ...(now.variant && { effort: now.variant }) } };
+  }
+
+  async useModel(threadId: string, use: Use): Promise<void> {
+    await this.#requestJson("POST", `/api/session/${encodeURIComponent(threadId)}/model`, { model: modelRef(use) });
+  }
+
+  async #models(directory: string): Promise<Model[]> {
+    const res = await this.#requestJson("GET", `/api/model${inFolder(directory)}`);
+    // Providers' keys can be in this answer. Only names are kept.
+    return (isRecord(res) ? asArray(res.data) : []).filter(isRecord).flatMap((raw) => {
+      const [id, provider] = [asString(raw.id), asString(raw.providerID)];
+      if (!id || !provider || raw.enabled === false) return [];
+      return [{ id: `${provider}/${id}`, name: nonEmpty(raw.name) ?? id, provider, efforts: asArray(raw.variants).filter(isRecord).flatMap((variant) => asString(variant.id) ?? []) }];
+    });
+  }
+
+  /** A new thread has no model of its own until it runs. It gets the one of the agent that starts. */
+  async #modelNow(threadId: string | null, directory: string): Promise<ModelRef | null> {
+    const session = threadId ? await this.#requestJson("GET", `/api/session/${encodeURIComponent(threadId)}`) : null;
+    const data = isRecord(session) && isRecord(session.data) ? session.data : {};
+    const own = toModelRef(data.model);
+    if (own) return own;
+    const res = await this.#requestJson("GET", `/api/agent${inFolder(directory)}`);
+    const agents = (isRecord(res) ? asArray(res.data) : []).filter(isRecord);
+    const agent = agents.find((raw) => data.agent && raw.id === data.agent) ?? agents.find((raw) => raw.mode === "primary" && !raw.hidden);
+    const model = toModelRef(agent?.model);
+    if (model) return model;
+    const usual = await this.#requestJson("GET", `/api/model/default${inFolder(directory)}`);
+    return toModelRef(isRecord(usual) ? (usual.data ?? usual) : null);
+  }
+
+  /**
+   * OpenCode takes a variant that the model does not have, and then every message fails. This gives
+   * the closest one it does have, or null when nothing is wrong.
+   */
+  async #betterVariant(threadId: string | null, directory: string): Promise<ModelRef | null> {
+    try {
+      const now = await this.#modelNow(threadId, directory);
+      if (!now?.variant || now.variant === "default") return null;
+      const model = (await this.#models(directory)).find((one) => one.id === `${now.providerID}/${now.id}`);
+      if (!model || model.efforts.includes(now.variant)) return null;
+      const variant = closestEffort(now.variant, model.efforts);
+      return { providerID: now.providerID, id: now.id, ...(variant && { variant }) };
+    } catch {
+      return null;
+    }
+  }
+
+  async #repairVariant(threadId: string): Promise<void> {
+    const model = await this.#betterVariant(threadId, this.#states.get(threadId)?.directory ?? "");
+    if (model) await this.#requestJson("POST", `/api/session/${encodeURIComponent(threadId)}/model`, { model }).catch(() => {});
+  }
+
+  async start(input: { projectId: string; title: string; text: string | null; use?: Use; plan?: boolean }): Promise<string> {
+    const project = this.#projects.find((p) => p.id === input.projectId) ?? (isAbsolute(input.projectId) ? this.#ensureProject(null, input.projectId) : null);
     if (!project) throw new Error(`Unknown project id: ${input.projectId}`);
 
     const body: Record<string, unknown> = {
@@ -147,7 +236,13 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
       location: { directory: project.path },
       permissions: ASK_FIRST,
     };
-    if (this.#model) body.model = { providerID: this.#model.providerID, id: this.#model.id };
+    if (input.plan) body.agent = "plan";
+    if (input.use) body.model = modelRef(input.use);
+    else if (this.#model) body.model = { providerID: this.#model.providerID, id: this.#model.id };
+    else {
+      const model = await this.#betterVariant(null, project.path);
+      if (model) body.model = model;
+    }
 
     const res = await this.#requestJson("POST", "/api/session", body);
     const sessionId = isRecord(res) && isRecord(res.data) ? asString(res.data.id) : null;
@@ -156,9 +251,11 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
     this.#started.add(sessionId);
     const state = this.#ensureState(sessionId, project.path, project.id, input.title);
     state.unflushedText = null;
-    state.thread.status = "running";
+    state.thread.status = input.text === null ? "idle" : "running";
     state.thread.lastError = null;
     this.#emitThread(state);
+    if (input.text === null) return sessionId;
+    this.#sentLast.set(sessionId, input.text);
 
     try {
       await this.#requestJson("POST", `/api/session/${encodeURIComponent(sessionId)}/prompt`, {
@@ -173,7 +270,7 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
     return sessionId;
   }
 
-  async send(threadId: string, text: string): Promise<void> {
+  async send(threadId: string, text: string, how: { use?: Use; now?: boolean } = {}): Promise<void> {
     // Set first: a run can fail before the answer to this request is read.
     const state = this.#states.get(threadId);
     const before = state?.thread.status;
@@ -184,7 +281,13 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
       this.#emitThread(state);
     }
     try {
-      await this.#requestJson("POST", `/api/session/${encodeURIComponent(threadId)}/prompt`, { text });
+      const busy = Boolean(before && BUSY_NOW.has(before));
+      if (!busy) this.#sentLast.set(threadId, text);
+      if (how.use) await this.useModel(threadId, how.use);
+      else if (!busy) await this.#repairVariant(threadId);
+      const sent = await this.#requestJson("POST", `/api/session/${encodeURIComponent(threadId)}/prompt`, { text, ...(busy && { delivery: how.now ? "steer" : "queue" }) });
+      const id = isRecord(sent) && isRecord(sent.data) ? asString(sent.data.id) : null;
+      if (busy && !how.now && id) this.#queued.set(threadId, [...(this.#queued.get(threadId) ?? []), id]);
     } catch (error) {
       if (state && before && state.thread.status === "running") {
         state.thread.status = before;
@@ -194,7 +297,7 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
     }
   }
 
-  async redirect(threadId: string, text: string): Promise<void> {
+  async redirect(threadId: string, text: string, how: { use?: Use } = {}): Promise<void> {
     const status = this.#states.get(threadId)?.thread.status;
     const ended =
       status === undefined || status === "running" || status === "waiting"
@@ -213,12 +316,80 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
       if (isRecord(result) && result.interrupted === false) ended.cancel();
       else await ended.promise;
     }
-    await this.send(threadId, text);
+    await this.send(threadId, text, how);
   }
 
   async stop(threadId: string): Promise<void> {
+    // Otherwise what Rightu put in the queue would still run, together with the next message.
+    const mine = this.#queued.get(threadId) ?? [];
+    this.#queued.delete(threadId);
+    const path = `/api/session/${encodeURIComponent(threadId)}/inbox`;
+    const waiting = mine.length ? (await this.#fetchDataArray(path).catch(() => [] as unknown[])).filter(isRecord).map((item) => asString(item.id)) : [];
+    await Promise.all(mine.filter((id) => waiting.includes(id)).map((id) => this.#requestJson("DELETE", `${path}/${encodeURIComponent(id)}`).catch(() => {})));
     await this.#requestJson("POST", `/api/session/${encodeURIComponent(threadId)}/interrupt`);
     await this.#stopSessionShells(threadId);
+  }
+
+  async archive(threadId: string, away: boolean): Promise<void> {
+    await this.#requestJson("PATCH", `/api/session/${encodeURIComponent(threadId)}`, { archived: away });
+    if (away) {
+      this.#removeSession(threadId);
+      return this.emit("gone", `${this.agent}:${threadId}`);
+    }
+    for (const state of (await this.#reloadState()).changed) if (state.thread.id === threadId) this.#emitThread(state);
+  }
+
+  async rename(threadId: string, title: string): Promise<void> {
+    await this.#requestJson("PATCH", `/api/session/${encodeURIComponent(threadId)}`, { title });
+    // OpenCode does not report a new name.
+    const state = this.#states.get(threadId);
+    if (!state) return;
+    state.thread.title = title;
+    this.#emitThread(state);
+  }
+
+  async compact(threadId: string): Promise<void> {
+    await this.#requestJson("POST", `/api/session/${encodeURIComponent(threadId)}/compact`, {});
+  }
+
+  async planMode(threadId: string, on: boolean): Promise<void> {
+    const session = await this.#requestJson("GET", `/api/session/${encodeURIComponent(threadId)}`);
+    const agent = isRecord(session) && isRecord(session.data) ? asString(session.data.agent) : null;
+    if (on && agent !== "plan") this.#before.set(threadId, agent ?? "build");
+    await this.#requestJson("POST", `/api/session/${encodeURIComponent(threadId)}/agent`, { agent: on ? "plan" : (this.#before.get(threadId) ?? "build") });
+  }
+
+  async forgetLast(threadId: string): Promise<boolean> {
+    const waiting = (await this.#fetchDataArray(`/api/session/${encodeURIComponent(threadId)}/inbox`)).filter(isRecord);
+    // Only what Rightu sent. The user may have typed another one in OpenCode since.
+    const id = this.#queued.get(threadId)?.findLast((mine) => waiting.some((item) => item.id === mine));
+    if (!id) return false;
+    await this.#requestJson("DELETE", `/api/session/${encodeURIComponent(threadId)}/inbox/${encodeURIComponent(id)}`);
+    return true;
+  }
+
+  async changes(threadId: string): Promise<Changes> {
+    const files = (await this.#fetchDataArray(`/api/session/${encodeURIComponent(threadId)}/diff`)).filter(isRecord);
+    const sum = (name: string) => files.reduce((total, file) => total + (typeof file[name] === "number" ? file[name] : 0), 0);
+    return { files: files.flatMap((file) => asString(file.file) ?? asString(file.path) ?? []), added: sum("additions"), removed: sum("deletions") };
+  }
+
+  async find(name: string): Promise<void> {
+    const words = name.split(/\s+/).filter((word) => word.length > 2).slice(0, 4);
+    const found = await Promise.all(words.map((word) => this.#fetchDataArray(`/api/session?limit=20&search=${encodeURIComponent(word)}`)));
+    for (const raw of found.flat().filter(isRecord)) {
+      const id = asString(raw.id);
+      if (!id || raw.parentID || this.#states.has(id) || (isRecord(raw.time) && raw.time.archived)) continue;
+      const dir = sessionDirectory(raw);
+      const state = this.#ensureState(id, dir, asString(raw.projectID), nonEmpty(raw.title));
+      this.#looked.add(id);
+      const project = this.#ensureProject(asString(raw.projectID), dir);
+      state.thread.projectId = project.id;
+      state.thread.projectName = project.name;
+      state.thread.status = parseOutcome(raw.outcome);
+      if (isRecord(raw.time) && typeof raw.time.updated === "number") state.thread.updatedAt = raw.time.updated;
+      this.#emitThread(state);
+    }
   }
 
   #noteParent(raw: Record<string, unknown>): void {
@@ -235,7 +406,7 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
     return owner;
   }
 
-  async approve(threadId: string, pendingId: string, allow: boolean): Promise<void> {
+  async approve(threadId: string, pendingId: string, allow: boolean, forThread = false): Promise<boolean> {
     this.#mustBeWaiting(threadId, pendingId);
     await this.#requestJson(
       "POST",
@@ -244,6 +415,8 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
       allow ? { decision: "once" } : { decision: "reject", message: "The user did not allow this. Do not try it again." },
     );
     this.#resolvePending(threadId, pendingId);
+    // OpenCode can allow something once, or always in the whole project. That is more than was asked for.
+    return !forThread;
   }
 
   async answer(threadId: string, pendingId: string, answers: Answers): Promise<void> {
@@ -524,7 +697,7 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
 
     const goneIds: string[] = [];
     for (const id of [...this.#states.keys()]) {
-      if (!seenIds.has(id)) {
+      if (!seenIds.has(id) && !this.#looked.has(id)) {
         this.#removeSession(id);
         goneIds.push(id);
       }
@@ -695,14 +868,25 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
         this.#emitThread(state);
         return;
       case "session.execution.succeeded":
+        this.#sentLast.delete(sessionID);
         this.#finishExecution(state, "finished", null);
         return;
       case "session.execution.failed": {
         const msg = isRecord(data.error) ? nonEmpty(data.error.message) ?? "Execution failed" : "Execution failed";
+        // An app that has just started may not have known its own default yet, so the check before came too early.
+        const text = /variant unavailable/i.test(msg) ? this.#sentLast.get(sessionID) : undefined;
+        if (text !== undefined) {
+          this.#sentLast.delete(sessionID);
+          void this.#repairVariant(sessionID)
+            .then(() => this.#requestJson("POST", `/api/session/${encodeURIComponent(sessionID)}/prompt`, { text }))
+            .catch(() => this.#finishExecution(state, "failed", this.#redact(msg)));
+          return;
+        }
         this.#finishExecution(state, "failed", this.#redact(msg));
         return;
       }
       case "session.execution.interrupted":
+        this.#sentLast.delete(sessionID);
         this.#finishExecution(state, "stopped", null);
         return;
     }

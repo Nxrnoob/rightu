@@ -20,6 +20,13 @@ export type Phrase =
   | "nothingRunning"
   | "notRunning"
   | "newVoice"
+  | "startedWith"
+  | "nowUses"
+  | "uses"
+  | "noModel"
+  | "noEffort"
+  | "opened"
+  | "noFolder"
   | "whichThread"
   | "listening"
   | "whichOf"
@@ -29,7 +36,26 @@ export type Phrase =
   | "changed"
   | "notConnected";
 
-export type Lines = Record<Phrase, string>;
+/** Lines that not every language has yet. English is used for those. */
+export type MorePhrase =
+  | "archived"
+  | "unarchived"
+  | "stillWorking"
+  | "alreadyStarted"
+  | "renamed"
+  | "compacting"
+  | "planOn"
+  | "planOff"
+  | "forgot"
+  | "nothingQueued"
+  | "changes"
+  | "noChanges"
+  | "cannot"
+  | "allowedThread"
+  | "onlyOnce"
+  | "noEffortSetting";
+
+export type Lines = Record<Phrase, string> & Partial<Record<MorePhrase, string>>;
 
 export interface Language {
   /** The code for listening and speaking. Listening in one of these also understands English. */
@@ -43,7 +69,14 @@ export interface Language {
 }
 
 export const ENGLISH: Lines = {
-  started: "On it.",
+  started: "On it, in {project} on {app}.",
+  startedWith: "On it, in {project} on {app}, with {model}.",
+  nowUses: "{thread} now uses {model}.",
+  uses: "{thread} uses {model}.",
+  noModel: "I can't find that model in {app}. Which one?",
+  noEffort: "{model} only has {efforts}. Which one?",
+  opened: "Opened a new thread in {project} on {app}. What should it do?",
+  noFolder: "{app} doesn't have that folder yet. Open it there once.",
   sent: "Okay, {thread} is on it.",
   redirected: "Okay, new plan for {thread}.",
   stopped: "Stopped.",
@@ -69,6 +102,22 @@ export const ENGLISH: Lines = {
   failed: "That didn't go through.",
   changed: "That request is already gone.",
   notConnected: "I'm not connected to your coding app.",
+  archived: "{thread} is archived. You can undo that.",
+  unarchived: "{thread} is back.",
+  stillWorking: "{thread} is still working. Stop it first, then I can archive it.",
+  alreadyStarted: "It had already started in {thread}, so that one runs too.",
+  renamed: "It's called {title} now.",
+  compacting: "Okay, {thread} is making room.",
+  planOn: "{thread} only plans now, and changes nothing.",
+  planOff: "{thread} can make changes again.",
+  forgot: "Okay, {thread} won't get that last message.",
+  nothingQueued: "Nothing is waiting to be sent there.",
+  changes: "{count} changed, {added} added and {removed} removed: {names}.",
+  noChanges: "No files have changed there.",
+  cannot: "{app} can't do that by voice yet.",
+  allowedThread: "Okay, allowed for the rest of this thread.",
+  onlyOnce: "Okay, allowed this once. {app} can't allow it for the whole thread.",
+  noEffortSetting: "{model} has no effort setting.",
 };
 
 export const LANGUAGES: Language[] = [
@@ -78,7 +127,14 @@ export const LANGUAGES: Language[] = [
     voice: "simran_enhi_companion",
     example: "Login page बन गया है, सारे tests pass हैं।",
     lines: {
-      started: "ठीक है, शुरू करते हैं।",
+      started: "ठीक है, {app} के {project} में शुरू करते हैं।",
+      startedWith: "ठीक है, {app} के {project} में {model} के साथ शुरू करते हैं।",
+      nowUses: "{thread} अब {model} use करेगा।",
+      uses: "{thread} में {model} चल रहा है।",
+      noModel: "{app} में वो model नहीं मिला। कौन सा?",
+      noEffort: "{model} में सिर्फ़ {efforts} हैं। कौन सा?",
+      opened: "{app} के {project} में नया thread खोल दिया। इसमें क्या करना है?",
+      noFolder: "{app} में वो folder अभी नहीं है। वहाँ एक बार खोल लो।",
       sent: "ठीक है, {thread} को बता दिया।",
       redirected: "ठीक है, {thread} का plan बदल दिया।",
       stopped: "रोक दिया।",
@@ -104,6 +160,22 @@ export const LANGUAGES: Language[] = [
       failed: "वो नहीं हो पाया।",
       changed: "वो request अब नहीं है।",
       notConnected: "Coding app से connection नहीं है।",
+      archived: "{thread} archive कर दिया। Undo भी हो सकता है।",
+      unarchived: "{thread} वापस आ गया।",
+      stillWorking: "{thread} अभी काम कर रहा है। पहले उसे रोको, फिर archive कर दूँगी।",
+      alreadyStarted: "{thread} में वो पहले ही शुरू हो चुका था, तो वहाँ भी चलेगा।",
+      renamed: "अब इसका नाम {title} है।",
+      compacting: "ठीक है, {thread} को छोटा कर रहे हैं।",
+      planOn: "{thread} अब सिर्फ़ plan करेगा, कुछ बदलेगा नहीं।",
+      planOff: "{thread} अब फिर से बदलाव कर सकता है।",
+      forgot: "ठीक है, वो आख़िरी message {thread} को नहीं जाएगा।",
+      nothingQueued: "वहाँ भेजने के लिए कुछ बाकी नहीं है।",
+      changes: "{count} बदलीं, {added} जुड़ीं और {removed} हटीं: {names}।",
+      noChanges: "वहाँ कोई file नहीं बदली।",
+      cannot: "{app} में ये अभी आवाज़ से नहीं हो सकता।",
+      allowedThread: "ठीक है, इस thread के लिए allow कर दिया।",
+      onlyOnce: "ठीक है, इस बार allow कर दिया। {app} पूरे thread के लिए नहीं कर सकता।",
+      noEffortSetting: "{model} में effort नहीं चुन सकते।",
     },
   },
   {
@@ -112,7 +184,14 @@ export const LANGUAGES: Language[] = [
     voice: "nila_ta_customer",
     example: "Login page ready ஆயிடுச்சு, எல்லா tests-உம் pass ஆயிடுச்சு.",
     lines: {
-      started: "ஓகே, start பண்றேன்.",
+      started: "ஓகே, {app}-ல {project}-ல start பண்றேன்.",
+      startedWith: "ஓகே, {app}-ல {project}-ல {model} வச்சு start பண்றேன்.",
+      nowUses: "{thread} இனி {model} use பண்ணும்.",
+      uses: "{thread} {model} use பண்ணுது.",
+      noModel: "{app}-ல அந்த model இல்ல. எது வேணும்?",
+      noEffort: "{model}-ல {efforts} மட்டும் தான் இருக்கு. எது வேணும்?",
+      opened: "{app}-ல {project}-ல புது thread open பண்ணிட்டேன். அதுல என்ன பண்ணணும்?",
+      noFolder: "{app}-ல அந்த folder இன்னும் இல்ல. அங்க ஒரு தடவ open பண்ணுங்க.",
       sent: "ஓகே, {thread}-கிட்ட சொல்லிட்டேன்.",
       redirected: "ஓகே, {thread} plan-அ மாத்திட்டேன்.",
       stopped: "அத stop பண்ணிட்டேன்.",
@@ -146,7 +225,14 @@ export const LANGUAGES: Language[] = [
     voice: "sravani_te_companion",
     example: "Login page ready అయ్యింది, అన్ని tests pass అయ్యాయి.",
     lines: {
-      started: "ఓకే, start చేస్తున్నా.",
+      started: "ఓకే, {app} లో {project} లో start చేస్తున్నా.",
+      startedWith: "ఓకే, {app} లో {project} లో {model} తో start చేస్తున్నా.",
+      nowUses: "{thread} ఇకపై {model} వాడుతుంది.",
+      uses: "{thread} {model} వాడుతోంది.",
+      noModel: "{app} లో ఆ model దొరకలేదు. ఏది కావాలి?",
+      noEffort: "{model} లో {efforts} మాత్రమే ఉన్నాయి. ఏది కావాలి?",
+      opened: "{app} లో {project} లో కొత్త thread open చేశా. అందులో ఏం చేయాలి?",
+      noFolder: "{app} లో ఆ folder ఇంకా లేదు. అక్కడ ఒకసారి open చేయండి.",
       sent: "ఓకే, {thread} కి చెప్పేశా.",
       redirected: "ఓకే, {thread} plan మార్చేశా.",
       stopped: "ఆపేసా.",
@@ -180,7 +266,14 @@ export const LANGUAGES: Language[] = [
     voice: "chaitra_kn_conversation",
     example: "Login page ready ಆಯ್ತು, ಎಲ್ಲಾ tests pass ಆಗಿದೆ.",
     lines: {
-      started: "ಓಕೆ, start ಮಾಡ್ತಾ ಇದ್ದೀನಿ.",
+      started: "ಓಕೆ, {app} ನಲ್ಲಿ {project} ನಲ್ಲಿ start ಮಾಡ್ತಾ ಇದ್ದೀನಿ.",
+      startedWith: "ಓಕೆ, {app} ನಲ್ಲಿ {project} ನಲ್ಲಿ {model} ಜೊತೆ start ಮಾಡ್ತಾ ಇದ್ದೀನಿ.",
+      nowUses: "{thread} ಇನ್ಮೇಲೆ {model} use ಮಾಡುತ್ತೆ.",
+      uses: "{thread} {model} use ಮಾಡ್ತಾ ಇದೆ.",
+      noModel: "{app} ನಲ್ಲಿ ಆ model ಸಿಗಲಿಲ್ಲ. ಯಾವುದು ಬೇಕು?",
+      noEffort: "{model} ನಲ್ಲಿ {efforts} ಮಾತ್ರ ಇದೆ. ಯಾವುದು ಬೇಕು?",
+      opened: "{app} ನಲ್ಲಿ {project} ನಲ್ಲಿ ಹೊಸ thread open ಮಾಡಿದ್ದೀನಿ. ಅದರಲ್ಲಿ ಏನು ಮಾಡಬೇಕು?",
+      noFolder: "{app} ನಲ್ಲಿ ಆ folder ಇನ್ನೂ ಇಲ್ಲ. ಅಲ್ಲಿ ಒಮ್ಮೆ open ಮಾಡಿ.",
       sent: "ಓಕೆ, {thread} ಗೆ ಹೇಳಿದೆ.",
       redirected: "ಓಕೆ, {thread} plan change ಮಾಡಿದೆ.",
       stopped: "stop ಮಾಡಿದೆ.",
@@ -214,7 +307,14 @@ export const LANGUAGES: Language[] = [
     voice: "roopa_bn_conversational",
     example: "Login page হয়ে গেছে, সব tests pass করেছে।",
     lines: {
-      started: "ঠিক আছে, শুরু করছি।",
+      started: "ঠিক আছে, {app}-এর {project}-এ শুরু করছি।",
+      startedWith: "ঠিক আছে, {app}-এর {project}-এ {model} দিয়ে শুরু করছি।",
+      nowUses: "{thread} এখন থেকে {model} use করবে।",
+      uses: "{thread} {model} use করছে।",
+      noModel: "{app}-এ ওই model পেলাম না। কোনটা?",
+      noEffort: "{model}-এ শুধু {efforts} আছে। কোনটা?",
+      opened: "{app}-এর {project}-এ নতুন thread খুলেছি। ওটাতে কী করতে হবে?",
+      noFolder: "{app}-এ ওই folder এখনও নেই। ওখানে একবার খুলে নাও।",
       sent: "ঠিক আছে, {thread} কে বলে দিয়েছি।",
       redirected: "ঠিক আছে, {thread} এর plan change করে দিয়েছি।",
       stopped: "ওটা stop করে দিয়েছি।",
@@ -248,7 +348,14 @@ export const LANGUAGES: Language[] = [
     voice: "nilesh_mr_conversation",
     example: "Login page तयार झालं, सगळे tests pass झाले.",
     lines: {
-      started: "ठीक आहे, सुरू करतोय.",
+      started: "ठीक आहे, {app} च्या {project} मध्ये सुरू करतोय.",
+      startedWith: "ठीक आहे, {app} च्या {project} मध्ये {model} वापरून सुरू करतोय.",
+      nowUses: "{thread} आता {model} वापरेल.",
+      uses: "{thread} मध्ये {model} चालू आहे.",
+      noModel: "{app} मध्ये तो model सापडला नाही. कोणता?",
+      noEffort: "{model} मध्ये फक्त {efforts} आहेत. कोणता?",
+      opened: "{app} च्या {project} मध्ये नवीन thread उघडला. त्यात काय करायचं?",
+      noFolder: "{app} मध्ये तो folder अजून नाही. तिथे एकदा उघडा.",
       sent: "ठीक आहे, {thread} ला सांगितलं.",
       redirected: "ठीक आहे, {thread} चा plan बदलला.",
       stopped: "थांबवलं.",

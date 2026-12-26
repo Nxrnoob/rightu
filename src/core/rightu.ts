@@ -1,9 +1,14 @@
 // Ties everything together: listens while the key is held, acts on what was said,
 // and tells the user about their threads without talking over them.
-import type { Announcement, Decision, Director, Heard } from "./director.ts";
+import { homedir } from "node:os";
+import { basename } from "node:path";
+import { HOME, mentions, type Announcement, type Control, type Decision, type Director, type Heard } from "./director.ts";
+import { closestEffort, effortName, type Use } from "./models.ts";
+import { findFolder } from "./folders.ts";
+import { addsMore, bringsBack, folderNamed, lets, meansHere, NAME, opensThread, sameAgain, saysLevel, saysNew, threadNamed, withoutName } from "./words.ts";
 import { Emitter } from "./emitter.ts";
 import type { Words } from "./hearing.ts";
-import { ENGLISH, languageFor, styleOf, type Language, type Phrase, type Style } from "./languages.ts";
+import { ENGLISH, languageFor, styleOf, type Language, type MorePhrase, type Phrase, type Style } from "./languages.ts";
 import { romanize } from "./romanize.ts";
 import { SarvamError, type ChatMessage } from "./sarvam/api.ts";
 import { VOICE_RATE } from "./sarvam/voice.ts";
@@ -136,8 +141,7 @@ const countWords = (text: string) => text.trim().split(/\s+/).length;
 const OTHER = /^\W*(?:other|others|something else|custom|none of (?:these|the above))\b/i;
 const SHORTER = /\b(?:keep it short|shorter|in short|one line|just the result|be brief|too long|short me(?:in)?|short में)|छोटा (?:बोलो|करो|बताओ)|कम शब्दों/iu;
 const LONGER = /\b(?:in detail|more detail|details|full story|everything about|detail में)|पूरा बताओ/iu;
-/** Somebody asking for a new thread, in the ways people say it. */
-const SAYS_NEW = /(?:^|\s)(?:new|another|separate|fresh|naya|nayi|नया|नयी|नई|अलग)(?=\s|$)/iu;
+const MODEL_KINDS = new Set<Decision["kind"]>(["new_task", "follow_up", "redirect", "talk", "question", "status"]);
 const WORK_KINDS = new Set<Decision["kind"]>(["new_task", "follow_up", "redirect"]);
 const HARMLESS = new Set<Decision["kind"]>(["talk", "status", "question", "more", "repeat"]);
 const UNSURE_MS = 15_000;
@@ -155,11 +159,12 @@ const APPS: { agent: AgentName; label: string }[] = [
   { agent: "t3code", label: "T3 Code" },
   { agent: "opencode", label: "OpenCode" },
 ];
-const shortTitle = (title: string) => (title.length > 40 ? `${title.slice(0, 40).replace(/\s+\S*$/, "")}` : title);
-/** Its name, also the ways speech recognition writes it. */
-const NAME = /^\W*(?:hey|hi|ok|okay|ओके|हे|अरे)?\W*(?:right ?(?:u|tu|to|too|two|you)|raitu|ritu|राइटू|राइट ?(?:टू|तू|यू)|राईटू)(?![\p{L}\p{M}])/iu;
+const shortTitle = (title: string) => (title.length > 40 ? title.slice(0, 40).replace(/\s+\S*$/, "") : title).replace(/[\s.,;:]+$/, "");
 /** Single words that are enough to cut in with. */
 const CUT_IN = /^\W*(?:stop|wait|no|yes|okay|ruko|bas|haan|nahi|chup|रुको|बस|हाँ|नहीं|चुप)(?![\p{L}\p{M}])/iu;
+
+/** A decision, with the words that named the model if those were said in another sentence. */
+type Heeded = Decision & { /** Given again to another thread. */ moved?: boolean; modelText?: string; /** Found, but asked for with an effort it does not have. */ modelId?: string };
 
 export class Rightu extends Emitter<RightuEvents> {
   #o: RightuOptions;
@@ -198,9 +203,9 @@ export class Rightu extends Emitter<RightuEvents> {
   #stops: { key: string | null }[] = [];
   #writing = 0;
   /** A request that Rightu answered with "which project?" or "which thread?". */
-  #unfinished: { kind: "new_task" | "stop" | "question" | "order"; text: string; at: number; decision?: Decision } | null = null;
+  #unfinished: { kind: "new_task" | "stop" | "question" | "order" | "opened" | "model"; text: string; at: number; decision?: Heeded; key?: string; model?: string } | null = null;
   /** The last thing a thread was told, in case that was the wrong thread. */
-  #lastOrder: { text: string; key: string; decision: Decision; wasBusy: boolean; at: number } | null = null;
+  #lastOrder: { text: string; key: string; decision: Heeded; wasBusy: boolean; at: number; /** Only a setting was changed. This puts it back. */ restore?: () => Promise<void> } | null = null;
   /** What the user last wanted from each thread. The next time it finishes, that is what they want to hear. */
   #wanted = new Map<string, { text: string; question: boolean; runsBefore: number }>();
   /** What the user already heard about each thread. */
@@ -209,6 +214,10 @@ export class Rightu extends Emitter<RightuEvents> {
   #half: { text: string; asked: Asked | null; timer: NodeJS.Timeout } | null = null;
   /** A request that may not have been meant for Rightu, until the user says so. */
   #unsure: { text: string; shown: string; asked: Asked | null; decision: Decision; stops: number; at: number } | null = null;
+  /** Threads the user put away by voice, so they can be brought back. */
+  #archived: Thread[] = [];
+  /** Threads that were put in plan mode by voice. */
+  #planning = new Set<string>();
   #lastTalk = 0;
   #heardAt = 0;
   #learned = new Set<string>();
@@ -303,6 +312,8 @@ export class Rightu extends Emitter<RightuEvents> {
       if (this.#over === over) this.#over = null;
       this.#carryOn();
       this.#trace({ what: "hearing failed", error: String(error) });
+      // Without a key or the internet it would seem to ignore the user.
+      if (error instanceof SarvamError) this.#fail(error);
     } finally {
       this.#settle();
     }
@@ -541,7 +552,9 @@ export class Rightu extends Emitter<RightuEvents> {
     await this.#carryOut(text, shown, asked, await this.#understand(text, asked), stops);
   }
 
-  async #understand(text: string, asked: Asked | null, openMic?: Heard["openMic"]): Promise<Decision> {
+  async #understand(said: string, asked: Asked | null, openMic?: Heard["openMic"], looked = false): Promise<Decision> {
+    // Its name matters only for who the words are meant for.
+    const text = openMic ? said : withoutName(said);
     const card = asked?.card;
     const askedThread = card && this.#threads.get(card.thread.key);
     const lastThread = this.#lastOrder && Date.now() - this.#lastOrder.at < CORRECT_MS ? this.#threads.get(this.#lastOrder.key) : null;
@@ -549,18 +562,60 @@ export class Rightu extends Emitter<RightuEvents> {
       text,
       focus: this.#focused(),
       asked: card && askedThread ? { thread: askedThread, pending: card.pending, ...(card.question && { question: card.question }) } : null,
-      threads: this.#recent(),
-      projects: this.#projects().map(({ project }) => project),
+      // People say "the home folder", and not the name it has on the disk.
+      threads: this.#recent().map((thread) => this.#asSaid(thread)),
+      projects: [{ id: homedir(), name: HOME, path: homedir() }, ...this.#projects().map(({ project }) => project).filter((project, i, all) => project.path !== homedir() && all.findIndex((other) => other.path === project.path) === i)],
       agents: APPS,
       lastSpoken: this.#said || null,
       ...(lastThread && { lastOrder: { text: this.#lastOrder!.text, thread: lastThread } }),
       ...(openMic && { openMic }),
     });
+    const real = (thread: Thread) => this.#threads.get(thread.key) ?? thread;
+    if (decision.thread) decision.thread = real(decision.thread);
+    if (decision.moveTo?.thread) decision.moveTo.thread = real(decision.moveTo.thread);
+    decision.maybe = decision.maybe.map(real);
+    // "Ask it to…" is about the thread they are in. A model sometimes picks another one from the list.
+    const here = this.#focused();
+    if (here && decision.thread && decision.thread.key !== here.key && !decision.specific && !mentions(text, this.#asSaid(decision.thread))) decision.thread = null;
+    // "In OpenCode, tell the login thread…" is not about a login thread in another app.
+    if (decision.thread && decision.agent && decision.thread.agent !== decision.agent) {
+      decision.thread = null;
+      decision.specific = true;
+    }
+    // An older thread that the app did not list may still be there.
+    if (!looked && decision.specific && !decision.thread && (await this.#lookForOlder(text, decision.agent))) return this.#understand(said, asked, openMic, true);
+    // "Move the logo to the assets folder" is work in this project.
+    const name = decision.kind === "new_task" && (saysNew(text) || !decision.task) ? folderNamed(text) : null;
+    if (name && !/^home$/i.test(name) && (!decision.project || decision.project.path === homedir())) {
+      const folder = this.#projects().find(({ project }) => project.name.toLowerCase() === name.toLowerCase())?.project ?? (await findFolder(name));
+      if (folder) decision.project = folder;
+      else (decision.noFolder = true), (decision.project = null);
+    }
     this.#trace({ what: "understood", text, ...decision, thread: decision.thread?.title ?? null, moveTo: decision.moveTo && (decision.moveTo.thread?.title ?? "unclear"), project: decision.project?.name ?? null, maybe: decision.maybe.map((thread) => thread.title), focus: this.#focused()?.title ?? null, asked: card?.pending.kind ?? null });
     return decision;
   }
 
-  async #carryOut(text: string, shown: string, asked: Asked | null, decision: Decision, stops: number): Promise<void> {
+  /** The thread with its project named the way people say it. */
+  #asSaid(thread: Thread): Thread {
+    return this.#isHome(thread) ? { ...thread, projectName: HOME } : thread;
+  }
+
+  #isHome(thread: Thread): boolean {
+    return this.#connectors.get(thread.agent)?.connector.projects().find((project) => project.id === thread.projectId)?.path === homedir();
+  }
+
+  /** Asks the apps for threads they did not list. True if there are new ones. */
+  async #lookForOlder(text: string, agent: AgentName | null): Promise<boolean> {
+    const name = threadNamed(text);
+    if (!name) return false;
+    const before = this.#threads.size;
+    const links = [...this.#connectors.values()].filter(({ connector, up }) => up && connector.find && (!agent || connector.agent === agent));
+    await Promise.all(links.map(({ connector }) => connector.find!(name).catch(() => {})));
+    return this.#threads.size > before;
+  }
+
+  async #carryOut(said: string, shown: string, asked: Asked | null, decision: Decision, stops: number): Promise<void> {
+    const text = withoutName(said);
     this.#time("understood");
     this.#heard = shown;
     this.#style = styleOf(text);
@@ -588,8 +643,16 @@ export class Rightu extends Emitter<RightuEvents> {
     const last = this.#lastOrder!;
     this.#lastOrder = null;
     const wrong = this.#threads.get(last.key);
-    // Work that was already going on there before the order stays.
-    if (wrong && !last.wasBusy) {
+    let tooLate = false;
+    if (last.restore) await last.restore().catch(() => {});
+    // Work that was already going on there before the order stays, but the order that waited for it does not.
+    if (wrong && last.wasBusy && !last.restore) {
+      const took = last.decision.now ? false : await this.#connector(wrong.agent).forgetLast?.(wrong.id).catch(() => false);
+      this.#trace({ what: took ? "took the order back" : "could not take the order back", thread: wrong.title });
+      this.#wanted.delete(wrong.key);
+      tooLate = !took;
+    }
+    if (wrong && !last.wasBusy && !last.restore) {
       this.#stops.push({ key: wrong.key });
       this.#dropNews(wrong.key);
       this.#wanted.delete(wrong.key);
@@ -597,8 +660,13 @@ export class Rightu extends Emitter<RightuEvents> {
     }
     const thread = decision.moveTo?.thread ?? null;
     this.#trace({ what: "moved", from: wrong?.title ?? null, to: thread?.title ?? null, text: last.text });
-    const order: Decision = { ...last.decision, thread, moveTo: null, agent: null, project: null, orders: false, specific: true };
-    if (thread) return this.#act(last.text, order, asked, history, this.#stops.length);
+    const order: Heeded = { ...last.decision, kind: last.decision.kind === "new_task" ? "follow_up" : last.decision.kind, moved: true, thread, moveTo: null, agent: null, project: null, orders: false, specific: true };
+    if (thread) {
+      await this.#act(last.text, order, asked, history, this.#stops.length);
+      if (!tooLate || !wrong) return;
+      while (this.#speech) await new Promise((resolve) => setTimeout(resolve, 20));
+      return this.#speakText(this.#fill("alreadyStarted", { thread: shortTitle(wrong.title) }));
+    }
     this.#unfinished = { kind: "order", text: last.text, at: Date.now(), decision: order };
     return this.#askWhich(this.#choices(decision).filter((choice) => choice.key !== last.key));
   }
@@ -619,23 +687,47 @@ export class Rightu extends Emitter<RightuEvents> {
     }
   }
 
-  async #act(text: string, decision: Decision, asked: Asked | null, history: ChatMessage[], stops: number): Promise<void> {
+  async #act(text: string, decision: Heeded, asked: Asked | null, history: ChatMessage[], stops: number): Promise<void> {
     const focus = this.#focused();
     if (decision.kind === "talk" && decision.addressed < 0.3) return;
     // "In the shop app" finishes the request from a moment ago.
     const earlier = this.#unfinished;
     this.#unfinished = null;
     if (earlier && Date.now() - earlier.at < UNFINISHED_MS) {
-      if (earlier.kind === "new_task" && decision.project && text.length < 60) return this.#start(earlier.text, decision, history, stops);
+      const asksWhich = earlier.kind === "order" || earlier.kind === "stop" || earlier.kind === "question";
+      if (asksWhich && focus && meansHere(text) && !decision.specific) decision = { ...decision, thread: focus };
+      if (earlier.kind === "new_task" && decision.project && text.length < 60) return this.#start(earlier.text, { ...(earlier.decision ?? decision), project: decision.project, agent: decision.agent ?? earlier.decision?.agent ?? null }, history, stops);
       if (earlier.kind === "stop" && (decision.thread || decision.all) && text.length < 60) return this.#stop(decision, focus, earlier.text);
       if (earlier.kind === "question" && (decision.thread || decision.project) && text.length < 60) return this.#lookUp(earlier.text, decision, asked, history);
     }
+    if (earlier && Date.now() - earlier.at < UNFINISHED_MS) {
+      // The thread that was just opened gets what comes next, unless that is for somewhere else.
+      const opened = earlier.kind === "opened" && earlier.key ? this.#threads.get(earlier.key) : null;
+      const elsewhere = opened && (decision.specific || decision.several || decision.noFolder ||  (decision.agent && decision.agent !== opened.agent) || (decision.project && !this.#inProject(opened, decision.project)));
+      if (opened && decision.task && !elsewhere && !saysNew(text) && ["new_task", "follow_up", "redirect", "question"].includes(decision.kind)) {
+        return this.#act(text, { ...decision, kind: "follow_up", thread: opened }, asked, history, stops);
+      }
+      // Thinking aloud or asking how things are going doesn't use up the opened thread.
+      if (opened && (["talk", "status", "more", "repeat"].includes(decision.kind) || (!elsewhere && !decision.task))) this.#unfinished = { ...earlier, at: Date.now() };
+      if (earlier.kind === "model" && earlier.decision && lets(text) && !decision.model && text.length < 60) {
+        return this.#act(earlier.text, { ...earlier.decision, model: false }, asked, history, stops);
+      }
+      if (earlier.kind === "model" && earlier.decision && ((decision.model && !decision.task) || saysLevel(text))) {
+        return this.#act(earlier.text, { ...earlier.decision, modelText: text, ...(earlier.model && { modelId: earlier.model }) }, asked, history, stops);
+      }
+    }
     if (earlier?.kind === "order" && earlier.decision && Date.now() - earlier.at < UNFINISHED_MS && text.length < 60) {
-      if (decision.thread) return this.#act(earlier.text, { ...earlier.decision, thread: decision.thread }, asked, history, stops);
-      if (decision.specific) {
-        this.#unfinished = earlier;
+      if (decision.thread) return this.#act(earlier.text, { ...earlier.decision, thread: decision.thread, moved: true }, asked, history, stops);
+      // Still no thread. Passing on "the other one" as work would lose the order.
+      if (decision.specific || (countWords(text) <= 4 && !["stop", "talk", "status"].includes(decision.kind))) {
+        this.#unfinished = { ...earlier, at: Date.now() };
         return this.#askWhich(this.#choices(decision));
       }
+    }
+    // "Do the same in the payments thread": that agent can't know what the same is, so it gets the order itself.
+    const last = this.#lastOrder;
+    if (last && Date.now() - last.at < CORRECT_MS && decision.thread && decision.thread.key !== last.key && !decision.moved && sameAgain(text)) {
+      return this.#act(last.text, { ...last.decision, thread: decision.thread, agent: null, project: null, moved: true, kind: last.restore ? last.decision.kind : "follow_up" }, asked, history, stops);
     }
     // Never quietly use another app than the one that was named.
     if (decision.agent && !this.#connectors.get(decision.agent)?.up && decision.kind !== "talk") return this.#speak("appMissing");
@@ -644,8 +736,14 @@ export class Rightu extends Emitter<RightuEvents> {
     let card = asked?.card ?? null;
     let heard = asked?.heard ?? false;
     // "Fix only that one and leave the port alone" is not a yes or a no, even while a request is waiting.
+    const other = decision.kind === "approval" && decision.thread && decision.thread.key !== card?.thread.key ? this.#cardFor(this.#threads.get(decision.thread.key)) : null;
+    // A yes for a request that was not read out yet: read it out first.
+    if (other?.pending.kind === "approval") return this.#ask(other);
     if (decision.kind === "approval" && decision.allow === "unclear" && (countWords(text) > 5 || (decision.thread && decision.thread.key !== card?.thread.key))) decision = { ...decision, kind: decision.otherwise };
-    if (decision.sure < SURE_ENOUGH && !(card && decision.allow !== "unclear")) return this.#speak("notSure");
+    if (decision.sure < SURE_ENOUGH && !decision.control && !decision.moved && !(card && decision.allow !== "unclear")) {
+      // Asking somebody to repeat what they said to a friend would be odd.
+      return decision.openMic && !decision.openMic.mayAsk ? this.#trace({ what: "ignored", why: "unclear, and maybe not for Rightu", text }) : this.#speak("notSure");
+    }
     const answering = decision.kind === "approval" || decision.kind === "answer" || (card?.pending.kind === "approval" && decision.allow !== "unclear");
     if (card && decision.thread && decision.thread.key !== card.thread.key && answering) {
       card = this.#cardFor(this.#threads.get(decision.thread.key));
@@ -656,11 +754,19 @@ export class Rightu extends Emitter<RightuEvents> {
     // "Yes, and also run the linter" both answers and adds to the task.
     if (card?.pending.kind === "approval" && decision.allow !== "unclear" && ["approval", "talk", "follow_up", "new_task"].includes(decision.kind)) {
       if (!heard) return this.#ask(card);
-      await this.#decide(card.thread.key, card.pending.id, decision.allow === "yes");
+      await this.#decide(card.thread.key, card.pending.id, decision.allow === "yes", decision.forThread);
       // "No, use the built-in one instead" is a no and an instruction.
-      if (decision.kind !== "follow_up" && !(decision.allow === "no" && countWords(text) > 5)) return;
+      if (decision.kind !== "follow_up" && !(decision.allow === "no" && countWords(text) > 5) && !(decision.task && addsMore(text))) return;
       decision = { ...decision, kind: "follow_up", thread: this.#threads.get(card.thread.key) ?? decision.thread };
     }
+
+    // Which model runs is a setting. The agent can't change it, so it is never passed on as work.
+    const keepOpened = () => {
+      if (earlier?.kind === "opened" && !this.#unfinished) this.#unfinished = { ...earlier, at: Date.now() };
+    };
+    if (decision.model && !decision.task && !saysNew(text) && MODEL_KINDS.has(decision.kind)) return this.#changeModel(text, decision).finally(keepOpened);
+    if (this.#archived.length && bringsBack(text) && (decision.control === "unarchive" || /thread|session/i.test(text) || this.#archived.some((thread) => mentions(text, { ...thread, projectName: "", lastReply: null }))) && !(decision.task && countWords(text) > 7)) return this.#control(text, "unarchive", decision);
+    if (decision.control && !saysNew(text) && decision.kind !== "answer" && decision.kind !== "repeat" && (decision.kind !== "approval" || decision.allow === "unclear")) return this.#control(text, decision.control, decision).finally(keepOpened);
 
     switch (decision.kind) {
       case "approval":
@@ -678,28 +784,31 @@ export class Rightu extends Emitter<RightuEvents> {
       }
       case "new_task":
         // Work for a thread that was named goes to that thread, unless a new one was asked for.
-        if ((decision.thread || decision.specific) && !SAYS_NEW.test(text)) return this.#act(text, { ...decision, kind: "follow_up" }, asked, history, stops);
+        if ((decision.thread || decision.specific) && (decision.moved || !saysNew(text))) return this.#act(text, { ...decision, kind: "follow_up" }, asked, history, stops);
         return this.#start(text, decision, history, stops);
       case "follow_up":
       case "redirect": {
         const thread = this.#about(decision, true);
-        if (!thread && this.#fitting(decision).length) {
+        if (!thread && (decision.specific ? this.#threads.size : this.#fitting(decision).length)) {
           // Sending work to the wrong thread is worse than one short question.
           this.#unfinished = { kind: "order", text, at: Date.now(), decision };
           return this.#askWhich(this.#choices(decision));
         }
         if (!thread) return this.#start(text, decision, history, stops);
         this.#noteOrder(text, decision, thread);
+        const picked = decision.model ? await this.#pickModel(text, decision, this.#connector(thread.agent), thread.id, thread.projectId) : undefined;
+        if (picked === null) return;
+        const how = { ...(picked && { use: picked.use }), ...(decision.now && { now: true }) };
         this.#acknowledge(decision.kind === "redirect" ? "redirected" : "sent", thread);
         // The thread knows its own past, so only the new words are written down.
-        const instruction = await this.#write(() => this.#o.director.instruction(text, [], this.#terms, thread));
+        const instruction = await this.#write(() => this.#o.director.instruction(text, [], this.#terms, this.#asSaid(thread), decision.model));
         if (this.#stoppedSince(stops, thread.key)) return;
         const connector = this.#connector(thread.agent);
         this.#setFocus(thread);
         // A request that is still waiting stays news, unless the work it belongs to is being thrown away.
         this.#dropNews(thread.key, decision.kind === "follow_up");
         this.#wanted.set(thread.key, { text: instruction, question: false, runsBefore: decision.kind === "follow_up" && thread.status === "running" ? 1 : 0 });
-        await (decision.kind === "redirect" ? connector.redirect(thread.id, instruction) : connector.send(thread.id, instruction));
+        await (decision.kind === "redirect" ? connector.redirect(thread.id, instruction, how) : connector.send(thread.id, instruction, how));
         // "Stop" came while the app was still handing it over.
         if (this.#stoppedSince(stops, thread.key)) return connector.stop(thread.id);
         this.#trace({ what: decision.kind === "redirect" ? "changed the plan" : "told the thread", thread: thread.title, instruction });
@@ -734,12 +843,16 @@ export class Rightu extends Emitter<RightuEvents> {
     return work && fitting.length > 1 ? null : (fitting[0] ?? null);
   }
 
+  #inProject(thread: Thread, project: Project): boolean {
+    return thread.projectName === project.name || (project.path === homedir() && this.#isHome(thread));
+  }
+
   /** The threads in the app and project that were named, latest first. None if nothing was named. */
   #fitting(decision: Decision): Thread[] {
     const focus = this.#focused();
     if (!decision.project && !decision.agent && !decision.specific) return focus ? [focus] : [];
     return [...this.#threads.values()]
-      .filter((thread) => (!decision.project || thread.projectName === decision.project.name) && (!decision.agent || thread.agent === decision.agent))
+      .filter((thread) => (!decision.project || this.#inProject(thread, decision.project)) && (!decision.agent || thread.agent === decision.agent))
       .sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
@@ -770,7 +883,7 @@ export class Rightu extends Emitter<RightuEvents> {
     const connector = this.#connector(thread.agent);
     const more = decision.kind === "more";
     // "Ask the media session what it did" becomes "What did you do?", whoever ends up answering.
-    const [messages, question] = await Promise.all([connector.messages(thread.id, 14), more ? text : this.#o.director.instruction(text, [], this.#terms, thread)]);
+    const [messages, question] = await Promise.all([connector.messages(thread.id, 14), more ? text : this.#o.director.instruction(text, [], this.#terms, this.#asSaid(thread), decision.model)]);
     const { known, couldKnow } = more ? { known: true, couldKnow: true } : await this.#o.director.knows(question, thread, messages);
     if (known) {
       this.#trace({ what: "answered from the thread", thread: thread.title });
@@ -785,33 +898,167 @@ export class Rightu extends Emitter<RightuEvents> {
       return this.#speak("forMe");
     }
     if (!couldKnow && !decision.thread) return this.#status(text, decision, history);
+    const picked = decision.model ? await this.#pickModel(text, decision, connector, thread.id, thread.projectId) : undefined;
+    if (picked === null) return;
     this.#acknowledge("asking", thread);
     this.#noteOrder(text, decision, thread);
     this.#wanted.set(thread.key, { text: question, question: true, runsBefore: thread.status === "running" ? 1 : 0 });
     this.#trace({ what: "asked the thread", thread: thread.title, question });
-    await connector.send(thread.id, question + JUST_ANSWER);
+    await connector.send(thread.id, question + JUST_ANSWER, picked && { use: picked.use });
     this.#sent = { text: question, to: thread.title };
     this.#show();
   }
 
-  async #start(text: string, decision: Decision, history: ChatMessage[], stops: number): Promise<void> {
-    const place = this.#place(decision);
-    if (typeof place === "string") {
-      if (place === "whichProject") this.#unfinished = { kind: "new_task", text, at: Date.now() };
-      return this.#speak(place);
+  /** The model the user said, or null after telling them why it can't be used. */
+  async #pickModel(text: string, decision: Heeded, connector: Connector, threadId: string | null, projectId: string): Promise<{ use: Use; label: string } | null> {
+    const said = decision.modelText ?? text;
+    const stuck = async (name: Phrase, words: Record<string, string> = {}, known?: string) => {
+      this.#unfinished = { kind: "model", text, at: Date.now(), decision, ...(known && { model: known }) };
+      await this.#speakText(this.#fill(name, { app: connector.label, ...words }));
+      return null;
+    };
+    if (!connector.models || !connector.useModel) return stuck("noModel");
+    const { list, now } = await connector.models(threadId, projectId);
+    const { named, model: found, effort } = await this.#o.director.pick(said, list, now);
+    const model = found ?? (named ? null : list.find((one) => one.id === (decision.modelId ?? now?.model)));
+    this.#trace({ what: "picked a model", said, named, model: model?.id ?? null, effort });
+    if (!model) return stuck("noModel");
+    if (effort && model.efforts.length && !model.efforts.includes(effort)) return stuck("noEffort", { model: model.name, efforts: model.efforts.map(effortName).join(", ") }, model.id);
+    // Nothing would change, so "done" would be a lie.
+    if (effort && !model.efforts.length && !decision.task && model.id === now?.model) return void (await this.#speakText(this.#fill("noEffortSetting", { model: model.name }))), null;
+    // The effort in use stays, as far as the new model has it.
+    const chosen = effort ?? (now?.effort ? closestEffort(now.effort, model.efforts) : undefined);
+    const has = chosen && model.efforts.includes(chosen) ? chosen : undefined;
+    return { use: { model: model.id, ...(has && { effort: has }) }, label: has ? `${model.name}, ${effortName(has)}` : model.name };
+  }
+
+  /** Changes or tells the model of a thread. */
+  async #changeModel(text: string, decision: Heeded): Promise<void> {
+    const thread = this.#about(decision, true);
+    if (!thread) {
+      this.#unfinished = { kind: "order", text, at: Date.now(), decision };
+      return this.#askWhich(this.#choices(decision));
     }
-    this.#acknowledge("started");
+    const connector = this.#connector(thread.agent);
+    this.#setFocus(thread);
+    const title = shortTitle(thread.title);
+    if (decision.kind === "question" || decision.kind === "status") {
+      const { list, now } = (await connector.models?.(thread.id, thread.projectId)) ?? { list: [], now: null };
+      const name = list.find((one) => one.id === now?.model)?.name ?? now?.model.split("/").at(-1);
+      if (!name) return this.#speakText(this.#fill("noModel", { app: connector.label }));
+      return this.#speakText(this.#fill("uses", { thread: title, model: now?.effort ? `${name}, ${effortName(now.effort)}` : name }));
+    }
+    const picked = await this.#pickModel(text, decision, connector, thread.id, thread.projectId);
+    if (!picked) return;
+    const before = (await connector.models?.(thread.id, thread.projectId))?.now;
+    await connector.useModel?.(thread.id, picked.use);
+    this.#lastOrder = { text, key: thread.key, decision, wasBusy: false, at: Date.now(), restore: async () => void (before && (await connector.useModel?.(thread.id, before))) };
+    this.#trace({ what: "changed the model", thread: thread.title, to: picked.label });
+    return this.#speakText(this.#fill("nowUses", { thread: title, model: picked.label }));
+  }
+
+  /** Done to the thread itself, by the app and not by the agent. */
+  async #control(text: string, control: Control, decision: Heeded): Promise<void> {
+    if (control === "unarchive") {
+      const name = threadNamed(text) ?? text.toLowerCase();
+      const last = this.#archived.findLast((thread) => thread.title.toLowerCase().split(/\s+/).some((part) => part.length > 3 && name.includes(part))) ?? this.#archived.at(-1);
+      if (!last) return this.#speak("whichThread");
+      await this.#connector(last.agent).archive?.(last.id, false);
+      this.#archived.splice(this.#archived.indexOf(last), 1);
+      return this.#speakText(this.#fill("unarchived", { thread: shortTitle(last.title) }));
+    }
+    const thread = this.#about(decision, true);
+    if (!thread) {
+      this.#unfinished = { kind: "order", text, at: Date.now(), decision };
+      return this.#askWhich(this.#choices(decision));
+    }
+    const connector = this.#connector(thread.agent);
+    if (control === "plan") this.#planning.add(thread.key);
+    // "Go ahead and implement it" is work, unless the thread was only planning.
+    if (control === "build" && !this.#planning.delete(thread.key) && !/plan|प्लान/iu.test(text)) return this.#act(text, { ...decision, control: null, task: true }, null, [...this.#history], this.#stops.length);
+    const words = { thread: shortTitle(thread.title), app: connector.label };
+    this.#setFocus(thread);
+    this.#lastOrder = null;
+    this.#trace({ what: "control", control, thread: thread.title });
+    switch (control) {
+      case "archive":
+        if (!connector.archive) break;
+        // Work that is going on is never thrown away in passing.
+        if (thread.status === "running" || thread.status === "waiting") return this.#speakText(this.#fill("stillWorking", words));
+        await connector.archive(thread.id, true);
+        this.#archived.push(thread);
+        return this.#speakText(this.#fill("archived", words));
+      case "rename": {
+        if (!connector.rename) break;
+        const title = await this.#o.director.newName(text, thread);
+        if (!title) return this.#speak("notSure");
+        await connector.rename(thread.id, title);
+        return this.#speakText(this.#fill("renamed", { title }));
+      }
+      case "compact":
+        if (!connector.compact) break;
+        await connector.compact(thread.id);
+        return this.#speakText(this.#fill("compacting", words));
+      case "plan":
+      case "build":
+        if (!connector.planMode) break;
+        await connector.planMode(thread.id, control === "plan");
+        return this.#speakText(this.#fill(control === "plan" ? "planOn" : "planOff", words));
+      case "forget":
+        if (!connector.forgetLast) break;
+        return this.#speakText(this.#fill((await connector.forgetLast(thread.id)) ? "forgot" : "nothingQueued", words));
+      case "changes": {
+        if (!connector.changes) break;
+        const { files, added, removed } = await connector.changes(thread.id);
+        if (!files.length) return this.#speakText(this.#fill("noChanges", words));
+        const names = [...new Set(files.map((file) => basename(file)))].slice(0, 3).join(", ");
+        return this.#speakText(this.#fill("changes", { count: files.length === 1 ? "1 file" : `${files.length} files`, added: added === 1 ? "1 line" : `${added} lines`, removed: String(removed), names: files.length > 3 ? `${names}...` : names }));
+      }
+    }
+    return this.#speakText(this.#fill("cannot", words));
+  }
+
+  #fill(name: Phrase | MorePhrase, words: Record<string, string>): string {
+    return this.#line(name).replace(/\{(\w+)\}/g, (all, key: string) => words[key] ?? all);
+  }
+
+  async #start(text: string, decision: Heeded, history: ChatMessage[], stops: number): Promise<void> {
+    const place = decision.noFolder ? "noFolder" : this.#place(decision);
+    if (typeof place === "string") {
+      if (place === "whichProject") this.#unfinished = { kind: "new_task", text, at: Date.now(), decision };
+      return this.#speakText(this.#fill(place, { app: this.#connectors.get(decision.agent ?? this.#o.defaultAgent ?? "t3code")?.connector.label ?? "" }));
+    }
+    const { connector } = place;
+    const project = place.add ? await connector.addProject!(place.project.name, place.project.path) : place.project;
+    const picked = decision.model ? await this.#pickModel(text, decision, connector, null, project.id) : undefined;
+    if (picked === null) return;
+    const where = { project: project.path === homedir() ? HOME : project.name, app: connector.label };
+    const use = { ...(picked && { use: picked.use }), ...(decision.control === "plan" && { plan: true }) };
+
+    // "Open a new thread" is not work. The thread is opened, and nothing is sent to it.
+    if (!decision.task) {
+      if (!opensThread(text)) return this.#speak("notSure");
+      const id = await connector.start({ projectId: project.id, title: "New thread", text: null, ...use });
+      this.#focus = `${connector.agent}:${id}`;
+      this.#unfinished = { kind: "opened", text, at: Date.now(), key: this.#focus };
+      this.#trace({ what: "opened", app: connector.agent, project: project.name, ...(picked && { model: picked.label }) });
+      this.#show();
+      return this.#speakText(this.#fill("opened", where));
+    }
+
+    this.#speakText(picked ? this.#fill("startedWith", { ...where, model: picked.label }) : this.#fill("started", where)).catch((error) => this.#fail(error));
     const written = await this.#write(() =>
-      Promise.all([this.#o.director.instruction(text, history, this.#terms), this.#o.director.title(text).catch(() => "Voice task")]),
+      Promise.all([this.#o.director.instruction(text, history, this.#terms, undefined, decision.model, where), this.#o.director.title(text).catch(() => "Voice task")]),
     );
     if (this.#stoppedSince(stops, null)) return;
     const [instruction, title] = written;
-    const id = await place.connector.start({ projectId: place.project.id, title, text: instruction });
+    const id = await connector.start({ projectId: project.id, title, text: instruction, ...use });
     // "Stop" was said while the thread was being created.
-    if (this.#stoppedSince(stops, null)) return place.connector.stop(id);
-    this.#focus = `${place.connector.agent}:${id}`;
+    if (this.#stoppedSince(stops, null)) return connector.stop(id);
+    this.#focus = `${connector.agent}:${id}`;
     this.#wanted.set(this.#focus, { text: instruction, question: false, runsBefore: 0 });
-    this.#trace({ what: "started", app: place.connector.agent, project: place.project.name, title, instruction });
+    this.#lastOrder = { text, key: this.#focus, decision, wasBusy: false, at: Date.now() };
+    this.#trace({ what: "started", app: connector.agent, project: project.name, title, instruction, ...(picked && { model: picked.label }) });
     this.#sent = { text: instruction, to: title };
     this.#lastProgress = Date.now();
     this.#show();
@@ -832,9 +1079,9 @@ export class Rightu extends Emitter<RightuEvents> {
   }
 
   /** Where new work goes: the app and project the user named, else their main app and the project they are in. */
-  #place(decision: Decision): { connector: Connector; project: Project } | Phrase {
+  #place(decision: Decision): { connector: Connector; project: Project; /** The app doesn't know this folder yet. */ add?: boolean } | Phrase {
     const all = this.#projects();
-    if (!all.length) return [...this.#connectors.values()].some(({ up }) => up) ? "noProject" : "notConnected";
+    if (!all.length && !decision.project) return [...this.#connectors.values()].some(({ up }) => up) ? "noProject" : "notConnected";
     const agent = decision.agent ?? this.#o.defaultAgent;
     const main = all.filter(({ connector }) => connector.agent === agent);
     // An app the user asked for by name is never swapped for another one.
@@ -845,6 +1092,11 @@ export class Rightu extends Emitter<RightuEvents> {
       const { name, path } = decision.project;
       const named = at(path) ?? places.find(({ project }) => project.name === name);
       if (named) return named;
+      // Never quietly another folder than the one that was named.
+      const up = [this.#connectors.get(agent ?? "t3code"), ...(decision.agent ? [] : this.#connectors.values())].filter((link) => link?.up).map((link) => link!.connector);
+      const open = up.find((connector) => connector.anyFolder || connector.addProject);
+      if (!open) return "noFolder";
+      return open.anyFolder ? { connector: open, project: { id: path, name, path } } : { connector: open, project: { id: path, name: basename(path), path }, add: true };
     }
     const pathOf = (thread: Thread | null) => all.find(({ connector, project }) => connector.agent === thread?.agent && project.id === thread.projectId)?.project.path;
     const latest = [...this.#threads.values()].sort((a, b) => b.updatedAt - a.updatedAt);
@@ -857,13 +1109,19 @@ export class Rightu extends Emitter<RightuEvents> {
 
   async #stop(decision: Decision, focus: Thread | null, text: string): Promise<void> {
     const busy = (thread: Thread | null | undefined) => thread?.status === "running" || thread?.status === "waiting";
-    const running = [...this.#threads.values()].filter(busy);
+    const all = [...this.#threads.values()].filter(busy);
+    const running = decision.agent || decision.project ? this.#fitting({ ...decision, specific: false }).filter(busy) : all;
     const wasWriting = this.#writing > 0;
     this.#stops.push({ key: decision.thread?.key ?? null });
     const idle = decision.thread && !busy(this.#threads.get(decision.thread.key)) ? this.#line("notRunning").replace("{thread}", shortTitle(decision.thread.title)) : null;
     if (idle && !wasWriting && !decision.all) return this.#speakText(idle);
+    // "Stop the search thread", and there is none. Stopping another one would be a guess.
+    if (decision.specific && !decision.thread && !decision.all && !wasWriting && all.length) {
+      this.#unfinished = { kind: "stop", text, at: Date.now() };
+      return this.#askWhich(all);
+    }
     if (!running.length) return this.#speak(wasWriting ? "stopped" : "nothingRunning");
-    const named = decision.thread ?? (busy(focus) ? focus : running.length === 1 ? running[0]! : null);
+    const named = decision.thread ?? (focus && running.includes(focus) ? focus : running.length === 1 ? running[0]! : null);
     const targets = decision.all ? running : named ? [named] : [];
     if (!targets.length) {
       if (!wasWriting) this.#unfinished = { kind: "stop", text, at: Date.now() };
@@ -915,12 +1173,14 @@ export class Rightu extends Emitter<RightuEvents> {
     );
   }
 
-  async #decide(key: string, pendingId: string, allow: boolean): Promise<void> {
+  async #decide(key: string, pendingId: string, allow: boolean, forThread = false): Promise<void> {
     const thread = this.#threads.get(key);
     if (thread?.pending?.id !== pendingId) return this.#speak("changed");
     this.#trace({ what: allow ? "allowed" : "refused", thread: thread.title, request: thread.pending.kind === "approval" ? thread.pending.detail : "" });
-    await this.#connector(thread.agent).approve(thread.id, pendingId, allow);
+    const connector = this.#connector(thread.agent);
+    const did = await connector.approve(thread.id, pendingId, allow, forThread);
     this.#setFocus(thread);
+    if (allow && forThread) return this.#speakText(this.#fill(did === false ? "onlyOnce" : "allowedThread", { app: connector.label }));
     return this.#speak(allow ? "approved" : "denied");
   }
 
@@ -1152,8 +1412,8 @@ export class Rightu extends Emitter<RightuEvents> {
 
   // --- Speaking ---
 
-  #line(name: Phrase): string {
-    return this.#style === "english" ? ENGLISH[name] : this.#language.lines[name];
+  #line(name: Phrase | MorePhrase): string {
+    return (this.#style === "english" ? ENGLISH[name] : this.#language.lines[name]) ?? ENGLISH[name] ?? "";
   }
 
   async #speak(name: Phrase): Promise<void> {

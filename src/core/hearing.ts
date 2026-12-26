@@ -45,7 +45,13 @@ export class Hearing {
     const guess = this.#live.begin((text) => partial?.(romanize(text))).catch(() => null);
     const main = await this.#main.begin();
     const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), GUESS_WAIT_MS));
-    const live = await Promise.race([guess, late]);
+    let heard = await Promise.race([guess, late]);
+    // Nothing but expected names is what noise sounds like. Then the other opinion is worth waiting for.
+    if (!heard && this.#onlyNames(main.text)) {
+      heard = await Promise.race([guess, new Promise<null>((resolve) => setTimeout(() => resolve(null), 1200))]);
+      if (!heard) return { text: "", shown: "" };
+    }
+    const live = heard;
     if (live && !live.text.trim()) return { text: "", shown: "" };
     const other = live && live.confidence > SURE && LANGUAGES.find((entry) => entry.code === live.language);
     // English is understood in every language, so it is no reason to switch.
@@ -54,6 +60,12 @@ export class Hearing {
       return { text: live.text, shown: romanize(live.text), language: other };
     }
     return { text: main.text, shown: romanize(main.text) };
+  }
+
+  #onlyNames(text: string): boolean {
+    const words = (line: string) => line.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+    const names = new Set(this.#terms.flatMap(words));
+    return words(text).every((word) => names.has(word));
   }
 
   audio(pcm: Uint8Array): void {

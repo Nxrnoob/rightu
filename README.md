@@ -42,7 +42,9 @@ npm install
 npm start
 ```
 
-Paste the key into the widget, then connect T3 Code and OpenCode in its settings. In T3 Code, Rightu gets access to threads only, not to settings, files or terminals.
+Paste the key into the widget, then connect T3 Code and OpenCode in its settings. In T3 Code, Rightu can use threads and projects and read the list of models. It can't change settings or use files and terminals.
+
+Everything you can say is in [docs/controls.md](docs/controls.md).
 
 ### The talk key
 
