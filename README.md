@@ -62,7 +62,8 @@ Only needed if you set listening to "with a key".
 | --- | --- |
 | **Saaras v4** | Turns speech into text, twice at once: one guesses the language, the other gets mixed speech right |
 | **Sarvam Prism** | Works out whether you were talking to Rightu, and what you meant: new task, answer, yes, no, stop, change of plan or a question. Checks what a command would do before you are asked about it |
-| **Sarvam 105B Conversations** | Writes the instruction for the agent, and turns its updates into a sentence or two |
+| **Gemma 4**, on Sarvam's Token Factory | Writes the instruction for the agent |
+| **Sarvam 105B Conversations** | Turns the agent's updates into a sentence or two, and answers questions |
 | **Bulbul v4 Flash** | Speaks |
 
 The first sound usually comes 0.5 to 0.8 seconds after Rightu knows you have finished. With a key, that is when you let go. With the open microphone, it is after a pause of 0.7 seconds.
