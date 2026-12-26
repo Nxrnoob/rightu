@@ -2,8 +2,8 @@
 // It only decides and writes. Rightu (rightu.ts) does the acting.
 import { ENGLISH, languageFor, type Language, type Style } from "./languages.ts";
 import { romanize } from "./romanize.ts";
-import { aboutEffort, allowsAll, appIsForModel, asksSomething, carriesWork, changesModel, laterNew, JUST_WHERE, namesBrand, namesCode, namesControl, onlyAnEffort, onlySets, saysNew, saysNow, stopsSomethingElse, threadNamed, undoes, unsupported, withoutOpening } from "./words.ts";
-import { chooseModel, likelyModels, off, providerSaid, type Model, type Use } from "./models.ts";
+import { aboutEffort, allowsAll, appIsForModel, asksSomething, carriesWork, changesModel, laterNew, JUST_WHERE, namesBrand, namesCode, namesControl, onlyAnEffort, onlySets, saysNew, saysNow, stopsSomethingElse, threadNamed, undoes, unsupported, withoutOpening, toThePoint, usesModel } from "./words.ts";
+import { chooseModel, likelyModels, off, providerSaid, sameFrom, type Model, type Use } from "./models.ts";
 import type { ChatMessage, PrismAnswer, PrismQuestion, SarvamApi } from "./sarvam/api.ts";
 import type { AgentName, Message, Pending, Project, Question, Thread } from "./types.ts";
 
@@ -297,13 +297,14 @@ export class Director {
 
     const about = choice("about")?.id ?? "work";
     const control = choice("control");
-    const thread = named("thread", threads);
+    let thread = named("thread", threads);
     // "Can you change the model then?" is no work for the agent, which can't do that.
-    const changeOnly = changesModel(heard.text) && !carriesWork(heard.text) && withoutOpening(heard.text).trim().split(/\s+/).length <= 14 && !/\b(?:model picker|data ?model|models? (?:file|class|folder|page|list|selector|dropdown|field))\b/i.test(heard.text) && chance("own_software") < 0.7;
+    const point = toThePoint(heard.text);
+    const changeOnly = changesModel(point) && !carriesWork(point) && withoutOpening(point).trim().split(/\s+/).length <= (/\bprovider\b/i.test(point) ? 26 : 14) && !/\b(?:model picker|data ?model|models? (?:file|class|folder|page|list|selector|dropdown|field))\b/i.test(heard.text) && chance("own_software") < 0.7;
     const onlyEffort = onlyAnEffort(heard.text, [thread?.title ?? "", ...heard.projects.map((project) => project.name)]);
-    const model = onlyEffort || (((chance("names_model") > 0.5 && (namesBrand(heard.text) || /model/i.test(heard.text) || !onlySets(heard.text))) || (chance("sets_effort") > 0.5 && (aboutEffort(heard.text) || namesBrand(heard.text)))) && chance("own_software") < 0.5) || (onlySets(heard.text) && namesBrand(heard.text) && chance("own_software") < 0.6) || changeOnly;
+    const model = onlyEffort || (((chance("names_model") > 0.5 && (namesBrand(heard.text) || /model/i.test(heard.text) || !onlySets(heard.text))) || (chance("sets_effort") > 0.5 && (aboutEffort(heard.text) || namesBrand(heard.text)))) && chance("own_software") < 0.5) || (onlySets(point) && namesBrand(point) && chance("own_software") < 0.6) || (usesModel(heard.text) && chance("own_software") < 0.5) || changeOnly;
     const work = about.startsWith("work") && chance("work") > 0.25;
-    const task = onlyEffort || changeOnly ? false : carriesWork(heard.text) || (model ? work && !onlySets(heard.text) : about !== "open" || chance("work") > 0.5 || asksSomething(heard.text));
+    const task = onlyEffort || changeOnly ? false : carriesWork(heard.text) || (model ? work && !onlySets(point) : about !== "open" || chance("work") > 0.5 || asksSomething(heard.text));
     // A thread that was named but is not there. A model tends to take the current one instead.
     const unknown = !thread && threadNamed(heard.text);
     const isProject = unknown && heard.projects.some((project) => romanize(project.name).toLowerCase().includes(unknown) || unknown.includes(romanize(project.name).toLowerCase()));
@@ -321,7 +322,11 @@ export class Director {
     if (kind && (kind.id === "talk" || kind.p < 0.5) && !asked && chance("work") > (kind.p < 0.5 ? 0.5 : 0.8) && !["question", "status", "stop"].includes(kind.id)) kind = { id: focus ? "follow_up" : "new_task", p: 0.5 };
     const { approval: _a, answer: _b, ...others } = answers.kind?.type === "choice" ? answers.kind.probabilities : {};
     const likely = answers.thread?.type === "choice" ? Object.entries(answers.thread.probabilities) : [];
-    const agent = appIsForModel(heard.text) ? null : choice("agent");
+    const agent = appIsForModel(heard.text) ? (/\bt3\b/i.test(heard.text) ? { id: "t3code", p: 1 } : null) : choice("agent");
+    const settles = model && !task;
+    // "In T3 Code, change the model": a thread in the other app only has a name that sounds like it.
+    if (settles && thread && agent && agent.p > 0.6 && agent.id !== "none" && thread.agent !== agent.id) thread = null;
+    if (changeOnly && focus && kind?.id === "new_task" && !/\bnew (?:thread|session|chat)\b/i.test(heard.text)) kind = { id: "follow_up", p: kind.p };
     const yes = chance("yes");
     const no = chance("no");
     return {
@@ -334,7 +339,7 @@ export class Director {
       control: unsupported(heard.text) && chance("own_software") < 0.6 ? "other" : elseStops || (control?.id === "rename" && namesCode(heard.text)) ? null : control && control.id !== "none" && control.p > 0.5 && namesControl(control.id as Control, heard.text) && (chance("own_thread") > 0.5 || (control.id === "plan" && /plan mode/i.test(heard.text)) || control.id === "forget" || control.id === "changes") ? (control.id as Control) : null,
       now: chance("now") > 0.6 && saysNow(heard.text),
       forThread: chance("for_thread") > 0.7 && allowsAll(heard.text),
-      moveTo: last && chance("moved") > 0.7 ? { thread: named("instead", elsewhere) } : null,
+      moveTo: last && !changeOnly && chance("moved") > 0.7 ? { thread: named("instead", elsewhere) } : null,
       project: named("project", heard.projects),
       agent: agent && agent.id !== "none" && agent.p > 0.6 ? (agent.id as AgentName) : null,
       all: chance("all") > 0.8,
@@ -496,9 +501,14 @@ export class Director {
   }
 
   /** Which model and effort the user said. `named` without a `model` means it isn't in the list. */
-  async pick(text: string, models: Model[], now: Use | null, usual: string[] = []): Promise<{ named: boolean; model: Model | null; effort: string | null; between?: Model[] }> {
+  async pick(text: string, models: Model[], now: Use | null, usual: string[] = [], failing = false): Promise<{ named: boolean; model: Model | null; effort: string | null; between?: Model[]; from?: string }> {
     const current = models.find((model) => model.id === now?.model) ?? null;
-    const likely = likelyModels(text, models, [...new Set([providerSaid(text, models), current?.provider, ...usual].filter((one) => one !== undefined))]);
+    const from = providerSaid(text, models);
+    if (from && current && !namesBrand(text) && /\bsame model\b|\bprovider\b/i.test(text)) return { named: true, model: sameFrom(current, from, models), effort: null, from };
+    // A provider that just failed is no reason to use it again.
+    const order = failing ? usual.filter((one) => one !== current?.provider) : [...new Set([current?.provider, ...usual].filter((one) => one !== undefined))];
+    const there = from ? likelyModels(text, models.filter((model) => model.provider === from), order) : [];
+    const likely = there.length ? there : likelyModels(text, models, order);
     const efforts = [...new Set([...EFFORTS, ...[...likely, ...(current ? [current] : [])].flatMap((model) => model.efforts)])];
     const answers = await this.#api.decide({ user_said: text, model_now: current?.name ?? null }, {
       named: { type: "noul", instructions: "Does the user name an AI model or a brand of models to use, such as Opus, GPT, DeepSeek, Llama, Mistral or Qwen? Also one that is unknown or not in the list. Only naming an effort or variant, such as high, is not that." },
@@ -512,9 +522,10 @@ export class Director {
     if (!named) return { named, model: null, effort };
     // The words settle it nearly always. With eight kinds of one model, a model is sure of none of them.
     const { model, between } = chooseModel(text, likely);
-    if (model || !between.length) return { named, model, effort };
+    const via = there.length ? { from } : {};
+    if (model || !between.length) return { named, model, effort, ...via };
     const choice = answers.model?.type === "choice" && answers.model.choice !== "none" && (answers.model.probabilities[answers.model.choice] ?? 0) > 0.7 ? (likely[Number(answers.model.choice.slice(1))] ?? null) : null;
-    return { named, model: choice, effort, ...(!choice && { between }) };
+    return { named, model: choice, effort, ...via, ...(!choice && { between }) };
   }
 
   /** The new name in "call this one the payments fix". */

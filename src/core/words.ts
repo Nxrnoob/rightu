@@ -160,9 +160,21 @@ export const namesCode = (text: string): boolean => /\b(?:[a-z]+[A-Z]\w*|\w+[._/
 export const opensThread = (text: string): boolean => saysNew(text) || folderNamed(text) !== null || /\b(?:open|start|create)\b[^.]*\b(?:thread|session|chat|one|it)\b|खोल|\bkhol/iu.test(text);
 
 /** "Can you change the model then?", without saying to which one. */
-export const changesModel = (text: string): boolean => /\b(?:change|switch|pick|choose|try|use|set)\b[^.]{0,24}\bmodels?\b|\b(?:another|different|other|new) model\b|\bmodel\s+(?:बदल|badal|change)/iu.test(text);
+export const changesModel = (text: string): boolean => /\b(?:change|switch|pick|choose|try|use|set)\b[^.]{0,24}\bmodels?\b|\b(?:another|different|other|new) model\b|\bmodel\s+(?:बदल|badal|change)|\bsame model\b[^.]*\bprovider\b|\b(?:change|switch|use)\b[^.]{0,24}\bprovider\b[^.]{0,12}\b(?:open ?code|hyper|antigravity|claude|codex|openrouter|anthropic)/iu.test(text);
+/** "Use the Gemini Helium model in Antigravity and ask it to…" */
+export const usesModel = (text: string): boolean => namesBrand(text) && /\b(?:use|using|with|on)\b[^.]{0,50}\bmodel\b/i.test(text);
+/** Without what comes before the order itself: "Yeah, that was my fault. Can you change that to…" */
+export function toThePoint(text: string): string {
+  return text
+    .replace(/,?\s*\b(?:uh+|um+|hmm+)\b,?\s*/gi, " ")
+    .trim()
+    .replace(/^[^.?!]*\b(?:my (?:fault|bad|mistake)|sorry)[.!]\s*/i, "")
+    .replace(/^in (?:the )?(?:t3|open) ?code,? you (?:just )?(?:ran|started|opened|sent|made)\b[^.?!,]*[.?!,]\s*/i, "")
+    .replace(/^(?:(?:so|and|now|then|yeah|yes|okay|ok|alright|right)\b[,\s]*)+/i, "")
+    .replace(/^in (?:that|it)(?: one| thread)?,? (?=i want|can you|change|switch|use)/i, "");
+}
 
-const FOR_MODEL = /open ?code['’]?s? (?:go|zen|models?|subscription|provider)\b|\b(?:models?|go|subscription|provider) (?:in|from|of|on|under) (?:the )?open ?code\b/giu;
+const FOR_MODEL = /open ?code['’]?s? (?:go|zen|models?|subscription|provider)\b|\b(?:models?|go|subscription|provider) (?:in|from|of|on|under) (?:the )?open ?code\b|\bprovider (?:to|as|is) (?:the )?open ?code\b/giu;
 /** "DeepSeek in OpenCode Go" says where the model comes from, and not which app the thread is in. */
 export function appIsForModel(text: string): boolean {
   const rest = text.replace(FOR_MODEL, " ");

@@ -36,6 +36,8 @@ After the first use by a person:
 - "Can you change the model then?" is asked back, and not sent to the agent.
 - A permission is not read out again after a clear "allow it".
 - Rightu ignores a recording of itself.
+- "DeepSeek from OpenCode Go" and "same model, but from Hyper" use that provider.
+- A new thread in T3 Code doesn't start with a model that just failed.
 - `npm run record` opens a page to record test sentences with your own voice.
 - The language setting is gone. Rightu follows the language you speak, and Hindi is shown in Latin letters.
 - Settings in the widget, and a log of what was heard and done, kept on this computer for 14 days.

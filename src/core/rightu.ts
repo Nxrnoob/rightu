@@ -4,7 +4,7 @@ import { harmlessAlways } from "./safe.ts";
 import { homedir } from "node:os";
 import { basename } from "node:path";
 import { HOME, mentions, type Announcement, type Control, type Decision, type Director, type Heard } from "./director.ts";
-import { effortName, examples, type Use } from "./models.ts";
+import { effortName, examples, type Use, providerName } from "./models.ts";
 import { findFolder } from "./folders.ts";
 import { addsMore, asksChoices, bringsBack, cantUndo, saysAllow, saysNo, spokenList, dangles, folderNamed, lets, meansHere, NAME, onlyAnEffort, opensThread, sameAgain, saysLevel, saysAlways, saysNew, saysYes, threadNamed, withoutName } from "./words.ts";
 import { Emitter } from "./emitter.ts";
@@ -1029,7 +1029,7 @@ export class Rightu extends Emitter<RightuEvents> {
     };
     if (!connector.models || !connector.useModel) return stuck("noModel");
     const { list, now, usual } = await connector.models(threadId, projectId);
-    const { named, model: found, effort, between } = await this.#o.director.pick(said, list, now, usual);
+    const { named, model: found, effort, between, from } = await this.#o.director.pick(said, list, now, usual, [...this.#threads.values()].some((one) => one.id === threadId && one.status === "failed"));
     // The provider in use may be the one that doesn't work, so the others are named first.
     const models = examples(list, list.find((one) => one.id === now?.model)?.provider, usual);
     const model = found ?? (named ? null : list.find((one) => one.id === (decision.modelId ?? now?.model)));
@@ -1048,12 +1048,14 @@ export class Rightu extends Emitter<RightuEvents> {
     // The effort in use stays if the new model has it too. Otherwise that model's own usual one is used.
     const chosen = effort ?? now?.effort;
     const has = chosen && model.efforts.includes(chosen) ? chosen : undefined;
-    return { use: { model: model.id, ...(has && { effort: has }) }, label: has ? `${model.name}, ${effortName(has)}` : model.name };
+    return { use: { model: model.id, ...(has && { effort: has }) }, label: [model.name, ...(from ? [providerName(from)] : []), ...(has ? [effortName(has)] : [])].join(", ") };
   }
 
   /** Changes or tells the model of a thread. */
   async #changeModel(text: string, decision: Heeded): Promise<void> {
-    const thread = this.#about(decision, true);
+    // "In T3 Code, change the model" is about what just ran there. The answer names the thread.
+    const recent = decision.agent && !decision.specific ? this.#fitting(decision).find((one) => Date.now() - one.updatedAt < 10 * 60_000) : null;
+    const thread = this.#about(decision, true) ?? recent;
     if (!thread) {
       this.#unfinished = { kind: "order", text, at: Date.now(), decision };
       return this.#askWhich(this.#choices(decision));

@@ -6,7 +6,7 @@ import type { AgentName, Answers, Changes, Connector, ConnectorEvents, Message, 
 
 const model = (id: string, name: string, efforts: string[]): Model => ({ id, name, provider: id.split("/")[0]!, efforts });
 const MODELS: Record<AgentName, Model[]> = {
-  t3code: [model("claudeAgent/claude-opus-5-6", "Claude Opus 5.6", ["low", "medium", "high", "xhigh", "max"]), model("claudeAgent/claude-sonnet-5-6", "Claude Sonnet 5.6", ["low", "medium", "high"]), model("claudeAgent/claude-haiku-5-5", "Claude Haiku 5.5", []), model("opencode/opencode-go/deepseek-v4.1-flash", "DeepSeek V4.1 Flash 1214", ["low", "high", "max"]), model("opencode/opencode-go/deepseek-v4.1-flash-fast", "DeepSeek V4.1 Flash 1214 Fast", ["low", "high", "max"]), model("opencode/opencode/deepseek-v4.1-flash-free", "DeepSeek V4.1 Flash 1214 Free", ["low", "high", "max"]), model("opencode/hyper/deepseek-v4.1-flash-1017", "DeepSeek V4.1 Flash 1017", ["low", "high", "max"])],
+  t3code: [model("claudeAgent/claude-opus-5-6", "Claude Opus 5.6", ["low", "medium", "high", "xhigh", "max"]), model("claudeAgent/claude-sonnet-5-6", "Claude Sonnet 5.6", ["low", "medium", "high"]), model("claudeAgent/claude-haiku-5-5", "Claude Haiku 5.5", []), model("opencode/opencode-go/deepseek-v4.1-flash", "DeepSeek V4.1 Flash 1214", ["low", "high", "max"]), model("opencode/opencode-go/deepseek-v4.1-flash-fast", "DeepSeek V4.1 Flash 1214 Fast", ["low", "high", "max"]), model("opencode/opencode/deepseek-v4.1-flash-free", "DeepSeek V4.1 Flash 1214 Free", ["low", "high", "max"]), model("opencode/hyper/deepseek-v4.1-flash-1017", "DeepSeek V4.1 Flash 1017", ["low", "high", "max"]), model("hyper/deepseek-v4.1-flash-1214", "DeepSeek V4.1 Flash 1214", ["low", "high", "max"]), model("hyper/deepseek-v4-flash", "DeepSeek V4 Flash", ["low", "high"]), model("antigravity/gemini-helium", "Gemini Helium", ["low", "medium", "high"])],
   opencode: [model("opencode/deepseek-v4.1-flash-free", "DeepSeek V4.1 Flash Free", ["low", "high", "max"]), model("opencode/glm-5.3", "GLM 5.3", ["high", "max"])],
 };
 
@@ -84,6 +84,7 @@ export class FakeApp extends Emitter<ConnectorEvents> implements Connector {
     this.did.push(`${input.text === null ? "empty thread" : "new thread"} in ${place} on ${this.label}${this.#with(input.use)}${input.plan ? " in plan mode" : ""}${input.text === null ? "" : `: ${input.text}`}`);
     const id = this.#add({ project: input.projectId, title: input.title, reply: "", status: input.text === null ? "idle" : "running", minutes: 0 });
     this.set(id, {});
+    if (input.use) this.#use.set(id, input.use);
     return id;
   }
   async models(threadId: string | null): Promise<{ list: Model[]; now: Use | null }> {

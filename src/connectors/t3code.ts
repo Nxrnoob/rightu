@@ -446,7 +446,9 @@ export class T3CodeConnector extends Emitter<ConnectorEvents> implements Connect
 
   #modelFor(projectId: string): ModelSelection {
     const latest = (threads: T3Thread[]) => threads.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]?.modelSelection;
-    const all = [...this.#raw.values()];
+    // A model that just failed, for example without credits, would fail in the next thread too.
+    const worked = [...this.#raw.values()].filter((thread) => !thread.lastError && !/fail|error/i.test(thread.status));
+    const all = worked.length ? worked : [...this.#raw.values()];
     const model =
       this.#options.model ??
       this.#projects.get(projectId)?.defaultModelSelection ??

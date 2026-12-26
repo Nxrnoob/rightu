@@ -40,6 +40,7 @@ function pieces(text: string): string[] {
     .toLowerCase()
     .replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten)\b/g, (word) => String(NUMBERS.indexOf(word)))
     .replace(/(\d)\s*(?:point|dot|\.)\s*(\d)/g, "$1.$2")
+    .replace(/(\d)-(\d)(?!\d)/g, "$1.$2") // "V4-1"
     .replace(/([a-z])(\d)/g, "$1 $2")
     .replace(/(\d)([a-z])/g, "$1 $2")
     .match(/\d+(?:\.\d+)?|\p{L}+/gu) ?? [];
@@ -69,12 +70,28 @@ export function likelyModels(text: string, models: Model[], providers: string[] 
 /** Words that make another model of it. Nobody means "Fast" or "Free" without saying so. */
 const KINDS = new Set(["fast", "free", "economy", "mini", "nano", "lite", "preview", "thinking", "turbo", "plus", "pro", "flash", "max", "high", "low", "medium", "lightning", "instant"]);
 
-/** The provider that was said, as in "DeepSeek in OpenCode Go". */
+const plain = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+/** OpenCode's own provider is called Zen. "OpenCode" alone is nearly always the app. */
+const SPOKEN: Record<string, string> = { opencode: "opencodezen", claudeAgent: "claudecode" };
+const NAMES: Record<string, string> = { "opencode-go": "OpenCode Go", opencode: "OpenCode Zen", claudeAgent: "Claude", openai: "OpenAI", openrouter: "OpenRouter" };
+export const providerName = (provider: string): string => NAMES[provider] ?? provider.replace(/[-_]+/g, " ").replace(/(^|\s)\p{L}/gu, (letter) => letter.toUpperCase());
+
+/** The provider that was said, as in "DeepSeek in OpenCode Go". "OpenCode-AI" is how that is sometimes heard. */
 export function providerSaid(text: string, models: Model[]): string | undefined {
   const said = pieces(text);
-  const joined = new Set(said.flatMap((_, i) => [1, 2, 3].map((size) => said.slice(i, i + size).join(""))));
-  const plain = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-  return [...new Set(models.map((model) => model.provider))].filter((provider) => joined.has(plain(provider))).sort((a, b) => b.length - a.length)[0];
+  const groups = said.flatMap((_, i) => [1, 2, 3].map((size) => said.slice(i, i + size)));
+  const joined = new Set(groups.map((group) => group.join("")));
+  const providers = [...new Set(models.map((model) => model.provider))].map((id) => ({ id, name: SPOKEN[id] ?? plain(id) })).sort((a, b) => b.name.length - a.name.length);
+  const exact = providers.find(({ name }) => joined.has(name));
+  if (exact || !/\bproviders?\b/i.test(text)) return exact?.id;
+  const heard = groups.filter((group) => !/^(?:to|in|on|is|it|so|of|or|as|at|me|an|and|the)$/.test(group.at(-1) ?? "")).map((group) => group.join(""));
+  return providers.find(({ name }) => name.length > 7 && heard.some((other) => other.length === name.length && off(name, other) <= 2))?.id;
+}
+
+/** The same model from another provider. */
+export function sameFrom(model: Model, provider: string, models: Model[]): Model | null {
+  const name = pieces(model.name).join(" ");
+  return models.find((one) => one.provider === provider && pieces(one.name).join(" ") === name) ?? null;
 }
 
 /**

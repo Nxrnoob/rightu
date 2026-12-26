@@ -147,5 +147,7 @@ Tried with a real microphone and the T3 Code used for daily work.
 | 23:01 | Models are chosen by the words that were said | There are eight kinds of DeepSeek Flash, and a model could not decide between them. Tested on a real list of 212 models |
 | 23:01 | Switched a failed Claude thread to another provider in a copy of T3 Code | The next message was answered |
 | 23:01 | "Allow it" counts for the one request that waits, also after other news | Not for commands that can't be undone. 146 tests |
+| 23:08 | Seventh try by a person | "Use Gemini Helium in Antigravity" started with the model used before. "From OpenCode Go" and "change the provider" were not followed |
+| 23:20 | The provider that was said decides where a model comes from | The five sentences of that try were tested on the real list of models, and all found the right one. 178 simulated talks, 147 tests |
 
 Simulated users type their words, so this does not test hearing. The agents they talk about are played by a model and are less reliable than real ones.

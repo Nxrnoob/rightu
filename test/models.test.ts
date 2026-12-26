@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { chooseModel, examples, likelyModels, providerSaid, type Model } from "../src/core/models.ts";
+import { chooseModel, examples, likelyModels, providerName, providerSaid, sameFrom, type Model } from "../src/core/models.ts";
 
 const LIST: Model[] = [
   ["opencode-go/deepseek-v4.1-flash-fast", "DeepSeek V4.1 Flash 1214 Fast"],
@@ -57,4 +57,20 @@ test("a few models are named, one of each family", () => {
   assert.equal(examples(LIST), "GPT-6-Luna, DeepSeek V4.1 Flash 1214, Claude Opus 5.6, Gemini 3.5 Helium");
   // Claude may be what does not work.
   assert.doesNotMatch(examples(LIST, "claudeAgent"), /Claude/);
+});
+
+test("the provider that was said decides, also when it was misheard", () => {
+  const from = (text: string) => providerSaid(text, LIST);
+  assert.equal(from("use the DeepSeek V4-1 flash model from OpenCode Go provider"), "opencode-go");
+  assert.equal(from("Alright, same model but change the provider to OpenCode-AI."), "opencode-go");
+  assert.equal(from("change the provider to open code go in the T3 code"), "opencode-go");
+  assert.equal(from("DeepSeek Flash from Hyper"), "hyper");
+  // The app, and not a provider.
+  assert.equal(from("In OpenCode, change the model to DeepSeek Flash"), undefined);
+  assert.equal(from("change the provider in OpenCode"), undefined);
+  assert.equal(providerName("opencode-go"), "OpenCode Go");
+  assert.equal(pick("the DeepSeek V4-1 flash model from OpenCode Go provider", "hyper").model?.id, "opencode-go/deepseek-v4.1-flash");
+  const hyper = LIST.find((model) => model.id === "hyper/deepseek-v4.1-flash-1214")!;
+  assert.equal(sameFrom(hyper, "opencode-go", LIST)?.id, "opencode-go/deepseek-v4.1-flash");
+  assert.equal(sameFrom(hyper, "codex", LIST), null);
 });
