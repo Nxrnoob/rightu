@@ -1,0 +1,90 @@
+{
+ "title": "Finding old threads among 53",
+ "at": "2026-12-26T05:11:56.531Z",
+ "rows": [
+  {
+   "said": "Yeah, I I want you to ask the dynamic I3 bar that thread in the open code.",
+   "want": "The thread \"Dynamic i3bar media module\"",
+   "got": "\"Dynamic i3bar media module\"",
+   "ok": true
+  },
+  {
+   "said": "In the T3 code and the prompt analysis thread, I want you to run the catch-up skill in it.",
+   "want": "The thread \"Collect prompts across projects\"",
+   "got": "\"Collect prompts across projects\"",
+   "ok": true
+  },
+  {
+   "said": "In the kitchen timer thread, add a snooze button.",
+   "want": "There is no such thread, so it asks",
+   "got": "no thread",
+   "ok": true
+  },
+  {
+   "said": "Make a new page that shows the battery level.",
+   "want": "No other thread than the current one",
+   "got": "no thread",
+   "ok": true
+  },
+  {
+   "said": "Ask the dynamic i3 media so that thread in the open code to make the wallpaper switching animation a little slow because right now it is very fast.",
+   "want": "The thread \"Dynamic i3bar media module\"",
+   "got": "\"Dynamic i3bar media module\"",
+   "ok": true
+  },
+  {
+   "said": "There. Find the thread called collect prompt across projects and then run the prompt there.",
+   "want": "The thread \"Collect prompts across projects\"",
+   "got": "\"Collect prompts across projects\"",
+   "ok": true
+  },
+  {
+   "said": "blog में dark mode add करो",
+   "want": "No other thread than the current one",
+   "got": "no thread",
+   "ok": true
+  },
+  {
+   "said": "Fix the login bug in vicious and add a test for it.",
+   "want": "No other thread than the current one",
+   "got": "no thread",
+   "ok": true
+  },
+  {
+   "said": "No, not there. In the dynamic i3 bar thread.",
+   "want": "Moves the last order to \"Dynamic i3bar media module\"",
+   "got": "\"Dynamic i3bar media module\"",
+   "ok": true
+  },
+  {
+   "said": "login page पे Google sign in add करो",
+   "want": "No other thread than the current one",
+   "got": "no thread",
+   "ok": true
+  },
+  {
+   "said": "Also make it work on battery.",
+   "want": "No other thread than the current one",
+   "got": "\"Query i3 bar media session last update\"",
+   "ok": true
+  },
+  {
+   "said": "No, I didn't want you to run it in a query I3 code session. In T3 code, there is already a thread called prompt analysis. I want you to collect prompt across project, that is the name of the analysis. I want you to run it there. Stop it here and then run it.",
+   "want": "Moves the last order to \"Collect prompts across projects\"",
+   "got": "\"Collect prompts across projects\"",
+   "ok": true
+  },
+  {
+   "said": "Okay, stop the thread.",
+   "want": "No other thread than the current one",
+   "got": "\"rightu simulation\"",
+   "ok": true
+  },
+  {
+   "said": "No, not like that. Use the built-in timer instead.",
+   "want": "No other thread than the current one",
+   "got": "\"Query i3 bar media session last update\"",
+   "ok": true
+  }
+ ]
+}

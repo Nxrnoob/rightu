@@ -1,4 +1,5 @@
 // Runs the director against Sarvam's real models with made-up threads. Needs SARVAM_API_KEY in .env.
+import { save, type Row } from "./report.ts";
 import { existsSync } from "node:fs";
 import { Director, type Announcement, type Heard } from "../../src/core/director.ts";
 import { SarvamApi } from "../../src/core/sarvam/api.ts";
@@ -57,6 +58,7 @@ const cases: [string, Want, Partial<Heard>?][] = [
 
 const t0 = performance.now();
 let right = 0;
+const rows: Row[] = [];
 const times: number[] = [];
 const run = async ([text, want, more]: (typeof cases)[number]) => {
   const from = performance.now();
@@ -64,12 +66,15 @@ const run = async ([text, want, more]: (typeof cases)[number]) => {
   times.push(performance.now() - from);
   const seen = { kind: got.kind, thread: got.thread?.title, project: got.project?.name, agent: got.agent, allow: got.allow, picked: got.picked, own: got.ownAnswer, to: got.addressed > 0.3, all: got.all } as Record<string, unknown>;
   const wrong = Object.entries(want).filter(([key, value]) => JSON.stringify(seen[key]) !== JSON.stringify(value));
+  const plain = (value: object) => Object.entries(value).filter(([, one]) => one !== undefined).map(([key, one]) => `${key}: ${Array.isArray(one) ? one.join(" + ") || "none" : one}`).join(", ").replace(/_/g, " ");
+  rows.push({ said: text, want: plain(want), got: wrong.length ? plain(Object.fromEntries(wrong.map(([key]) => [key, seen[key]]))) : "as expected", ok: !wrong.length });
   if (!wrong.length) right++;
   return `${wrong.length ? "WRONG" : "ok   "} ${got.kind.padEnd(9)} ${got.sure.toFixed(2)} ${text}${wrong.map(([key, value]) => `\n        ${key}: wanted ${JSON.stringify(value)}, got ${JSON.stringify(seen[key])}`).join("")}`;
 };
 const lines: string[] = [];
 for (let i = 0; i < cases.length; i += 6) lines.push(...(await Promise.all(cases.slice(i, i + 6).map(run))));
 console.log(lines.join("\n"));
+save("director", "Orders and answers in Hindi, English and a mix", rows);
 times.sort((a, b) => a - b);
 console.log(`\n${right} of ${cases.length} right. Decision time: ${Math.round(times[times.length >> 1]!)} ms typical, ${Math.round(times.at(-1)!)} ms slowest\n`);
 

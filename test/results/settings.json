@@ -1,0 +1,192 @@
+{
+ "title": "Models, efforts, folders and controls",
+ "at": "2026-12-26T05:11:58.852Z",
+ "rows": [
+  {
+   "said": "Then can you change the uh variant to just high?",
+   "want": "about a model or effort, effort: high, no work to pass on",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Change it to extra high.",
+   "want": "about a model or effort, effort: xhigh, no work to pass on",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Use Opus 5.6 for the server hardening thread.",
+   "want": "about a model or effort, model: Claude Opus 5.6, no work to pass on",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Switch this to deep seek flash on max",
+   "want": "about a model or effort, model: DeepSeek V4.1 Flash 1214, effort: max, no work to pass on",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Open a new thread in OpenCode with GLM 5.3 on high and ask it how much storage is left.",
+   "want": "new task, about a model or effort, model: GLM 5.3, effort: high, with work",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "T3 code में नया thread खोलो, sonnet use करो, और login page ठीक करो",
+   "want": "new task, about a model or effort, model: Claude Sonnet 5.6, with work",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Start a new thread in vicious with GPT Luna, medium effort, and run the tests.",
+   "want": "about a model or effort, model: GPT-6-Luna, effort: medium, in vicious, with work",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Which model is this one using?",
+   "want": "about a model or effort, no work to pass on",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Can you open another thread in T3 Code?",
+   "want": "new task, no work to pass on",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Okay, uh new thread but not in the sidekick folder. Just open it in the uh home folder of this laptop.",
+   "want": "new task, in the home folder, no work to pass on",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "A new thread in a local folder.",
+   "want": "new task, no work to pass on",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Open a new thread in blog with Opus on low.",
+   "want": "new task, about a model or effort, model: Claude Opus 5.6, effort: low, in blog, no work to pass on",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Alright, in the OpenCode, can you start a new thread and ask it to say the current free storage in this laptop?",
+   "want": "new task, with work",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Can you ask it again to check the free storage?",
+   "want": "with work",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Add a setting to the app where people can pick between Opus and Sonnet.",
+   "want": "with work",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Set the log level to high in the server config.",
+   "want": "with work",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Try again with the free DeepSeek one.",
+   "want": "about a model or effort, model: DeepSeek V4.1 Flash 1214 Free",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Use Llama 9 for this.",
+   "want": "about a model or effort, no such model",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Archive this thread, I'm done with it.",
+   "want": "control: archive",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Bring that thread back.",
+   "want": "control: unarchive",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Rename this to storage check.",
+   "want": "control: rename",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Put the blog one in plan mode.",
+   "want": "control: plan",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Okay, it can make changes now.",
+   "want": "control: build",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Which files did it change?",
+   "want": "control: changes",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Compact this thread, it's getting long.",
+   "want": "control: compact",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Forget that last message, don't send it.",
+   "want": "control: forget",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Archive the old blog posts from 2019.",
+   "want": "with work, nothing done to the thread itself",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Rename the function to getUser everywhere.",
+   "want": "with work, nothing done to the thread itself",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Make a plan page for the pricing.",
+   "want": "with work, nothing done to the thread itself",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Delete the changes in the config file.",
+   "want": "with work, nothing done to the thread itself",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "What did it do last?",
+   "want": "nothing done to the thread itself",
+   "got": "as expected",
+   "ok": true
+  }
+ ]
+}

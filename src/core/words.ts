@@ -38,7 +38,7 @@ export const namesControl = (control: Control, text: string): boolean => CONTROL
 /** Allowing more than this one time has to be said in so many words. */
 const FOR_ALL = word("always|every ?time|from now on|(?:don't|do not|stop) ask\\w*|(?:whole|entire|rest of (?:the|this)) (?:thread|session|run|chat)|(?:this|the) (?:thread|session|run)|all (?:the |of the )?(?:access|permissions?)|(?:everything|anything|whatever) (?:that )?it asks\\w*|हमेशा|हर बार|पूरे thread");
 /** Settings of a thread that can't be changed by voice yet. */
-export const unsupported = (text: string): boolean => word(`fast mode|full access|access mode|permission mode|(?:delete|remove) (?:this|that|the) (?:\\S+ ){0,4}(?:${THREAD})`).test(text);
+export const unsupported = (text: string): boolean => word(`fast mode|full access|access mode|permission mode|(?:delete|remove) (?:this|that|the) (?:\\S+ ){0,4}(?:${THREAD})(?!\\s+(?:button|link|icon|option|menu|page|dialog|endpoint|route|function|variable))`).test(text);
 export const undoes = (text: string): boolean => word("undo|revert|roll ?back").test(text);
 export const bringsBack = (text: string): boolean => word("bring (?:\\S+ ){0,6}back|unarchive|वापस (?:ला\\S*|कर\\S*)").test(text);
 
@@ -119,7 +119,7 @@ export function stopsSomethingElse(text: string, titles: string[]): boolean {
 }
 
 /** Without the name of a model, a level counts only next to one of these. "Font size to medium" is work. */
-export const aboutEffort = (text: string): boolean => word("effort|variant|reasoning|think\\w*|harder").test(text);
+export const aboutEffort = (text: string): boolean => word("effort|variant|reasoning|think(?:ing)? (?:level|effort|mode|budget|harder|more|less|longer)|harder").test(text);
 export const saysLevel = (text: string): boolean => text.trim().split(/\s+/).length <= 7 && word("low|medium|high|max|maximum").test(text);
 export const namesBrand = (text: string): boolean => word("opus|sonnet|haiku|fable|claude|gpt|codex|luna|deep ?seek|glm|kimi|gemini|helium|qwen|llama|grok|mistral|nemotron|minimax").test(text);
 

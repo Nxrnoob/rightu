@@ -3,7 +3,7 @@ import test from "node:test";
 import { homedir } from "node:os";
 import { alike, candidates, HOME, mentions, type Announcement, type Decision, type Director, type Heard } from "../src/core/director.ts";
 import { Emitter } from "../src/core/emitter.ts";
-import type { Words } from "../src/core/hearing.ts";
+import { alikeSound, type Words } from "../src/core/hearing.ts";
 import { ENGLISH, type Style } from "../src/core/languages.ts";
 import { Rightu, type Listening, type Speaking } from "../src/core/rightu.ts";
 import type { ChatMessage } from "../src/core/sarvam/api.ts";
@@ -1919,4 +1919,17 @@ test("83. a thread is found by what it wrote, but not without any shared word", 
   const thread = makeThread({ id: "a", title: "Recording screen", projectName: "sidekick", lastReply: "It is installed on the Pixel with adb." });
   assert.equal(mentions("did it install on my Pixel", thread), true);
   assert.equal(mentions("ask it to say hello and nothing else", thread), false);
+});
+
+test("84. work stays in the current thread when another one only shares an everyday word", () => {
+  const blog = makeThread({ id: "b", title: "Move blog to Astro", projectName: "blog", lastReply: "Two posts still fail to build because of the charts." });
+  assert.equal(mentions("delete everything in the build folder and build again", blog, true), false);
+  assert.equal(mentions("fix those two posts with the charts", blog, true), true);
+  assert.equal(mentions("why does it fail to build", blog), true);
+});
+
+test("85. a short word is not taken for a name, and a name is kept", () => {
+  assert.equal(alikeSound("T3 Code.", "हाँ।"), false);
+  assert.equal(alikeSound("T3 Code.", "D3 code."), true);
+  assert.equal(alikeSound("Rightu.", "Right."), true);
 });

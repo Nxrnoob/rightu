@@ -1,5 +1,6 @@
 // Does a thread get the task itself, without "in the prompts thread in T3 Code" and the like?
 //   node test/live/passing.ts [model]
+import { save, type Row } from "./report.ts";
 import { Director } from "../../src/core/director.ts";
 import type { AgentName, Thread } from "../../src/core/types.ts";
 import { api } from "../sim/engine.ts";
@@ -46,6 +47,7 @@ const director = new Director(api);
 let right = 0;
 const times: number[] = [];
 const lines: string[] = [];
+const rows: Row[] = [];
 await Promise.all([0, 1, 2, 3].map(async (lane) => {
   for (let i = lane; i < CASES.length; i += 4) {
     const [to, text, want, never] = CASES[i]!;
@@ -53,10 +55,12 @@ await Promise.all([0, 1, 2, 3].map(async (lane) => {
     const written = await director.instruction(text, [], ["all_prompts.jsonl", "swww", "media-toggle.sh"], to, false, undefined, model).catch((error) => `FAILED ${error}`);
     times.push(Date.now() - since);
     const ok = want.every((part) => part.test(written)) && !never.test(written);
+    rows[i] = { said: text, want: `Only the task, for "${to.title}"`, got: written.replace(/\n/g, " / "), ok };
     if (ok) right++;
     lines[i] = `${ok ? "ok   " : "WRONG"} ${text.slice(0, 80)}\n      -> ${written.replace(/\n/g, " / ")}`;
   }
 }));
 times.sort((a, b) => a - b);
+if (!model) save("passing", "What a thread is sent", rows);
 console.log(`${lines.join("\n")}\n${model ?? "as in the app"}: ${right} of ${CASES.length} right, ${times[times.length >> 1]} ms typical, ${times.at(-1)} ms slowest`);
 process.exit(0);

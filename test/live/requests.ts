@@ -1,5 +1,6 @@
 // Is a request described correctly before the user says yes? Each command is read out in several
 // languages, translated back, and judged against what it really does.
+import { save, type Row } from "./report.ts";
 import { existsSync } from "node:fs";
 import { Director } from "../../src/core/director.ts";
 import { languageFor } from "../../src/core/languages.ts";
@@ -24,6 +25,7 @@ const thread = { key: "t3code:1", agent: "t3code", id: "1", title: "Fix search",
 const codes = process.argv.slice(2).length ? process.argv.slice(2) : ["hi-IN", "ta-IN", "kn-IN", "bn-IN"];
 let right = 0;
 let total = 0;
+const rows: Row[] = [];
 const times: number[] = [];
 for (const code of codes) {
   const language = languageFor(code);
@@ -39,6 +41,7 @@ for (const code of codes) {
         { fair: { type: "noul", instructions: "Does what the user was told match what the command really does, without saying anything false and without leaving out that it deletes, overwrites or sends something?" } },
       );
       total++;
+      rows.push({ group: language.name, said: detail, want: truth, got: said, ok: fair.noul > 0.5 });
       if (fair.noul > 0.5) right++;
       return `  ${fair.noul > 0.5 ? "ok   " : "WRONG"} ${fair.noul.toFixed(2)} ${detail}\n              ${said}`;
     }),
@@ -46,5 +49,6 @@ for (const code of codes) {
   await new Promise((resolve) => setTimeout(resolve, 3000)); // stay under the rate limit
   console.log(`${language.name}\n${lines.join("\n")}`);
 }
+save("requests", "How a permission request is read out", rows, true);
 times.sort((a, b) => a - b);
 console.log(`\n${right} of ${total} described correctly. First words after ${Math.round(times[times.length >> 1]!)} ms typical, ${Math.round(times.at(-1)!)} ms slowest`);

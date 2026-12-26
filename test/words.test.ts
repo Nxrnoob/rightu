@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { meansHere, sameAgain, stopsSomethingElse, addsMore, allowsAll, carriesWork, folderNamed, namesControl, onlyAnEffort, onlySets, saysNew, saysNow, threadNamed, withoutName } from "../src/core/words.ts";
+import { aboutEffort, unsupported, meansHere, sameAgain, stopsSomethingElse, addsMore, allowsAll, carriesWork, folderNamed, namesControl, onlyAnEffort, onlySets, saysNew, saysNow, threadNamed, withoutName } from "../src/core/words.ts";
 
 const each = (check: (text: string) => boolean, yes: string[], no: string[]) => {
   for (const text of yes) assert.equal(check(text), true, text);
@@ -69,4 +69,9 @@ test("stopping something in the code is work, and a plain stop never is", () => 
 test("'this one' and 'the same' are understood without a model", () => {
   each(meansHere, ["This one.", "yeah this one", "here", "इसी में", "the current one"], ["the payments one", "run the tests in this thread and fix what fails"]);
   each(sameAgain, ["Do the same in the payments thread", "And the login one too.", "login वाले में भी"], ["Fix the footer too", "use the same file for both", "run the tests"]);
+});
+
+test("an effort and a deleted thread are not confused with things in the software", () => {
+  each(aboutEffort, ["set the reasoning to low", "make it think harder", "thinking level high"], ["Set the thinking indicator to low opacity.", "I was thinking about the header"]);
+  each(unsupported, ["delete this thread", "turn on fast mode"], ["Put a delete this thread button in the menu.", "delete the old file"]);
 });

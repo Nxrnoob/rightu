@@ -5,7 +5,7 @@ import { basename } from "node:path";
 import { HOME, mentions, type Announcement, type Control, type Decision, type Director, type Heard } from "./director.ts";
 import { closestEffort, effortName, type Use } from "./models.ts";
 import { findFolder } from "./folders.ts";
-import { addsMore, bringsBack, folderNamed, lets, meansHere, NAME, opensThread, sameAgain, saysLevel, saysNew, threadNamed, withoutName } from "./words.ts";
+import { addsMore, bringsBack, folderNamed, lets, meansHere, NAME, onlyAnEffort, opensThread, sameAgain, saysLevel, saysNew, threadNamed, withoutName } from "./words.ts";
 import { Emitter } from "./emitter.ts";
 import type { Words } from "./hearing.ts";
 import { ENGLISH, languageFor, styleOf, type Language, type MorePhrase, type Phrase, type Style } from "./languages.ts";
@@ -356,6 +356,8 @@ export class Rightu extends Emitter<RightuEvents> {
       return this.#trace({ what: "ignored", why: "the user said it was not for Rightu", text: unsure.text });
     }
 
+    // In a conversation, naming a thread or an effort is not something one says to a friend.
+    if (inConversation && !decision.control && decision.kind !== "stop" && ((decision.thread && threadNamed(text)) || onlyAnEffort(text))) decision.addressed = Math.max(decision.addressed, 0.75);
     const { maybe, act } = MEANT[inConversation ? "inConversation" : "outOfNowhere"];
     const named = NAME.test(text);
     if (!named && decision.addressed < maybe) return this.#trace({ what: "ignored", why: "not for Rightu", text, addressed: decision.addressed, inConversation });
@@ -576,7 +578,7 @@ export class Rightu extends Emitter<RightuEvents> {
     decision.maybe = decision.maybe.map(real);
     // "Ask it to…" is about the thread they are in. A model sometimes picks another one from the list.
     const here = this.#focused();
-    if (here && decision.thread && decision.thread.key !== here.key && !decision.specific && !mentions(text, this.#asSaid(decision.thread))) decision.thread = null;
+    if (here && decision.thread && decision.thread.key !== here.key && !decision.specific && !mentions(text, this.#asSaid(decision.thread), WORK_KINDS.has(decision.kind))) decision.thread = null;
     // "In OpenCode, tell the login thread…" is not about a login thread in another app.
     if (decision.thread && decision.agent && decision.thread.agent !== decision.agent) {
       decision.thread = null;

@@ -1,4 +1,5 @@
 // Two orders in one sentence: are they cut in the right place, using only the user's own words?
+import { save, type Row } from "./report.ts";
 import { Director } from "../../src/core/director.ts";
 import { api } from "../sim/engine.ts";
 
@@ -15,15 +16,18 @@ const CASES: [string, number][] = [
 ];
 const letters = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim().split(" ");
 let right = 0;
+const rows: Row[] = [];
 const lines = await Promise.all(
   CASES.map(async ([text, want]) => {
     const parts = await director.split(text);
     const own = new Set(letters(text));
     const invented = parts.flatMap(letters).filter((word) => !own.has(word));
     const ok = parts.length === want && !invented.length;
+    rows.push({ said: text, want: want === 1 ? "One order" : `${want} orders, in the user's own words`, got: parts.join(" | "), ok });
     if (ok) right++;
     return `${ok ? "ok   " : "WRONG"} ${parts.join("  |  ")}${invented.length ? `  invented: ${invented.join(", ")}` : ""}`;
   }),
 );
+save("split", "Two orders in one sentence", rows);
 console.log(`${lines.join("\n")}\n${right} of ${CASES.length} right`);
 process.exit(0);

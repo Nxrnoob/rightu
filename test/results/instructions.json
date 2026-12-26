@@ -1,0 +1,90 @@
+{
+ "title": "The first message of a new thread",
+ "at": "2026-12-26T05:12:13.682Z",
+ "rows": [
+  {
+   "said": "Add an RSS feed to the blog.",
+   "want": "Only this order, and nothing from earlier",
+   "got": "Add an RSS feed to the blog.",
+   "ok": true
+  },
+  {
+   "said": "और एक test भी लिख दो उसके लिए",
+   "want": "Only this order, and nothing from earlier",
+   "got": "Write a test for the dark mode button in the header.",
+   "ok": true
+  },
+  {
+   "said": "उसको left side में डाल दो",
+   "want": "Only this order, and nothing from earlier",
+   "got": "Move the dark mode button to the left side.",
+   "ok": true
+  },
+  {
+   "said": "Delete the old search file, but keep the tests.",
+   "want": "Only this order, and nothing from earlier",
+   "got": "Delete the old search file, but keep the tests.",
+   "ok": true
+  },
+  {
+   "said": "Run the tests and tell me what fails.",
+   "want": "Only this order, and nothing from earlier",
+   "got": "Run the tests and tell me what fails.",
+   "ok": true
+  },
+  {
+   "said": "login page पे Google sign in add करो",
+   "want": "Only this order, and nothing from earlier",
+   "got": "Add Google sign in to the login page.",
+   "ok": true
+  },
+  {
+   "said": "Make it 100 instead of 60.",
+   "want": "Only this order, and nothing from earlier",
+   "got": "Change the rate limit in server config to 100 instead of 60.",
+   "ok": true
+  },
+  {
+   "said": "What's the server config status? Which port is it on?",
+   "want": "Only this order, and nothing from earlier",
+   "got": "What is the status of server/config.js? Which port is it on?",
+   "ok": true
+  },
+  {
+   "said": "T3 code में नया thread खोलो, sonnet use करो, और login page ठीक करो",
+   "want": "Only the task, without where or with which model",
+   "got": "Fix the login page. (title: Fix the login page)",
+   "ok": true
+  },
+  {
+   "said": "In vicious, start a fresh one and change the log level to info.",
+   "want": "Only the task, without where or with which model",
+   "got": "Change the log level to info. (title: Vicious info log)",
+   "ok": true
+  },
+  {
+   "said": "Alright, in the OpenCode, can you start a new thread and ask it to say the current free storage in this laptop?",
+   "want": "Only the task, without where or with which model",
+   "got": "What is the current free storage in this laptop? (title: Laptop free storage status)",
+   "ok": true
+  },
+  {
+   "said": "Open a new thread in OpenCode with GLM 5.3 on high and ask it how much storage is left.",
+   "want": "Only the task, without where or with which model",
+   "got": "How much storage is left? (title: Remaining storage capacity)",
+   "ok": true
+  },
+  {
+   "said": "New thread in the home folder. Find the ten biggest files in Downloads.",
+   "want": "Only the task, without where or with which model",
+   "got": "Find the ten biggest files in Downloads. (title: Largest downloads files)",
+   "ok": true
+  },
+  {
+   "said": "Start a new thread in the rightu project and write how to install OpenCode in the README.",
+   "want": "Only the task, without where or with which model",
+   "got": "Write how to install OpenCode in the README. (title: Installing opencode in readme)",
+   "ok": true
+  }
+ ]
+}

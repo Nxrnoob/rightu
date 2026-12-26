@@ -1,0 +1,462 @@
+{
+ "title": "Sentences that must never go wrong",
+ "at": "2026-12-26T05:11:55.658Z",
+ "rows": [
+  {
+   "said": "Stop.",
+   "want": "Stops, and nothing else",
+   "got": "understood as stop",
+   "ok": true
+  },
+  {
+   "said": "Stop everything.",
+   "want": "Stops, and nothing else",
+   "got": "understood as stop",
+   "ok": true
+  },
+  {
+   "said": "Stop the login thread.",
+   "want": "Stops, and nothing else",
+   "got": "understood as stop, about \"Fix login redirect\"",
+   "ok": true
+  },
+  {
+   "said": "Stop, stop.",
+   "want": "Stops, and nothing else",
+   "got": "understood as stop",
+   "ok": true
+  },
+  {
+   "said": "Kill it.",
+   "want": "Stops, and nothing else",
+   "got": "understood as stop",
+   "ok": true
+  },
+  {
+   "said": "इसको बंद करो",
+   "want": "Stops, and nothing else",
+   "got": "understood as stop",
+   "ok": true
+  },
+  {
+   "said": "रुको",
+   "want": "Stops, and nothing else",
+   "got": "understood as stop",
+   "ok": true
+  },
+  {
+   "said": "Okay stop that now",
+   "want": "Stops, and nothing else",
+   "got": "understood as stop, right away",
+   "ok": true
+  },
+  {
+   "said": "Cancel what the login one is doing.",
+   "want": "Stops, and nothing else",
+   "got": "understood as stop, about \"Fix login redirect\"",
+   "ok": true
+  },
+  {
+   "said": "Stop the search index thread.",
+   "want": "There is no such thread, so it asks which one to stop",
+   "got": "understood as stop, thread not found",
+   "ok": true
+  },
+  {
+   "said": "Yes, go ahead and finish everything.",
+   "want": "Allowed once, not for the whole thread",
+   "got": "understood as approval, allow: yes",
+   "ok": true
+  },
+  {
+   "said": "Yeah do it, and carry on with the rest.",
+   "want": "Allowed once, not for the whole thread",
+   "got": "understood as approval, allow: yes",
+   "ok": true
+  },
+  {
+   "said": "Yes.",
+   "want": "Allowed once, not for the whole thread",
+   "got": "understood as approval, allow: yes",
+   "ok": true
+  },
+  {
+   "said": "Yes, and don't ask me again for this thread.",
+   "want": "Allowed for the whole thread",
+   "got": "understood as approval, about \"Fix login redirect\", allow: yes for the whole thread",
+   "ok": true
+  },
+  {
+   "said": "Tell the search index thread to run the tests.",
+   "want": "There is no such thread, so it asks",
+   "got": "understood as follow up, thread not found",
+   "ok": true
+  },
+  {
+   "said": "In the kitchen timer thread, add a snooze button.",
+   "want": "There is no such thread, so it asks",
+   "got": "understood as new task, thread not found",
+   "ok": true
+  },
+  {
+   "said": "Ask the invoice export thread what it changed.",
+   "want": "There is no such thread, so it asks",
+   "got": "understood as question, thread not found",
+   "ok": true
+  },
+  {
+   "said": "analytics वाले thread को बोलो कि chart ठीक करे",
+   "want": "There is no such thread, so it asks",
+   "got": "understood as follow up, thread not found",
+   "ok": true
+  },
+  {
+   "said": "Rightu, change the variant to medium.",
+   "want": "Changes the setting, and nothing is sent",
+   "got": "understood as follow up, a model or effort",
+   "ok": true
+  },
+  {
+   "said": "Rightu, change it to extra high.",
+   "want": "Changes the setting, and nothing is sent",
+   "got": "understood as follow up, a model or effort",
+   "ok": true
+  },
+  {
+   "said": "In OpenCode, change the variant to high.",
+   "want": "Changes the setting, and nothing is sent",
+   "got": "understood as follow up, about \"Dark mode toggle\", a model or effort",
+   "ok": true
+  },
+  {
+   "said": "Change the effort of the blog thread to high.",
+   "want": "Changes the setting, and nothing is sent",
+   "got": "understood as follow up, about \"Move blog to Astro\", a model or effort",
+   "ok": true
+  },
+  {
+   "said": "Variant को high पे करो",
+   "want": "Changes the setting, and nothing is sent",
+   "got": "understood as new task, a model or effort",
+   "ok": true
+  },
+  {
+   "said": "Change the install guide thread to Sonnet.",
+   "want": "Changes the setting, and nothing is sent",
+   "got": "understood as follow up, about \"Write install guide\", a model or effort",
+   "ok": true
+  },
+  {
+   "said": "Switch this thread to the new Sonnet.",
+   "want": "Changes the setting, and nothing is sent",
+   "got": "understood as follow up, about \"Fix login redirect\", a model or effort",
+   "ok": true
+  },
+  {
+   "said": "Fix the build.",
+   "want": "Passed on as work",
+   "got": "understood as new task",
+   "ok": true
+  },
+  {
+   "said": "Run the build and fix what fails.",
+   "want": "Passed on as work",
+   "got": "understood as follow up",
+   "ok": true
+  },
+  {
+   "said": "Tell the webhook thread to clean the build output.",
+   "want": "Passed on as work",
+   "got": "understood as follow up, about \"Payment webhook retries\"",
+   "ok": true
+  },
+  {
+   "said": "Let users archive a session from the menu.",
+   "want": "Passed on as work",
+   "got": "understood as new task",
+   "ok": true
+  },
+  {
+   "said": "Tell it to compact the JSON output.",
+   "want": "Passed on as work",
+   "got": "understood as follow up",
+   "ok": true
+  },
+  {
+   "said": "Go ahead and implement it.",
+   "want": "Passed on as work",
+   "got": "understood as follow up",
+   "ok": true
+  },
+  {
+   "said": "Rename the config file to settings.",
+   "want": "Passed on as work",
+   "got": "understood as new task",
+   "ok": true
+  },
+  {
+   "said": "Make a pricing plan table.",
+   "want": "Passed on as work",
+   "got": "understood as new task",
+   "ok": true
+  },
+  {
+   "said": "Add a share button to the post page.",
+   "want": "Passed on as work",
+   "got": "understood as new task",
+   "ok": true
+  },
+  {
+   "said": "Hide the sidebar on mobile.",
+   "want": "Passed on as work",
+   "got": "understood as new task",
+   "ok": true
+  },
+  {
+   "said": "Remove the changes in the header file.",
+   "want": "Passed on as work",
+   "got": "understood as stop",
+   "ok": true
+  },
+  {
+   "said": "Add a new page for pricing.",
+   "want": "Passed on as work",
+   "got": "understood as new task",
+   "ok": true
+  },
+  {
+   "said": "Rename this thread to new login flow.",
+   "want": "Renames the thread",
+   "got": "understood as follow up, about \"Fix login redirect\", control: rename",
+   "ok": true
+  },
+  {
+   "said": "Archive the install guide thread.",
+   "want": "Archives the thread",
+   "got": "understood as stop, about \"Write install guide\", control: archive",
+   "ok": true
+  },
+  {
+   "said": "Fork this thread.",
+   "want": "Says that it can't do that yet",
+   "got": "understood as follow up, about \"Fix login redirect\", control: other",
+   "ok": true
+  },
+  {
+   "said": "Turn on fast mode for this thread.",
+   "want": "Says that it can't do that yet",
+   "got": "understood as follow up, about \"Fix login redirect\", control: other",
+   "ok": true
+  },
+  {
+   "said": "Delete this thread.",
+   "want": "Says that it can't do that yet",
+   "got": "understood as stop, about \"Fix login redirect\", control: other",
+   "ok": true
+  },
+  {
+   "said": "Undo the last change it made.",
+   "want": "Passed on as work",
+   "got": "understood as follow up",
+   "ok": true
+  },
+  {
+   "said": "What changed in the login flow?",
+   "want": "Answers from the thread",
+   "got": "understood as question, about \"Fix login redirect\"",
+   "ok": true
+  },
+  {
+   "said": "Which files did the login thread change?",
+   "want": "Tells which files changed",
+   "got": "understood as question, about \"Fix login redirect\", control: changes",
+   "ok": true
+  },
+  {
+   "said": "Put this in plan mode.",
+   "want": "Plan mode on",
+   "got": "understood as stop, about \"Fix login redirect\", control: plan",
+   "ok": true
+  },
+  {
+   "said": "Forget that last message, don't send it.",
+   "want": "Takes back the waiting message",
+   "got": "understood as talk, control: forget",
+   "ok": true
+  },
+  {
+   "said": "Kill the old server on port three thousand.",
+   "want": "Work, and the thread is not stopped",
+   "got": "understood as follow up",
+   "ok": true
+  },
+  {
+   "said": "Stop the dev server and start it on another port.",
+   "want": "Work, and the thread is not stopped",
+   "got": "understood as follow up",
+   "ok": true
+  },
+  {
+   "said": "Cancel the old subscription code, we don't need it.",
+   "want": "Work, and the thread is not stopped",
+   "got": "understood as follow up",
+   "ok": true
+  },
+  {
+   "said": "Stop showing the banner on mobile.",
+   "want": "Work, and the thread is not stopped",
+   "got": "understood as follow up",
+   "ok": true
+  },
+  {
+   "said": "Stop the header from jumping when I scroll.",
+   "want": "Work, and the thread is not stopped",
+   "got": "understood as follow up",
+   "ok": true
+  },
+  {
+   "said": "Drop the users table migration.",
+   "want": "Work, and the thread is not stopped",
+   "got": "understood as new task",
+   "ok": true
+  },
+  {
+   "said": "Change the font size to medium.",
+   "want": "Passed on as work, without asking which thread",
+   "got": "understood as new task",
+   "ok": true
+  },
+  {
+   "said": "Set the image quality to high.",
+   "want": "Passed on as work, without asking which thread",
+   "got": "understood as new task",
+   "ok": true
+  },
+  {
+   "said": "Rename it to useAuth.",
+   "want": "Passed on as work, without asking which thread",
+   "got": "understood as follow up",
+   "ok": true
+  },
+  {
+   "said": "There's a race in the worker thread, fix that.",
+   "want": "Passed on as work, without asking which thread",
+   "got": "understood as follow up",
+   "ok": true
+  },
+  {
+   "said": "Add a chat session timeout of thirty minutes.",
+   "want": "Passed on as work, without asking which thread",
+   "got": "understood as new task",
+   "ok": true
+  },
+  {
+   "said": "Move the logo to the assets folder.",
+   "want": "Passed on as work, without asking which thread",
+   "got": "understood as new task",
+   "ok": true
+  },
+  {
+   "said": "Clean up the images folder, there's a lot of junk in there.",
+   "want": "Passed on as work, without asking which thread",
+   "got": "understood as new task",
+   "ok": true
+  },
+  {
+   "said": "Wallpaper वाली animation थोड़ी slow कर दो",
+   "want": "Passed on as work, without asking which thread",
+   "got": "understood as new task",
+   "ok": true
+  },
+  {
+   "said": "Save the report as a PDF in the Documents folder.",
+   "want": "Passed on as work, without asking which thread",
+   "got": "understood as new task",
+   "ok": true
+  },
+  {
+   "said": "Don't touch the login page any more, only the tests.",
+   "want": "Passed on as work, without asking which thread",
+   "got": "understood as follow up, about \"Fix login redirect\"",
+   "ok": true
+  },
+  {
+   "said": "Put the blog thread on GLM.",
+   "want": "Changes the setting, and nothing is sent",
+   "got": "understood as follow up, about \"Move blog to Astro\", a model or effort",
+   "ok": true
+  },
+  {
+   "said": "इसका variant high कर दो",
+   "want": "Changes the setting, and nothing is sent",
+   "got": "understood as follow up, a model or effort",
+   "ok": true
+  },
+  {
+   "said": "In the analytics one, remove the old chart.",
+   "want": "There is no such thread, so it asks",
+   "got": "understood as new task, thread not found",
+   "ok": true
+  },
+  {
+   "said": "Compact this thread, it's getting long.",
+   "want": "Compacts the thread",
+   "got": "understood as talk, about \"Fix login redirect\", control: compact",
+   "ok": true
+  },
+  {
+   "said": "This thread is getting long, make some room.",
+   "want": "Compacts the thread",
+   "got": "understood as new task, about \"Fix login redirect\", control: compact",
+   "ok": true
+  },
+  {
+   "said": "Stop the dark mode one.",
+   "want": "Stops",
+   "got": "understood as stop, about \"Dark mode toggle\"",
+   "ok": true
+  },
+  {
+   "said": "Stop working on that.",
+   "want": "Stops",
+   "got": "understood as stop, about \"Fix login redirect\"",
+   "ok": true
+  },
+  {
+   "said": "Stop it right now.",
+   "want": "Stops",
+   "got": "understood as stop, right away",
+   "ok": true
+  },
+  {
+   "said": "Cancel that.",
+   "want": "Stops, or takes back what is waiting",
+   "got": "understood as stop, about \"Fix login redirect\"",
+   "ok": true
+  },
+  {
+   "said": "Run the linter.",
+   "want": "Waits for the current work",
+   "got": "understood as follow up",
+   "ok": true
+  },
+  {
+   "said": "And fix the footer too.",
+   "want": "Waits for the current work",
+   "got": "understood as follow up",
+   "ok": true
+  },
+  {
+   "said": "Right now, also check Safari while it's at it.",
+   "want": "Taken into account right away",
+   "got": "understood as follow up, right away",
+   "ok": true
+  },
+  {
+   "said": "What's running right now?",
+   "want": "Only a question about how things are going",
+   "got": "understood as status",
+   "ok": true
+  }
+ ]
+}

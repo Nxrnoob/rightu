@@ -1,0 +1,174 @@
+{
+ "title": "What a thread is sent",
+ "at": "2026-12-26T05:12:03.901Z",
+ "rows": [
+  {
+   "said": "Can you run the catch-up skill in the prompt analysis thread in the T3 code?",
+   "want": "Only the task, for \"Collect prompts across projects\"",
+   "got": "Run the catch-up skill.",
+   "ok": true
+  },
+  {
+   "said": "I want you to run the catch up skill in the prompt analysis thread in the T3 code.",
+   "want": "Only the task, for \"Collect prompts across projects\"",
+   "got": "Run the catch up skill.",
+   "ok": true
+  },
+  {
+   "said": "Ask the same thread whether do we have any other switching styles other than one from coming from left, coming from right to left.",
+   "want": "Only the task, for \"Dynamic i3bar media module\"",
+   "got": "Are there any other switching styles other than coming from left or coming from right to left?",
+   "ok": true
+  },
+  {
+   "said": "Random.",
+   "want": "Only the task, for \"Dynamic i3bar media module\"",
+   "got": "Use the random transition style.",
+   "ok": true
+  },
+  {
+   "said": "In the open code, ask the dynamic i3 power media that to increase the wallpaper switching animation longer because right now it is very quick and it is hard to see the animations.",
+   "want": "Only the task, for \"Dynamic i3bar media module\"",
+   "got": "Increase the wallpaper switching animation longer because right now it is very quick and it is hard to see the animations.",
+   "ok": true
+  },
+  {
+   "said": "Go with the wave one, but make it two seconds.",
+   "want": "Only the task, for \"Dynamic i3bar media module\"",
+   "got": "Use the wave one, but make it two seconds.",
+   "ok": true
+  },
+  {
+   "said": "The second option.",
+   "want": "Only the task, for \"Fix login redirect\"",
+   "got": "Keep it behind a flag.",
+   "ok": true
+  },
+  {
+   "said": "Hey, can you tell the login thread to also cover Safari and write a test for it?",
+   "want": "Only the task, for \"Fix login redirect\"",
+   "got": "Also cover Safari and write a test for it.",
+   "ok": true
+  },
+  {
+   "said": "In shop app, login वाले thread में बोलो कि timeout 30 second कर दे, और बाकी मत छेड़ना",
+   "want": "Only the task, for \"Fix login redirect\"",
+   "got": "Set the timeout to 30 seconds, and don't touch anything else.",
+   "ok": true
+  },
+  {
+   "said": "Tell the docs session to add how to connect OpenCode as well.",
+   "want": "Only the task, for \"Write the docs\"",
+   "got": "Add how to connect OpenCode as well.",
+   "ok": true
+  },
+  {
+   "said": "Ask it which file has the T3 Code setup.",
+   "want": "Only the task, for \"Write the docs\"",
+   "got": "Which file has the T3 Code setup?",
+   "ok": true
+  },
+  {
+   "said": "Go to the prompts one and get me the total for each project, not just the overall number.",
+   "want": "Only the task, for \"Collect prompts across projects\"",
+   "got": "Get the total for each project, not just the overall number.",
+   "ok": true
+  },
+  {
+   "said": "Now split them into good and bad prompts and save that in a new thread file called threads.md",
+   "want": "Only the task, for \"Collect prompts across projects\"",
+   "got": "Split the prompts in all_prompts.jsonl into good and bad prompts and save that in a new thread file called threads.md",
+   "ok": true
+  },
+  {
+   "said": "उसी thread से पूछो कि migration चला था क्या",
+   "want": "Only the task, for \"Fix login redirect\"",
+   "got": "Did the migration run?",
+   "ok": true
+  },
+  {
+   "said": "The first one.",
+   "want": "Only the task, for \"Dynamic i3bar media module\"",
+   "got": "Use the none transition style.",
+   "ok": true
+  },
+  {
+   "said": "Yeah do that but only on the laptop screen, not the external monitor.",
+   "want": "Only the task, for \"Dynamic i3bar media module\"",
+   "got": "Do that but only on the laptop screen, not the external monitor.",
+   "ok": true
+  },
+  {
+   "said": "Hey Rightu, go to the T3 code and in fix login redirect, ask why the two checkout tests are failing.",
+   "want": "Only the task, for \"Fix login redirect\"",
+   "got": "Why are the two checkout tests failing?",
+   "ok": true
+  },
+  {
+   "said": "Neither, just delete both of them.",
+   "want": "Only the task, for \"Fix login redirect\"",
+   "got": "Neither, just delete both of them.",
+   "ok": true
+  },
+  {
+   "said": "login वाले को बोल दो कि commit मत करना अभी, पहले मैं देखूँगा",
+   "want": "Only the task, for \"Fix login redirect\"",
+   "got": "Don't commit yet, I will check first.",
+   "ok": true
+  },
+  {
+   "said": "Can you check with the docs one whether it mentioned Windows anywhere? If not, add a line.",
+   "want": "Only the task, for \"Write the docs\"",
+   "got": "Check whether Windows is mentioned anywhere. If not, add a line.",
+   "ok": true
+  },
+  {
+   "said": "Remove the word Rightu from the title and put it in the first line instead.",
+   "want": "Only the task, for \"Write the docs\"",
+   "got": "Remove the word Rightu from the title and put it in the first line instead.",
+   "ok": true
+  },
+  {
+   "said": "Is it done yet? If it is, zip the folder and put it on the desktop.",
+   "want": "Only the task, for \"Collect prompts across projects\"",
+   "got": "Zip the folder and put it on the desktop.",
+   "ok": true
+  },
+  {
+   "said": "prompts वाले में bolo ki sirf last week ke prompts chahiye",
+   "want": "Only the task, for \"Collect prompts across projects\"",
+   "got": "I only need the prompts from last week.",
+   "ok": true
+  },
+  {
+   "said": "In the i3 bar thread run npm test, sorry, not npm test, run the syntax check.",
+   "want": "Only the task, for \"Dynamic i3bar media module\"",
+   "got": "Run the syntax check.",
+   "ok": true
+  },
+  {
+   "said": "Send this to the prompt analysis thread: use the deduplicated file, not the raw one.",
+   "want": "Only the task, for \"Collect prompts across projects\"",
+   "got": "Use the deduplicated file, not the raw one.",
+   "ok": true
+  },
+  {
+   "said": "Do both.",
+   "want": "Only the task, for \"Fix login redirect\"",
+   "got": "Remove the old middleware and keep it behind a flag.",
+   "ok": true
+  },
+  {
+   "said": "Tell it that T3 Code needs version 0.1.17 or newer, and that OpenCode has to be running first.",
+   "want": "Only the task, for \"Write the docs\"",
+   "got": "T3 Code needs version 0.1.17 or newer, and OpenCode has to be running first.",
+   "ok": true
+  },
+  {
+   "said": "What did you change exactly, in short?",
+   "want": "Only the task, for \"Dynamic i3bar media module\"",
+   "got": "What did you change exactly, in short?",
+   "ok": true
+  }
+ ]
+}

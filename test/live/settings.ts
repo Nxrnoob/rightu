@@ -1,4 +1,5 @@
 // Model, effort, empty threads and folders by voice. Is each one understood, and is the right model found?
+import { save, type Row } from "./report.ts";
 import { homedir } from "node:os";
 import { Director, HOME } from "../../src/core/director.ts";
 import type { Model } from "../../src/core/models.ts";
@@ -55,6 +56,8 @@ const CASES: [string, Want][] = [
 const director = new Director(api);
 let right = 0;
 const lines: string[] = [];
+const rows: Row[] = [];
+const words = (want: Want) => [want.kind?.replace("_", " "), want.control ? `control: ${want.control}` : "", want.model && "about a model or effort", want.id ? `model: ${LIST.find((one) => one.id === want.id)?.name}` : want.id === null && !want.effort ? "no such model" : "", want.effort && `effort: ${want.effort}`, want.project && `in ${want.project}`, want.task === true && "with work", want.task === false && "no work to pass on", want.control === null && "nothing done to the thread itself"].filter(Boolean).join(", ");
 await Promise.all([0, 1, 2, 3].map(async (lane) => {
   for (let i = lane; i < CASES.length; i += 4) {
     const [text, want] = CASES[i]!;
@@ -69,9 +72,11 @@ await Promise.all([0, 1, 2, 3].map(async (lane) => {
       want.id !== undefined && (pick!.model?.id ?? null) !== want.id && `picked ${pick!.model?.id} (named ${pick!.named})`,
       want.effort !== undefined && pick!.effort !== want.effort && `effort ${pick!.effort}`,
     ].filter(Boolean);
+    rows[i] = { said: text, want: words(want), got: wrong.length ? wrong.join(", ") : "as expected", ok: !wrong.length };
     if (!wrong.length) right++;
     lines[i] = `${wrong.length ? "WRONG" : "ok   "} ${text}${wrong.length ? `\n      -> ${wrong.join(", ")}` : ""}`;
   }
 }));
+save("settings", "Models, efforts, folders and controls", rows);
 console.log(`${lines.join("\n")}\n${right} of ${CASES.length} right`);
 process.exit(0);

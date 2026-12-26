@@ -1,0 +1,54 @@
+{
+ "title": "Two orders in one sentence",
+ "at": "2026-12-26T05:11:56.954Z",
+ "rows": [
+  {
+   "said": "shop-app में tests चला दो और blog में RSS feed add करो",
+   "want": "2 orders, in the user's own words",
+   "got": "shop-app में tests चला दो | blog में RSS feed add करो",
+   "ok": true
+  },
+  {
+   "said": "Stop the login one, and tell server hardening to turn on basic auth.",
+   "want": "2 orders, in the user's own words",
+   "got": "Stop the login one | tell server hardening to turn on basic auth.",
+   "ok": true
+  },
+  {
+   "said": "in shop app, make the search trim spaces, and in vicious change the log level to info",
+   "want": "2 orders, in the user's own words",
+   "got": "in shop app make the search trim spaces | in vicious change the log level to info",
+   "ok": true
+  },
+  {
+   "said": "Add a dark mode toggle, make it remember the choice, and write a test.",
+   "want": "One order",
+   "got": "Add a dark mode toggle make it remember the choice and write a test.",
+   "ok": true
+  },
+  {
+   "said": "ignore those two checkout tests since they were already broken. And going back to that blog move, get it to set up the RSS feed now",
+   "want": "2 orders, in the user's own words",
+   "got": "ignore those two checkout tests since they were already broken. | going back to that blog move get it to set up the RSS feed now",
+   "ok": true
+  },
+  {
+   "said": "Fix the login bug, then run the tests and tell me what fails.",
+   "want": "One order",
+   "got": "Fix the login bug then run the tests and tell me what fails.",
+   "ok": true
+  },
+  {
+   "said": "Set the rate limit to 80 and leave the port alone.",
+   "want": "One order",
+   "got": "Set the rate limit to 80 and leave the port alone.",
+   "ok": true
+  },
+  {
+   "said": "Okay, leave those two chart posts for now. Actually, on the media thing, tell it to show the song title only when something is playing.",
+   "want": "2 orders, in the user's own words",
+   "got": "Okay leave those two chart posts for now. | Actually on the media thing tell it to show the song title only when something is playing.",
+   "ok": true
+  }
+ ]
+}

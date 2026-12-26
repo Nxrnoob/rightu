@@ -133,5 +133,7 @@ Tried with a real microphone and the T3 Code used for daily work.
 | 10:22 | All 16 worked on. Stop, archive, allowing everything and naming a thread now also need the right words | One of the user's own sentences broke on the way. It is a fixed test now |
 | 10:27 | The same reviewer checked again | 16 fixed or nearly fixed. 4 new mistakes that had to be fixed first, among them "kill the old server" stopping the agent. 9 smaller ones |
 | 10:31 | Those 13 worked on as well | 76 risky sentences, 119 tests, all steps on both copies |
+| 10:37 | A page with every tested sentence, what should happen and what happened | `docs/tested.md`. The reviewer's conversations became a permanent check |
+| 10:51 | Read all results, also those that were counted as right | 5 more faults found and fixed. "Haan" was heard as "T3 Code", and "delete everything in the build folder" went to another project |
 
 Simulated users type their words, so this does not test hearing. The agents they talk about are played by a model and are less reliable than real ones.

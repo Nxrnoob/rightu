@@ -1,5 +1,6 @@
 // Many threads, and the one that was named is old. Is it found, and is it asked about if not?
 // The sentences are the ones a user really said, with the mistakes of speech recognition.
+import { save, type Row } from "./report.ts";
 import { candidates, Director } from "../../src/core/director.ts";
 import type { AgentName, Thread } from "../../src/core/types.ts";
 import { api } from "../sim/engine.ts";
@@ -35,14 +36,17 @@ const CASES: { text: string; want: string | null; last?: { text: string; thread:
 ];
 const director = new Director(api);
 let right = 0;
+const rows: Row[] = [];
 const lines = await Promise.all(CASES.map(async (c) => {
   const d = await director.understand({ text: c.text, focus: c.focus, asked: null, threads, projects, agents: [{ agent: "t3code", label: "T3 Code" }, { agent: "opencode", label: "OpenCode" }], lastSpoken: null, ...(c.last && { lastOrder: c.last }) });
   const got = c.moved ? d.moveTo?.thread : d.thread;
   // The current thread may be named or not. Both lead to it.
   const place = (got?.title ?? null) === c.want || (c.want === null && got === c.focus);
   const ok = place && (c.moved === undefined || Boolean(d.moveTo) === c.moved) && (c.specific === undefined || d.specific === c.specific);
+  rows.push({ said: c.text, want: c.moved ? `Moves the last order to "${c.want}"` : c.want ? `The thread "${c.want}"` : c.specific ? "There is no such thread, so it asks" : "No other thread than the current one", got: got ? `"${got.title}"` : "no thread", ok });
   if (ok) right++;
   return `${ok ? "ok   " : "WRONG"} ${c.text.slice(0, 70)}\n      -> ${got?.title ?? "none"} | ${d.kind} | names one: ${d.specific} | moved: ${d.moveTo ? (d.moveTo.thread?.title ?? "unclear") : "no"} | maybe: ${d.maybe.map((t) => t.title).join(", ")}`;
 }));
+save("threads", "Finding old threads among 53", rows);
 console.log(`${threads.length} threads, ${candidates(run, threads).length} offered\n${lines.join("\n")}\n${right} of ${CASES.length} right`);
 process.exit(0);

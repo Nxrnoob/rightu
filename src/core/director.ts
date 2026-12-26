@@ -167,11 +167,14 @@ export function alike(text: string, names: string[]): string[] {
 
 /** What the home folder is called among the projects. */
 /** Whether a sentence has any word from a thread's name, project or last words. Without one, picking that thread was a guess. */
-export function mentions(text: string, thread: Thread): boolean {
+export function mentions(text: string, thread: Thread, work = false): boolean {
   const words = (line: string) => (romanize(line).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => (word.length > 2 || /\d/.test(word)) && !COMMON.has(word) && !SMALL.has(word));
   const said = words(text);
-  return words(`${thread.title} ${thread.projectName} ${thread.lastReply?.slice(0, 1500) ?? ""}`).some((word) => said.some((other) => word.startsWith(other) || other.startsWith(word)));
+  const shares = (line: string, skip?: Set<string>) => words(line).some((word) => !skip?.has(word) && said.some((other) => word.startsWith(other) || other.startsWith(word)));
+  // Every thread talks about builds and tests. For work that is no reason to leave the current one.
+  return shares(`${thread.title} ${thread.projectName}`) || shares(thread.lastReply?.slice(0, 1500) ?? "", work ? EVERYWHERE : undefined);
 }
+const EVERYWHERE = new Set("build builds built test tests tested testing file files folder folders run runs fail fails failed fix fixed error errors page pages header footer button code change changes changed add added new old delete remove update updated work works working done finished start started install installed version branch commit push deploy server config log logs table image images link links text move moved set because".split(" "));
 const SMALL = new Set("say says said now can could will would should have has had also just all any some then than but out one two more use using used get got let please hello okay yes only else nothing".split(" "));
 export const HOME = "the home folder";
 const COMMON = new Set("the and for with that this from into thread threads session project code open opencode ask tell run want make you your its was are did not there where what which last update".split(" "));
@@ -501,7 +504,8 @@ export class Director {
     const saysEffort = answers.says_effort?.type === "noul" && answers.says_effort.noul > 0.5;
     const effort = saysEffort && answers.effort?.type === "choice" && answers.effort.choice !== "none" ? answers.effort.choice.slice(2) : null;
     const choice = answers.model?.type === "choice" ? answers.model : null;
-    const model = named && choice && choice.choice !== "none" && (choice.probabilities[choice.choice] ?? 0) > 0.4 ? (likely[Number(choice.choice.slice(1))] ?? null) : null;
+    // When only one model has the name that was said, there is nothing to choose.
+    const model = named && likely.length === 1 ? likely[0]! : named && choice && choice.choice !== "none" && (choice.probabilities[choice.choice] ?? 0) > 0.4 ? (likely[Number(choice.choice.slice(1))] ?? null) : null;
     return { named, model, effort };
   }
 

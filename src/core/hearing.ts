@@ -3,6 +3,7 @@
 // Only the second one knows the names to expect. With nothing but noise it "hears" those names, so
 // words count only if the first one heard something too.
 import { languageFor, LANGUAGES, type Language } from "./languages.ts";
+import { off } from "./models.ts";
 import { romanize } from "./romanize.ts";
 import { Ears } from "./sarvam/ears.ts";
 
@@ -59,6 +60,8 @@ export class Hearing {
       this.#switch(other);
       return { text: live.text, shown: romanize(live.text), language: other };
     }
+    // A short word can be taken for an expected name: "haan" became "T3 Code". The one without names knows better.
+    if (live && main.text && this.#onlyNames(main.text) && !this.#onlyNames(live.text) && !alikeSound(main.text, live.text)) return { text: live.text, shown: romanize(live.text) };
     return { text: main.text, shown: romanize(main.text) };
   }
 
@@ -95,4 +98,11 @@ export class Hearing {
     this.#main.setTerms(this.#terms);
     this.#main.warm().catch(() => {});
   }
+}
+
+/** "D3 code" is "T3 Code" without knowing the name. "Haan" is something else. */
+export function alikeSound(a: string, b: string): boolean {
+  const plain = (text: string) => romanize(text).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const [one, other] = [plain(a), plain(b)];
+  return off(one, other) <= Math.max(one.length, other.length) * 0.5;
 }

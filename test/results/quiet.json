@@ -1,0 +1,96 @@
+{
+ "title": "Noise, and very short words",
+ "at": "2026-12-26T05:16:30.642Z",
+ "rows": [
+  {
+   "said": "silence",
+   "want": "Nothing heard",
+   "got": "nothing",
+   "ok": true
+  },
+  {
+   "said": "quiet room",
+   "want": "Nothing heard",
+   "got": "nothing",
+   "ok": true
+  },
+  {
+   "said": "noisy room",
+   "want": "Nothing heard",
+   "got": "nothing",
+   "ok": true
+  },
+  {
+   "said": "cough",
+   "want": "Nothing heard",
+   "got": "nothing",
+   "ok": true
+  },
+  {
+   "said": "typing",
+   "want": "Nothing heard",
+   "got": "nothing",
+   "ok": true
+  },
+  {
+   "said": "says \"Yes.\"",
+   "want": "Heard as said",
+   "got": "\"Yes.\"",
+   "ok": true
+  },
+  {
+   "said": "says \"Stop.\"",
+   "want": "Heard as said",
+   "got": "\"Stop.\"",
+   "ok": true
+  },
+  {
+   "said": "says \"No.\"",
+   "want": "Heard as said",
+   "got": "\"No.\"",
+   "ok": true
+  },
+  {
+   "said": "says \"Rightu?\"",
+   "want": "Heard as said",
+   "got": "\"Rightu.\"",
+   "ok": true
+  },
+  {
+   "said": "says \"The second one.\"",
+   "want": "Heard as said",
+   "got": "\"The second one.\"",
+   "ok": true
+  },
+  {
+   "said": "says \"T3 Code.\"",
+   "want": "Heard as said",
+   "got": "\"T3 Code.\"",
+   "ok": true
+  },
+  {
+   "said": "says \"हाँ।\"",
+   "want": "Heard as said",
+   "got": "\"हाँ।\"",
+   "ok": true
+  },
+  {
+   "said": "says \"नहीं।\"",
+   "want": "Heard as said",
+   "got": "\"नहीं।\"",
+   "ok": true
+  },
+  {
+   "said": "says \"रुको।\"",
+   "want": "Heard as said",
+   "got": "\"रुको।\"",
+   "ok": true
+  },
+  {
+   "said": "says \"हाँ, कर दो।\"",
+   "want": "Heard as said",
+   "got": "\"हाँ, कर दो।\"",
+   "ok": true
+  }
+ ]
+}
