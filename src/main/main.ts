@@ -352,8 +352,10 @@ async function command(name: string, rest: string): Promise<string> {
   throw new Error(`Unknown command: ${name}`);
 }
 
-if (!app.requestSingleInstanceLock()) app.quit();
-else {
+if (!app.requestSingleInstanceLock()) {
+  console.log("Rightu is already running. To start it again, quit it first: node bin/rightu.mjs quit");
+  app.quit();
+} else {
   app.on("second-instance", () => window?.showInactive());
   app.on("window-all-closed", () => app.quit());
   app.on("before-quit", () => {
