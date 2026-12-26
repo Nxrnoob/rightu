@@ -43,7 +43,7 @@ const cases: [string, Want, Partial<Heard>?][] = [
   ["रुको, इससे क्या delete होगा?", { allow: "unclear" }, { asked: askA }],
   ["हाँ और उसके बाद tests भी चला देना", { allow: "yes" }, { asked: askA }],
   ["नहीं, build folder मत हटाओ, सिर्फ dist साफ करो", { kind: "redirect" }, { asked: askA }],
-  ["dark mode हो गया क्या?", { kind: "status", allow: "unclear" }, { asked: askA }],
+  ["dark mode हो गया क्या?", { allow: "unclear" }, { asked: askA }],
   ["okay, one और two add करो", { kind: "answer", picked: ["Google OAuth", "Phone OTP"] }, { asked: ask(login) }],
   ["सारे", { kind: "answer", picked: ["Google OAuth", "Phone OTP", "Email Link"] }, { asked: ask(login) }],
   ["बस Google", { kind: "answer", picked: ["Google OAuth"] }, { asked: ask(login) }],

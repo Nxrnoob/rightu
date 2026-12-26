@@ -4,7 +4,7 @@ Talk to your coding agents and hear them talk back, in English, Hindi, Tamil, Te
 
 <img src="docs/rightu.png" width="420" alt="The Rightu widget with a question from T3 Code, what the user said, what Rightu said, and two threads" />
 
-You run a few agents at once and can't watch all of them. Rightu tells you when one is done, stuck or waiting for you, and you answer by voice. It works with T3 Code, which also runs Claude Code and Codex, and with OpenCode.
+You run a few agents at once and can't watch all of them. Rightu tells you when one is done, stuck or waiting for you, and you just talk back. No key, no window to open. It works with T3 Code, which also runs Claude Code and Codex, and with OpenCode.
 
 ## What you can say
 
@@ -18,10 +18,18 @@ You run a few agents at once and can't watch all of them. Rightu tells you when 
 | "उसके बाद linter भी चला देना" | Adds to the same thread |
 | "रुको" / "सब रोक दो" | Stops one thread, or all of them |
 | "Dark mode का क्या हुआ?" | Tells you how it is going |
+| "Which port is the vicious server on?" | Looks in that project's thread, and asks the thread if the answer isn't there |
+| "Add tests in the shop, and update the README in the blog" | Sends each part to the right place |
 
 A yes only counts for a request Rightu has read out to you. If it isn't clear, it asks again.
 
-It listens in Hindi and English to begin with. For another language, set `language` in the config file to `ta-IN`, `te-IN`, `kn-IN`, `bn-IN` or `mr-IN`. English still works alongside it.
+It follows the language you speak. There is nothing to set.
+
+### The open microphone
+
+Rightu listens all the time and works out what is meant for it. Talk to a colleague or a video in the background is ignored. If something would change your work and it isn't clear, it asks "Was that for me?" Starting with its name always works.
+
+Sound leaves your computer only while someone is talking. You can turn the microphone off with a right-click on the widget, or listen only while a key is held, in the settings.
 
 ## Run it
 
@@ -34,36 +42,30 @@ npm install
 npm start
 ```
 
-Paste the key into the widget, then click **Connect T3 Code**. Rightu gets access to threads only, not to settings, files or terminals.
+Paste the key into the widget, then connect T3 Code and OpenCode in its settings. In T3 Code, Rightu gets access to threads only, not to settings, files or terminals.
 
 ### The talk key
+
+Only needed if you set listening to "with a key".
 
 - **Mac, Windows and most Linux desktops:** press Ctrl or ⌘ + Shift + Space to talk, and again when you're done.
 - **Sway:** set `"holdKey"` in the config file to a free key, such as `"Mod4+z"`, then hold it while you talk.
 - **Any desktop:** hold the round button, or bind your own keys to `bin/rightu.mjs talk start` and `talk stop`.
 
-### OpenCode
-
-```bash
-OPENCODE_SERVER_PASSWORD=choose-one opencode serve --port 4096
-```
-
-Set `"enabled": true` under `opencode` in the config file, and start Rightu with the same `OPENCODE_SERVER_PASSWORD`.
-
 ### Config file
 
-`~/.config/rightu/config.json` on Linux, `~/Library/Application Support/Rightu/config.json` on Mac, `%APPDATA%\Rightu\config.json` on Windows. It holds the language, voice, shortcut, main app and permission mode.
+`~/.config/rightu/config.json` on Linux, `~/Library/Application Support/Rightu/config.json` on Mac, `%APPDATA%\Rightu\config.json` on Windows. It holds what the settings show, and also the main app and the permission mode. The log of what was heard and done is in the `log` folder next to it. It stays on your computer and is deleted after 14 days.
 
 ## Built with Sarvam
 
 | Model | What it does here |
 | --- | --- |
-| **Saaras v4** | Turns speech into text while you talk. Gets the project's own names to listen for |
-| **Sarvam Prism** | Works out what you meant: new task, answer, yes, no, stop, change of plan or a question. Checks what a command would do before you are asked about it |
+| **Saaras v4** | Turns speech into text, twice at once: one guesses the language, the other gets mixed speech right |
+| **Sarvam Prism** | Works out whether you were talking to Rightu, and what you meant: new task, answer, yes, no, stop, change of plan or a question. Checks what a command would do before you are asked about it |
 | **Sarvam 105B Conversations** | Writes the instruction for the agent, and turns its updates into a sentence or two |
 | **Bulbul v4 Flash** | Speaks |
 
-The first sound comes 0.55 to 0.75 seconds after the end of your sentence in normal use.
+The first sound usually comes 0.5 to 0.8 seconds after Rightu knows you have finished. With a key, that is when you let go. With the open microphone, it is after a pause of 0.7 seconds.
 
 ## How it fits together
 
@@ -86,8 +88,8 @@ npm run check   # types
 npm test        # no network needed
 ```
 
-`test/live` runs against Sarvam and against separate copies of T3 Code and OpenCode. The first timings are in [sarvam-tests](sarvam-tests/README.md).
+`test/live` runs against Sarvam and against separate copies of T3 Code and OpenCode. `test/sim` lets small models play developers who talk to Rightu and then judge it. The first timings are in [sarvam-tests](sarvam-tests/README.md).
 
 ## Status
 
-Day 2 of the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon). Used on Linux so far. Mac and Windows packages build but have not been tried on those systems yet. What changed and when is in the [changelog](CHANGELOG.md).
+Day 2 of the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon). Used on Linux so far. Mac and Windows packages build but have not been tried on those systems yet. What changed is in the [changelog](CHANGELOG.md), and how it was built, step by step, in the [build log](docs/build-log.md).

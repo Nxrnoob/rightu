@@ -84,3 +84,29 @@ Tried with a real microphone and the T3 Code used for daily work.
 | about 05:00 | English speech showed up in Hindi letters first and changed to English after |
 | about 05:00 | Holding a key gets in the way. It should listen all the time |
 | about 05:00 | The look is still the sketch. It should be minimal and modern |
+
+## 26 December 2026: after the first use
+
+| Time | What was done | Result |
+| --- | --- | --- |
+| 05:05 | Wrote this log from the session records | |
+| 05:07 | Compared ways of listening on English and Hinglish | Hindi mode got 11 of 12 right but showed English in Hindi letters while talking. Automatic mode showed it right but got 8 of 12. Rightu now uses both at once, and the language setting is gone |
+| 05:08 | Looked at how OpenCode's background service can be found | One click connects it |
+| 05:10 | Both connectors can read a thread's messages. Subagents are hidden | |
+| 05:12 | Questions are answered from the thread's own conversation, or passed on to the thread | |
+| 05:14 | Wrote the open microphone, the pause while others talk, the settings and the local log | |
+| 05:17 | Set up test copies with projects like the ones used in real life | |
+| 05:19 | Replayed the first user's requests | OpenCode only, correct server config, open points included |
+| 05:21 | Earlier questions were mixed into a new one | Fixed. Only new words are passed on |
+| 05:22 | Helium, Luna and DeepSeek wrote 151 things an open microphone might hear | Asking "who is this for?" tells them apart 93% of the time |
+| 05:24 | Unclear requests that would change something are now checked with "Was that for me?" | |
+| 05:26 | Ran the app hands-free on one long recording | Worked. A question for a colleague reached a thread, and a video cut Rightu off. Both fixed |
+| 05:28 | Nine simulated developers, played by the three small models, talked to Rightu | Average score 3.9 of 10. "Say it again" 10 times in 61 sentences |
+| 05:28 | Claude Opus tried it on the test copies for 12 conversations | 11 findings, among them two orders in one sentence and a lost answer |
+| 05:29 | Drew four looks for the widget | `design/ui-styles.html` |
+| 05:33 | Fixed the findings from both | 85 tests |
+| 05:36 | **Commit `fcfdc62`**: hands-free and answers from the threads. One test was failing in it | Fixed in `45a734e` |
+| 05:37 | The same nine developers again | No "say it again", no silence and no "I don't know" in 48 sentences. The average score did not rise: 3.6 of 10. Most complaints left are about the made-up agents leaving work half done |
+| 05:41 | Reran all live checks | 20 of 20 requests described correctly |
+
+Simulated users type their words, so this does not test hearing. The agents they talk about are played by a model and are less reliable than real ones.

@@ -130,6 +130,7 @@ const MEANT = { inConversation: { maybe: 0.4, act: 0.7 }, outOfNowhere: { maybe:
 const countWords = (text: string) => text.trim().split(/\s+/).length;
 /** The option agents add for "none of these". */
 const OTHER = /^\W*(?:other|others|something else|custom|none of (?:these|the above))\b/i;
+const WORK_KINDS = new Set<Decision["kind"]>(["new_task", "follow_up", "redirect"]);
 const HARMLESS = new Set<Decision["kind"]>(["talk", "status", "question", "more", "repeat"]);
 const UNSURE_MS = 15_000;
 /** With the microphone open, a "yes" only counts this soon after the request was read out. */
@@ -544,7 +545,7 @@ export class Rightu extends Emitter<RightuEvents> {
     const history = [...this.#history];
     this.#remember("user", text);
     try {
-      if (decision.orders && !decision.all) await this.#actOnEach(text, asked, history, stops, decision);
+      if (decision.orders && !decision.all && (WORK_KINDS.has(decision.kind) || decision.kind === "stop")) await this.#actOnEach(text, asked, history, stops, decision);
       else await this.#act(text, decision, asked, history, stops);
     } catch (error) {
       this.#fail(error);
@@ -687,12 +688,13 @@ export class Rightu extends Emitter<RightuEvents> {
       return this.#speakAll(this.#o.director.answer(question, thread, messages, history, this.#style, more, speech.signal), speech);
     }
     // Asking makes an agent work, so a remark that the microphone happened to pick up must not do it.
-    if (decision.openMic && !couldKnow) return this.#trace({ what: "ignored", why: "nothing a thread could know", text });
+    // A thread that was named can always be asked.
+    if (decision.openMic && !couldKnow && !decision.thread) return this.#trace({ what: "ignored", why: "nothing a thread could know", text });
     if (decision.openMic && !decision.openMic.mayAsk) {
       this.#unsure = { text, shown: this.#heard, asked, decision: { ...decision, openMic: { mayAsk: true } }, stops: this.#stops.length, at: Date.now() };
       return this.#speak("forMe");
     }
-    if (!couldKnow) return this.#status(text, decision, history);
+    if (!couldKnow && !decision.thread) return this.#status(text, decision, history);
     this.#acknowledge("asking", thread);
     this.#wanted.set(thread.key, { text: question, question: true, runsBefore: thread.status === "running" ? 1 : 0 });
     this.#trace({ what: "asked the thread", thread: thread.title, question });
