@@ -13,6 +13,9 @@ export interface Setup {
   micOff: boolean;
   muted: boolean;
   keepLog: boolean;
+  /** The voice in use, and the ones to choose from. */
+  voice: string;
+  voices: { speaker: string; name: string }[];
   /** The key to hold on Sway, and the shortcut elsewhere. */
   talkKey: string;
   /** How to talk, in words for this computer. */
@@ -47,7 +50,7 @@ export interface FromWidget {
   saveKey: [string];
   connectT3: [];
   connectOpenCode: [boolean];
-  set: [name: "listening" | "muted" | "keepLog" | "talkKey" | "micOff", value: string | boolean];
+  set: [name: "listening" | "muted" | "voice" | "keepLog" | "talkKey" | "micOff", value: string | boolean];
 }
 
 export interface Bridge {

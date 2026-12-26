@@ -18,6 +18,9 @@ After the first use by a person:
 - A thread is found by its name or project, however old it is. If Rightu can't find it, it asks and never picks another.
 - "Not there, do it in the prompts thread" moves the last order.
 - Silence and noise are no longer heard as words.
+- A thread gets only the task, without which thread or app it was for. Short answers like "random" are written out in full.
+- Numbers are read in the language of the sentence.
+- Six voices to choose from in the settings.
 - The language setting is gone. Rightu follows the language you speak, and Hindi is shown in Latin letters.
 - Settings in the widget, and a log of what was heard and done, kept on this computer for 14 days.
 

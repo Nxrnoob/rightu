@@ -19,6 +19,7 @@ export type Phrase =
   | "notSure"
   | "nothingRunning"
   | "notRunning"
+  | "newVoice"
   | "whichThread"
   | "listening"
   | "whichOf"
@@ -60,6 +61,7 @@ export const ENGLISH: Lines = {
   notRunning: "{thread} isn't running.",
   nothingRunning: "Nothing is running right now.",
   listening: "Yes?",
+  newVoice: "This is how I sound now.",
   whichThread: "Which thread?",
   whichOf: "Do you mean {a}, or {b}?",
   whichProject: "Which project?",
@@ -94,6 +96,7 @@ export const LANGUAGES: Language[] = [
       notRunning: "{thread} अभी चल नहीं रहा।",
       nothingRunning: "अभी कुछ चल नहीं रहा।",
       listening: "हाँ, बोलो।",
+      newVoice: "अब मेरी आवाज़ ऐसी है।",
       whichThread: "कौन सा thread?",
       whichOf: "{a}, या {b}?",
       whichProject: "कौन से project में?",
@@ -127,6 +130,7 @@ export const LANGUAGES: Language[] = [
       notRunning: "{thread} இப்போ run ஆகல.",
       nothingRunning: "இப்போ எதுவுமே run ஆகல.",
       listening: "சொல்லுங்க.",
+      newVoice: "இப்போ என் voice இப்படி இருக்கும்.",
       whichThread: "எந்த thread?",
       whichOf: "{a}-ஆ, இல்ல {b}-ஆ?",
       whichProject: "எந்த project-ல?",
@@ -160,6 +164,7 @@ export const LANGUAGES: Language[] = [
       notRunning: "{thread} ఇప్పుడు run అవ్వట్లేదు.",
       nothingRunning: "ఇప్పుడు ఏదీ run అవ్వట్లేదు.",
       listening: "చెప్పండి.",
+      newVoice: "ఇప్పుడు నా voice ఇలా ఉంటుంది.",
       whichThread: "ఏ thread?",
       whichOf: "{a} నా, లేదా {b} నా?",
       whichProject: "ఏ project లో?",
@@ -193,6 +198,7 @@ export const LANGUAGES: Language[] = [
       notRunning: "{thread} ಈಗ run ಆಗ್ತಾ ಇಲ್ಲ.",
       nothingRunning: "ಈಗ ಏನೂ run ಆಗ್ತಾ ಇಲ್ಲ.",
       listening: "ಹೇಳಿ.",
+      newVoice: "ಈಗ ನನ್ನ voice ಹೀಗಿದೆ.",
       whichThread: "ಯಾವ thread?",
       whichOf: "{a} ನಾ, ಅಥವಾ {b} ನಾ?",
       whichProject: "ಯಾವ project-ಅಲ್ಲಿ?",
@@ -226,6 +232,7 @@ export const LANGUAGES: Language[] = [
       notRunning: "{thread} এখন running নেই।",
       nothingRunning: "এখন কিছুও running নেই।",
       listening: "হ্যাঁ, বলো।",
+      newVoice: "এখন আমার voice এরকম।",
       whichThread: "কোন thread?",
       whichOf: "{a}, নাকি {b}?",
       whichProject: "কোন project-এ?",
@@ -259,6 +266,7 @@ export const LANGUAGES: Language[] = [
       notRunning: "{thread} आत्ता run होत नाहीये.",
       nothingRunning: "आत्ता काहीही run होत नाहीये.",
       listening: "हां, बोल.",
+      newVoice: "आता माझा आवाज असा आहे.",
       whichThread: "कोणता thread?",
       whichOf: "{a}, की {b}?",
       whichProject: "कोणत्या project मध्ये?",
@@ -275,6 +283,16 @@ export const LANGUAGES: Language[] = [
     example: "The login page is done and all the tests pass.",
     lines: ENGLISH,
   },
+];
+
+/** Voices to choose from. They speak Hindi, English and a mix. The other languages have one voice each. */
+export const VOICES: { speaker: string; name: string }[] = [
+  { speaker: "simran_enhi_companion", name: "Simran" },
+  { speaker: "ishita_enhi_companion", name: "Ishita" },
+  { speaker: "sanchita_enhi_companion", name: "Sanchita" },
+  { speaker: "shalini_enhi_companion", name: "Shalini" },
+  { speaker: "shubh_enhi_companion", name: "Shubh" },
+  { speaker: "sunny_enhi_customer", name: "Sunny" },
 ];
 
 export function languageFor(code: string): Language {

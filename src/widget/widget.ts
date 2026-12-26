@@ -175,6 +175,10 @@ function drawSettings(now: Setup): Node[] {
   listening.append(new Option("all the time", "always"), new Option("with a key", "key"));
   listening.value = now.listening;
   listening.onchange = () => app.send("set", "listening", listening.value);
+  const voice = make("select");
+  voice.append(...now.voices.map(({ speaker, name }) => new Option(name, speaker)));
+  voice.value = now.voice;
+  voice.onchange = () => app.send("set", "voice", voice.value);
   const key = make("input");
   key.value = now.talkKey;
   key.placeholder = "none";
@@ -182,6 +186,7 @@ function drawSettings(now: Setup): Node[] {
   return [
     row("Listen", listening, now.listening === "always" ? "Sound is sent to Sarvam only while someone is talking." : ""),
     row("Talk key", key),
+    row("Voice", voice, "For Hindi and English."),
     row("Speak out loud", toggle(!now.muted, (on) => app.send("set", "muted", !on))),
     row("Keep a log on this computer", toggle(now.keepLog, (on) => app.send("set", "keepLog", on))),
     appRow("T3 Code", now.t3, () => app.send("connectT3")),

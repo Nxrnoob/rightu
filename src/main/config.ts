@@ -11,6 +11,8 @@ export interface Config {
   /** Notes what was heard and done, on this computer only. */
   keepLog: boolean;
   pace: number;
+  /** The Bulbul voice for Hindi and English. */
+  voice: string;
   /** Press once to talk, press again to finish. Works on Mac, Windows and most Linux desktops. */
   shortcut: string;
   /** Sway only: hold this key to talk, for example "Mod4+z". Set while Rightu runs, never saved in Sway's config. */
@@ -26,6 +28,7 @@ const DEFAULTS: Config = {
   muted: false,
   keepLog: true,
   pace: 1.05,
+  voice: "simran_enhi_companion",
   shortcut: "CommandOrControl+Shift+Space",
   holdKey: null,
   defaultAgent: "t3code",

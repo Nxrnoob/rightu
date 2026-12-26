@@ -58,7 +58,7 @@ export interface Listening {
   setTerms(terms: string[]): void;
 }
 export interface Speaking {
-  say(text: string, audio: (pcm: Buffer) => void): Promise<void>;
+  say(text: string, audio: (pcm: Buffer) => void, language?: string): Promise<void>;
   hush(): void;
   speakAs?(speaker: string, language: string): void;
 }
@@ -66,6 +66,8 @@ export interface Speaking {
 export interface RightuOptions {
   ears: Listening;
   voice: Speaking;
+  /** The voice the user chose for Hindi and English. */
+  speaker?: string;
   director: Director;
   connectors: Connector[];
   /** Words to listen for in a project folder. */
@@ -420,12 +422,24 @@ export class Rightu extends Emitter<RightuEvents> {
     return heard.length >= 3 && heard.filter((word) => mine.has(word)).length / heard.length > 0.7;
   }
 
+  /** Changes the voice, and lets the user hear it. */
+  useVoice(speaker: string): void {
+    this.#o.speaker = speaker;
+    this.#o.voice.speakAs?.(this.#speaker(), this.#language.code);
+    if (this.#state === "idle" && !this.#speaking()) this.#speak("newVoice").catch((error) => this.#fail(error));
+  }
+
+  /** The chosen voice speaks Hindi and English. The other languages have their own. */
+  #speaker(): string {
+    return (["hi-IN", "en-IN"].includes(this.#language.code) && this.#o.speaker) || this.#language.voice;
+  }
+
   #follow(language: Language): void {
     if (language.code === this.#language.code) return;
     this.#trace({ what: "language", to: language.name });
     this.#language = language;
     this.#o.director.speakIn(language);
-    this.#o.voice.speakAs?.(language.voice, language.code);
+    this.#o.voice.speakAs?.(this.#speaker(), language.code);
   }
 
   // --- The talk key ---
@@ -1186,7 +1200,7 @@ export class Rightu extends Emitter<RightuEvents> {
           onHeard?.();
           onHeard = undefined;
         };
-        lines.push(this.#o.voice.say(sentence, play));
+        lines.push(this.#o.voice.say(sentence, play, this.#style === "english" ? "en-IN" : this.#language.code));
         lines.at(-1)!.catch(() => {});
       }
       await Promise.all(lines);

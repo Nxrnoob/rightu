@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { candidates, type Announcement, type Decision, type Director, type Heard } from "../src/core/director.ts";
+import { alike, candidates, type Announcement, type Decision, type Director, type Heard } from "../src/core/director.ts";
 import { Emitter } from "../src/core/emitter.ts";
 import type { Words } from "../src/core/hearing.ts";
 import { ENGLISH, type Style } from "../src/core/languages.ts";
@@ -155,11 +155,18 @@ class FakeEars implements Listening {
 
 class FakeVoice implements Speaking {
   sayCalls: string[] = [];
+  languages: (string | undefined)[] = [];
+  speakers: string[] = [];
   hushCalls = 0;
   onSay: ((text: string, audio: (pcm: Buffer) => void) => Promise<void>) | null = null;
 
-  async say(text: string, audio: (pcm: Buffer) => void): Promise<void> {
+  speakAs(speaker: string): void {
+    this.speakers.push(speaker);
+  }
+
+  async say(text: string, audio: (pcm: Buffer) => void, language?: string): Promise<void> {
     this.sayCalls.push(text);
+    this.languages.push(language);
     if (this.onSay) {
       await this.onSay(text, audio);
       return;
@@ -1691,4 +1698,29 @@ test("67. an old thread is still offered when its name or project is said", () =
   const old = makeThread({ id: "old", title: "Collect prompts across projects", projectName: "prompt-analysis" });
   for (const text of ["run it in collect prompt across project", "in the prompt analysis thread, run it"]) assert.ok(candidates(text, [...recent, old]).includes(old));
   assert.equal(candidates("make it blue", [...recent, old]).includes(old), false);
+});
+
+test("68. every sentence is spoken in its own language, so numbers are too", async () => {
+  const { voice, director, rightu, ears } = setup();
+  director.nextDecision(makeDecision({ kind: "stop", addressed: 0.95 }));
+  await aloud(rightu, ears, "stop");
+  assert.equal(voice.languages.at(-1), "en-IN");
+  director.nextDecision(makeDecision({ kind: "stop", addressed: 0.95 }));
+  await aloud(rightu, ears, "रोक दो");
+  assert.equal(voice.languages.at(-1), "hi-IN");
+});
+
+test("69. a new voice is used at once and can be heard", async () => {
+  const { voice, rightu } = setup();
+  rightu.useVoice("shubh_enhi_companion");
+  await waitIdle(rightu);
+  assert.deepEqual(voice.speakers, ["shubh_enhi_companion"]);
+  assert.deepEqual(voice.sayCalls, ["This is how I sound now."]);
+});
+
+test("70. only names that sound like something said are offered to the writer", () => {
+  const names = ["swww", "kubectl", "media-toggle.sh", "authStore"];
+  assert.deepEqual(alike("make the wallpaper animation longer because it is very quick", names), []);
+  assert.deepEqual(alike("restart it with cube cuttle", names), ["kubectl"]);
+  assert.deepEqual(alike("look at the media toggle script", names), ["media-toggle.sh"]);
 });

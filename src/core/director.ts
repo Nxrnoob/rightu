@@ -80,6 +80,11 @@ const WHO: Record<string, string> = {
   media: "A video, podcast, film, song, advertisement or teacher that is explaining something",
 };
 
+/** In 28 spoken requests, 105B often passed on "in the prompts thread in T3 Code" as part of the task. This one did not. */
+const WRITER = "gemma4";
+/** Nearly as good. It starts too when the first one is slow or not there, and the first answer counts. */
+const SECOND_WRITER = "deepseekv4.1-flash-1214";
+const SLOW_MS = 1000;
 const YES = 0.9;
 const NO = 0.1;
 const MAX_THREADS = 40;
@@ -111,6 +116,27 @@ export function candidates(text: string, threads: Thread[]): Thread[] {
     .slice(0, NAMED_THREADS)
     .map(({ thread }) => thread);
   return [...named, ...threads.filter((thread) => !named.includes(thread))].slice(0, MAX_THREADS);
+}
+/** The names that sound a little like something that was said. A model that sees the others puts them in. */
+export function alike(text: string, names: string[]): string[] {
+  const plain = (words: string) => romanize(words).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const words = text.split(/\s+/).map(plain).filter(Boolean);
+  const said = words.flatMap((_, i) => [1, 2, 3].map((size) => words.slice(i, i + size).join("")));
+  return names.filter((name) => {
+    const wanted = plain(name.replace(/\.\w{1,4}$/, "")) || plain(name);
+    return said.some((other) => distance(wanted, other) <= Math.max(wanted.length, other.length) * 0.5);
+  });
+}
+
+/** How many letters have to change to get from one word to the other. */
+function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length]!;
 }
 const COMMON = new Set("the and for with that this from into thread threads session project code open opencode ask tell run want make you your its was are did not there where what which last update".split(" "));
 
@@ -254,9 +280,10 @@ export class Director {
   }
 
   /** Turns speech into the written instruction the coding agent gets. */
-  async instruction(text: string, history: ChatMessage[], terms: string[], to?: Thread): Promise<string> {
+  async instruction(text: string, history: ChatMessage[], terms: string[], to?: Thread, model = WRITER): Promise<string> {
+    if (to) return this.#passOn(text, terms, to, model);
     const earlier = history.length && (await this.#pointsBack(text, history)) ? transcript(history.slice(-4)) : "";
-    const written = await this.#api.write(
+    const written = await this.#writeWell(
       [
         {
           role: "system",
@@ -264,18 +291,74 @@ export class Director {
             "The user speaks English, an Indian language, or a mix. Translate what they said into one clear written instruction for a coding agent, in English only. " +
             "Keep every detail, name, number and limit they gave. Do not add steps, advice or details they did not say. " +
             "Leave out words that only talk to the assistant, such as 'tell it to' or 'start a new thread'. " +
-            (to
-              ? `It is sent to the agent working on "${to.title}" in the project ${to.projectName}. Speak to that agent directly as "you". Never tell it to ask that thread, session or app, because it is the one being asked. ` +
-                "For example \"ask the payments thread in OpenCode what it did last\" becomes: What did you do last? "
-              : "") +
             "The words come from speech recognition. If one was clearly a misheard name from this project, write the real name. " +
-            `Names in this project: ${terms.slice(0, 40).join(", ")}. ` +
+            `Names in this project that sound like something they said: ${alike(text, terms).join(", ") || "none"}. ` +
             "Output only the English instruction, with no quotes and no introduction. A question stays a question.\n" +
             "Example: \"cart page पे coupon box add करो और checkout को मत छेड़ना\" becomes: Add a coupon box to the cart page. Do not touch checkout.",
         },
-        { role: "user", content: earlier ? `Already dealt with, only here to explain words like "it" and "that". Never repeat any of it:\n${earlier}\n\nTranslate only this:\n${text}` : text },
+        { role: "user", content: earlier ? `Already dealt with, only here to explain words like "it" and "that". Repeat nothing else from it:\n${earlier}\n\nTranslate only this:\n${text}\n\nThe agent has not seen the earlier part and won't know what "it", "that", "उसको" or "उसके" is. So name the thing in the instruction, for example "Move the search box to the top" and not "Move it to the top".` : text },
       ],
-      { maxTokens: 400 },
+      model,
+    );
+    return written.replace(/^["“]|["”]$/g, "").trim() || text;
+  }
+
+  /** Instructions for agents need a model that follows rules closely. */
+  async #writeWell(messages: ChatMessage[], model: string): Promise<string> {
+    const options = { maxTokens: 400, temperature: 0.1 };
+    const enough = new AbortController();
+    const write = async (name: string) => {
+      const written = await this.#api.write(messages, { ...options, model: name, signal: enough.signal });
+      if (!written) throw new Error("no answer");
+      return written;
+    };
+    const first = write(model);
+    const second = new Promise<string>((resolve, reject) => {
+      const start = () => write(SECOND_WRITER).then(resolve, reject);
+      const timer = setTimeout(start, SLOW_MS);
+      first.then(() => clearTimeout(timer), () => (clearTimeout(timer), start()));
+    });
+    try {
+      return await Promise.any([first, second]);
+    } catch {
+      return this.#api.write(messages, options);
+    } finally {
+      enough.abort();
+    }
+  }
+
+  /**
+   * Writes a request the way the user would type it in that thread. Which thread it is for has been
+   * settled by then, so nothing about that is passed on.
+   */
+  async #passOn(text: string, terms: string[], to: Thread, model: string): Promise<string> {
+    // "Random." only means something next to what the agent just offered.
+    const last = to.lastReply?.slice(-1500);
+    const needsLast = last && (text.trim().split(/\s+/).length <= 6 || (await this.#pointsBack(text, [{ role: "assistant", content: last }])));
+    const written = await this.#writeWell(
+      [
+        {
+          role: "system",
+          content:
+            "A developer speaks to a voice assistant, which types their request into a thread with a coding agent. You write what gets typed. " +
+            `The thread is already open: "${to.title}", project ${to.projectName}, in ${label(to)}. The agent in it reads only your text.\n` +
+            "- Write in English, as the developer talking to that agent. The agent is \"you\".\n" +
+            "- Leave out where the request goes and who should be asked: the thread, session, app or project it is for, \"the same thread\", \"ask it\", \"tell it\", \"I want you to\". The agent would look for another thread.\n" +
+            "- Keep every detail, name, number, limit and reason they gave. Names of apps and projects stay when they are part of the work itself.\n" +
+            "- Add nothing. A question stays a question.\n" +
+            "- If they only answer or pick something the agent offered, write the full choice, so that it makes sense alone. If it isn't clear which one they mean, keep their own words and never guess.\n" +
+            `- The words come from speech recognition. If a word was clearly one of these names misheard, write the name: ${alike(text, terms).join(", ") || "none"}.\n` +
+            "Output only the text to type, with no quotes.\n\n" +
+            "Examples:\n" +
+            "In T3 code, get the payments thread to run the linter. -> Run the linter.\n" +
+            "Ask the same one if there is a faster way to build. -> Is there a faster way to build?\n" +
+            "OpenCode में docs वाले thread को बोलो कि README में OpenCode का setup भी लिख दे -> Also write the OpenCode setup in the README.\n" +
+            "The second one. (the agent offered Redis or an in-memory cache) -> Use the in-memory cache.\n" +
+            "Do that on the other page too. (it isn't clear which of the agent's ideas \"that\" is) -> Do that on the other page too.",
+        },
+        { role: "user", content: needsLast ? `The agent's last message, only to understand the request:\n"""\n${last}\n"""\n\nThe developer said:\n${text}` : `The developer said:\n${text}` },
+      ],
+      model,
     );
     return written.replace(/^["“]|["”]$/g, "").trim() || text;
   }
@@ -317,11 +400,12 @@ export class Director {
 
   /** Whether a sentence only makes sense with what was said before. Otherwise the past stays out of it. */
   async #pointsBack(text: string, history: ChatMessage[]): Promise<boolean> {
-    const { needed } = await this.#api.decide(
+    const { needed, unnamed } = await this.#api.decide(
       { earlier: transcript(history.slice(-4)), user_said: text },
-      { needed: { type: "noul", instructions: "Does user_said use a word like it, that, this, there, same or instead for something that only the earlier part explains?" } },
+      { needed: { type: "noul", instructions: "Does user_said use a word like it, that, this, there, same or instead for something that only the earlier part explains?" },
+        unnamed: { type: "noul", instructions: "Does user_said say it, that, this, there or same (उसको, उसके, इसको, usko, iska) without naming the thing in user_said itself?" } },
     );
-    return needed.noul > 0.5;
+    return Math.max(needed.noul, unnamed.noul) > 0.5;
   }
 
   async title(text: string): Promise<string> {

@@ -15,6 +15,8 @@ interface Message {
 
 interface Line {
   text: string;
+  /** Decides how numbers are read: "2" is "two" in English and "do" in Hindi. */
+  language: string;
   /** Nothing was playing before this one, so its opening silence is only a delay. */
   opening: boolean;
   audio: (pcm: Buffer) => void;
@@ -37,6 +39,8 @@ export class Voice {
   #ready: Promise<WebSocket> | null = null;
   #ping: NodeJS.Timeout | undefined;
   #lines: Line[] = [];
+  /** The settings the open connection has now. */
+  #set = "";
 
   constructor(options: VoiceOptions) {
     this.#options = options;
@@ -47,18 +51,16 @@ export class Voice {
   }
 
   /** Speaks one sentence. `audio` gets 24 kHz mono PCM as it is made. Sentences are spoken in order. */
-  say(text: string, audio: (pcm: Buffer) => void): Promise<void> {
+  say(text: string, audio: (pcm: Buffer) => void, language = this.#options.language): Promise<void> {
     return new Promise((resolve, reject) => {
-      this.#lines.push({ text, opening: this.#lines.length === 0, audio, resolve, reject });
+      this.#lines.push({ text, language, opening: this.#lines.length === 0, audio, resolve, reject });
       if (this.#lines.length === 1) void this.#next();
     });
   }
 
   /** Changes the voice for everything said from now on. */
   speakAs(speaker: string, language: string): void {
-    if (speaker === this.#options.speaker) return;
     this.#options = { ...this.#options, speaker, language };
-    if (!this.#lines.length) this.#drop();
   }
 
   /** Goes quiet now and drops everything that was waiting. */
@@ -81,6 +83,7 @@ export class Voice {
     try {
       const ws = await this.#connect();
       if (this.#lines[0] !== line) return;
+      this.#configure(ws, line.language);
       ws.send(JSON.stringify({ type: "text", data: { text: line.text } }));
       ws.send('{"type":"flush"}');
       this.#watch(line);
@@ -122,8 +125,7 @@ export class Voice {
   }
 
   async #open(): Promise<WebSocket> {
-    const { key, speaker, language, pace } = this.#options;
-    const ws = openSocket(URL_BASE, key);
+    const ws = openSocket(URL_BASE, this.#options.key);
     this.#ws = ws;
     await new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => (reject(new SarvamError("Can't reach Sarvam. Check the internet connection.", 0)), ws.close()), 8000);
@@ -139,8 +141,8 @@ export class Voice {
     ws.onmessage = (event) => {
       if (this.#ws === ws) this.#receive(JSON.parse(String(event.data)) as Message);
     };
-    const data = { language_code: language, speaker, output_audio_codec: "linear16", speech_sample_rate: String(VOICE_RATE), min_buffer_size: 30, ...(pace && { pace }) };
-    ws.send(JSON.stringify({ type: "config", data }));
+    this.#set = "";
+    this.#configure(ws, this.#options.language);
     let last = Date.now();
     this.#ping = setInterval(() => {
       const slept = Date.now() - last > KEEP_ALIVE_MS * 2;
@@ -150,6 +152,16 @@ export class Voice {
       else if (ws.readyState === WebSocket.OPEN) ws.send('{"type":"ping"}');
     }, KEEP_ALIVE_MS);
     return ws;
+  }
+
+  /** The voice and the language can change between two sentences on the same connection. */
+  #configure(ws: WebSocket, language: string): void {
+    const { speaker, pace } = this.#options;
+    const data = { language_code: language, speaker, output_audio_codec: "linear16", speech_sample_rate: String(VOICE_RATE), min_buffer_size: 30, ...(pace && { pace }) };
+    const config = JSON.stringify({ type: "config", data });
+    if (config === this.#set) return;
+    this.#set = config;
+    ws.send(config);
   }
 
   #receive(message: Message): void {

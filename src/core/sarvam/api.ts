@@ -22,6 +22,7 @@ export interface ChatMessage {
 export interface WriteOptions {
   maxTokens?: number;
   temperature?: number;
+  model?: string;
   signal?: AbortSignal;
 }
 
@@ -65,11 +66,13 @@ export class SarvamApi {
 
   async *#stream(messages: ChatMessage[], options: WriteOptions): AsyncGenerator<string> {
     const body = {
-      model: "sarvam-105b-conversations",
+      model: options.model ?? "sarvam-105b-conversations",
       messages,
       stream: true,
       temperature: options.temperature ?? 0.3,
       max_tokens: options.maxTokens ?? 160,
+      // The other models think first, and would spend the whole answer on it.
+      ...(options.model && { reasoning_effort: "none" }),
     };
     const response = await this.#post("/chat/completions", body, 20_000, options.signal);
     const decoder = new TextDecoder();

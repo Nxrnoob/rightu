@@ -117,5 +117,11 @@ Tried with a real microphone and the T3 Code used for daily work.
 | 09:09 | Threads are found by name and project, however old. If the named one is not found, Rightu asks | 14 of 14, with the sentences from that try |
 | 09:09 | "Not there, do it in the prompts thread" takes the order back and moves it | |
 | 09:09 | Played silence, noise, a cough and typing to it | It heard "Rightu" each time. It now hears nothing, and still hears "yes" and "stop". 93 tests |
+| 09:23 | Third try by a person | The right threads were found, but they were told "run the catch-up skill in the prompt analysis thread in T3 Code". "Random" became "Generate a random output" |
+| 09:29 | Traced both | The writer passed on where the order was going, and never saw what the thread had just offered |
+| 09:35 | Compared models on 14 to 28 spoken requests | 105B Conversations 20 of 28, DeepSeek V4.1 Flash 27, Gemma 4 28. GLM 5.3 Flash was not measured, because it can't answer without thinking first |
+| 09:36 | Gemma 4 now writes the instructions, with DeepSeek as the backup when it is slow. 105B still does the talking | 28 of 28 in the last four runs, about 0.26 s |
+| 09:36 | Numbers in English sentences were read in Hindi | The voice was always set to Hindi. Each sentence now has its own language |
+| 09:36 | Six voices to choose from in the settings | Tried in a separate copy of the app. 96 tests |
 
 Simulated users type their words, so this does not test hearing. The agents they talk about are played by a model and are less reliable than real ones.
