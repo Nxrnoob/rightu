@@ -1364,7 +1364,7 @@ test("41. talk that is not for Rightu changes nothing and is not shown", async (
 
 test("42. an unclear request is only carried out after a yes", async () => {
   const { connector, director, rightu, ears } = setup();
-  director.nextDecision(makeDecision({ kind: "new_task", addressed: 0.7 }));
+  director.nextDecision(makeDecision({ kind: "new_task", addressed: 0.6 }));
   await aloud(rightu, ears, "run the tests locally once");
   assert.equal(rightu.view.said, ENGLISH.forMe);
   assert.equal(connector.callsFor("start").length, 0);
@@ -1376,7 +1376,7 @@ test("42. an unclear request is only carried out after a yes", async () => {
 
 test("43. an unclear request is dropped after a no, and after silence", async () => {
   const { connector, director, rightu, ears } = setup();
-  director.nextDecision(makeDecision({ kind: "stop", addressed: 0.7 }));
+  director.nextDecision(makeDecision({ kind: "stop", addressed: 0.6 }));
   await aloud(rightu, ears, "stop stop don't push that yet");
   director.nextDecision(makeDecision({ kind: "talk", addressed: 0.9, forRightu: "no" }));
   await aloud(rightu, ears, "no");
@@ -1526,7 +1526,7 @@ test("54. a new sentence after 'was that for me?' is handled, not taken as a no"
   const { connector, director, rightu, ears } = setup();
   const thread = makeThread({ id: "a", status: "finished" });
   connector.emitThread(thread);
-  director.nextDecision(makeDecision({ kind: "stop", addressed: 0.7 }));
+  director.nextDecision(makeDecision({ kind: "stop", addressed: 0.6 }));
   await aloud(rightu, ears, "stop that for now");
   director.nextDecision(makeDecision({ kind: "question", thread, addressed: 0.95, forRightu: "no" }));
   await aloud(rightu, ears, "is the search test in there passing or not");

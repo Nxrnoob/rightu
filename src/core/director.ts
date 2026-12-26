@@ -345,7 +345,8 @@ export class Director {
             (more
               ? "The user wants more detail than you gave before. Give the next most important details in 3 to 6 short sentences, without repeating what you said. "
               : "Answer the user's question in 1 to 4 short sentences. Start with the answer itself. ") +
-            "In the conversation below, the agent working on this thread reports what it did. The question is meant for that agent, and you answer for it. " +
+            "In the conversation below, the agent working on this thread reports what it did. The question is meant for that agent, and you answer for it. You are not the agent: say \"it changed\", never \"I changed\". " +
+            "\"What is open\" means unfinished work, things not tested and questions waiting for the user, not network ports. " +
             "Use only this conversation. Say exact names, numbers and results when they matter. Mention anything that failed, was not checked or is still open if it affects the answer.\n\n" +
             `Thread "${thread.title}" in ${thread.projectName}, ${thread.status}:\n${conversation(messages, 16_000)}` +
             (history.length ? `\n\nWhat you and the user said aloud:\n${transcript(history)}` : ""),

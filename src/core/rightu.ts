@@ -531,7 +531,7 @@ export class Rightu extends Emitter<RightuEvents> {
       lastSpoken: this.#said || null,
       ...(openMic && { openMic }),
     });
-    this.#trace({ what: "understood", text, ...decision, thread: decision.thread?.title ?? null, project: decision.project?.name ?? null, focus: this.#focused()?.title ?? null, asked: card?.pending.kind ?? null });
+    this.#trace({ what: "understood", text, ...decision, thread: decision.thread?.title ?? null, project: decision.project?.name ?? null, maybe: decision.maybe.map((thread) => thread.title), focus: this.#focused()?.title ?? null, asked: card?.pending.kind ?? null });
     return decision;
   }
 
