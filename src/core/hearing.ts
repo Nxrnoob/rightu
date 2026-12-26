@@ -1,5 +1,7 @@
 // Listens in two ways at once. One guesses the language, so what you see while talking is in the
 // words you used. The other gets the meaning right in mixed speech. Nothing has to be set.
+// Only the second one knows the names to expect. With nothing but noise it "hears" those names, so
+// words count only if the first one heard something too.
 import { languageFor, LANGUAGES, type Language } from "./languages.ts";
 import { romanize } from "./romanize.ts";
 import { Ears } from "./sarvam/ears.ts";
@@ -37,7 +39,6 @@ export class Hearing {
   setTerms(terms: string[]): void {
     this.#terms = terms;
     this.#main.setTerms(terms);
-    this.#live.setTerms(terms);
   }
 
   async begin(partial?: (text: string) => void): Promise<Words> {
@@ -45,6 +46,7 @@ export class Hearing {
     const main = await this.#main.begin();
     const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), GUESS_WAIT_MS));
     const live = await Promise.race([guess, late]);
+    if (live && !live.text.trim()) return { text: "", shown: "" };
     const other = live && live.confidence > SURE && LANGUAGES.find((entry) => entry.code === live.language);
     // English is understood in every language, so it is no reason to switch.
     if (other && other.code !== "en-IN" && other.code !== this.#language.code) {

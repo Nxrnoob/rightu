@@ -111,5 +111,11 @@ Tried with a real microphone and the T3 Code used for daily work.
 | 05:42 | Traced two bad talks from the second round | Rightu had made up two project names while splitting a sentence, and sent work to the wrong project. Splitting now only cuts the user's own words |
 | 05:43 | Two of the simulated developers tried again | One went from 3 to 8 of 10, with every order in the right place. The other got 4, because it ignored "keep it short" |
 | 05:45 | "Keep it short" is now followed until details are asked for | 87 tests |
+| 08:57 | The new version was started for a second try by a person | Orders for two named threads went to other threads |
+| 09:04 | Traced it in Rightu's log | Only the 40 latest threads were considered. When the named one was not among them, the last thread in that app was used |
+| 09:04 | Found that DeepSeek, playing test users, had left 46 archived threads in the real OpenCode | Rightu listed archived threads, so they took up the list. It no longer does, and test users no longer use OpenCode |
+| 09:09 | Threads are found by name and project, however old. If the named one is not found, Rightu asks | 14 of 14, with the sentences from that try |
+| 09:09 | "Not there, do it in the prompts thread" takes the order back and moves it | |
+| 09:09 | Played silence, noise, a cough and typing to it | It heard "Rightu" each time. It now hears nothing, and still hears "yes" and "stop". 93 tests |
 
 Simulated users type their words, so this does not test hearing. The agents they talk about are played by a model and are less reliable than real ones.

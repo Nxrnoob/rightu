@@ -120,6 +120,8 @@ const SURE_ENOUGH = 0.5;
 /** More than about this many and Saaras starts missing them again (see test/live/terms.ts). */
 const EAR_TERMS = 12;
 const UNFINISHED_MS = 60_000;
+/** For this long, "not there" is about the last order. */
+const CORRECT_MS = 180_000;
 /** For this long after Rightu or the user spoke, they are in a conversation and don't need to say its name. */
 const TALKING_MS = 30_000;
 /**
@@ -194,7 +196,9 @@ export class Rightu extends Emitter<RightuEvents> {
   #stops: { key: string | null }[] = [];
   #writing = 0;
   /** A request that Rightu answered with "which project?" or "which thread?". */
-  #unfinished: { kind: "new_task" | "stop" | "question"; text: string; at: number } | null = null;
+  #unfinished: { kind: "new_task" | "stop" | "question" | "order"; text: string; at: number; decision?: Decision } | null = null;
+  /** The last thing a thread was told, in case that was the wrong thread. */
+  #lastOrder: { text: string; key: string; decision: Decision; wasBusy: boolean; at: number } | null = null;
   /** What the user last wanted from each thread. The next time it finishes, that is what they want to hear. */
   #wanted = new Map<string, { text: string; question: boolean; runsBefore: number }>();
   /** What the user already heard about each thread. */
@@ -526,6 +530,7 @@ export class Rightu extends Emitter<RightuEvents> {
   async #understand(text: string, asked: Asked | null, openMic?: Heard["openMic"]): Promise<Decision> {
     const card = asked?.card;
     const askedThread = card && this.#threads.get(card.thread.key);
+    const lastThread = this.#lastOrder && Date.now() - this.#lastOrder.at < CORRECT_MS ? this.#threads.get(this.#lastOrder.key) : null;
     const decision = await this.#o.director.understand({
       text,
       focus: this.#focused(),
@@ -534,9 +539,10 @@ export class Rightu extends Emitter<RightuEvents> {
       projects: this.#projects().map(({ project }) => project),
       agents: APPS,
       lastSpoken: this.#said || null,
+      ...(lastThread && { lastOrder: { text: this.#lastOrder!.text, thread: lastThread } }),
       ...(openMic && { openMic }),
     });
-    this.#trace({ what: "understood", text, ...decision, thread: decision.thread?.title ?? null, project: decision.project?.name ?? null, maybe: decision.maybe.map((thread) => thread.title), focus: this.#focused()?.title ?? null, asked: card?.pending.kind ?? null });
+    this.#trace({ what: "understood", text, ...decision, thread: decision.thread?.title ?? null, moveTo: decision.moveTo && (decision.moveTo.thread?.title ?? "unclear"), project: decision.project?.name ?? null, maybe: decision.maybe.map((thread) => thread.title), focus: this.#focused()?.title ?? null, asked: card?.pending.kind ?? null });
     return decision;
   }
 
@@ -551,13 +557,36 @@ export class Rightu extends Emitter<RightuEvents> {
     const history = [...this.#history];
     this.#remember("user", text);
     try {
-      if (decision.orders && !decision.all && (WORK_KINDS.has(decision.kind) || decision.kind === "stop")) await this.#actOnEach(text, asked, history, stops, decision);
+      // Only its name is a call, never something to pass on.
+      if (!text.replace(NAME, "").match(/[\p{L}\p{N}]/u)) await this.#speak("listening");
+      else if (decision.moveTo && this.#lastOrder) await this.#move(decision, asked, history);
+      else if (decision.orders && !decision.all && (WORK_KINDS.has(decision.kind) || decision.kind === "stop")) await this.#actOnEach(text, asked, history, stops, decision);
       else await this.#act(text, decision, asked, history, stops);
     } catch (error) {
       this.#fail(error);
       // They may already have heard "okay", so a failure has to be heard too.
       if (!(error instanceof SarvamError)) await this.#speak("failed");
     }
+  }
+
+  /** "Not there, do it in the prompts thread": takes the last order back and gives it to the right thread. */
+  async #move(decision: Decision, asked: Asked | null, history: ChatMessage[]): Promise<void> {
+    const last = this.#lastOrder!;
+    this.#lastOrder = null;
+    const wrong = this.#threads.get(last.key);
+    // Work that was already going on there before the order stays.
+    if (wrong && !last.wasBusy) {
+      this.#stops.push({ key: wrong.key });
+      this.#dropNews(wrong.key);
+      this.#wanted.delete(wrong.key);
+      await this.#connector(wrong.agent).stop(wrong.id).catch((error) => this.#trace({ what: "could not stop", thread: wrong.title, error: String(error) }));
+    }
+    const thread = decision.moveTo?.thread ?? null;
+    this.#trace({ what: "moved", from: wrong?.title ?? null, to: thread?.title ?? null, text: last.text });
+    const order: Decision = { ...last.decision, thread, moveTo: null, agent: null, project: null, orders: false, specific: true };
+    if (thread) return this.#act(last.text, order, asked, history, this.#stops.length);
+    this.#unfinished = { kind: "order", text: last.text, at: Date.now(), decision: order };
+    return this.#askWhich(this.#choices(decision).filter((choice) => choice.key !== last.key));
   }
 
   /** Two orders in one sentence go to two places, and the user hears where each one went. */
@@ -586,6 +615,13 @@ export class Rightu extends Emitter<RightuEvents> {
       if (earlier.kind === "new_task" && decision.project && text.length < 60) return this.#start(earlier.text, decision, history, stops);
       if (earlier.kind === "stop" && (decision.thread || decision.all) && text.length < 60) return this.#stop(decision, focus, earlier.text);
       if (earlier.kind === "question" && (decision.thread || decision.project) && text.length < 60) return this.#lookUp(earlier.text, decision, asked, history);
+    }
+    if (earlier?.kind === "order" && earlier.decision && Date.now() - earlier.at < UNFINISHED_MS && text.length < 60) {
+      if (decision.thread) return this.#act(earlier.text, { ...earlier.decision, thread: decision.thread }, asked, history, stops);
+      if (decision.specific) {
+        this.#unfinished = earlier;
+        return this.#askWhich(this.#choices(decision));
+      }
     }
     // Never quietly use another app than the one that was named.
     if (decision.agent && !this.#connectors.get(decision.agent)?.up && decision.kind !== "talk") return this.#speak("appMissing");
@@ -628,12 +664,18 @@ export class Rightu extends Emitter<RightuEvents> {
       }
       case "new_task":
         // Work for a thread that was named goes to that thread, unless a new one was asked for.
-        if (decision.thread && !SAYS_NEW.test(text)) return this.#act(text, { ...decision, kind: "follow_up" }, asked, history, stops);
+        if ((decision.thread || decision.specific) && !SAYS_NEW.test(text)) return this.#act(text, { ...decision, kind: "follow_up" }, asked, history, stops);
         return this.#start(text, decision, history, stops);
       case "follow_up":
       case "redirect": {
-        const thread = this.#about(decision);
+        const thread = this.#about(decision, true);
+        if (!thread && this.#fitting(decision).length) {
+          // Sending work to the wrong thread is worse than one short question.
+          this.#unfinished = { kind: "order", text, at: Date.now(), decision };
+          return this.#askWhich(this.#choices(decision));
+        }
         if (!thread) return this.#start(text, decision, history, stops);
+        this.#noteOrder(text, decision, thread);
         this.#acknowledge(decision.kind === "redirect" ? "redirected" : "sent", thread);
         // The thread knows its own past, so only the new words are written down.
         const instruction = await this.#write(() => this.#o.director.instruction(text, [], this.#terms, thread));
@@ -663,14 +705,40 @@ export class Rightu extends Emitter<RightuEvents> {
     }
   }
 
-  /** The thread a request is about: the one named, else the latest in the project or app named, else the current one. */
-  #about(decision: Decision): Thread | null {
+  /**
+   * The thread a request is about: the one named, else the current one. A question about an app or a
+   * project goes to its latest thread, but work goes there only if there is no other. A thread that
+   * was named and not found is never swapped for another one.
+   */
+  #about(decision: Decision, work = false): Thread | null {
     if (decision.thread) return decision.thread;
+    if (decision.specific) return null;
+    const fitting = this.#fitting(decision);
     const focus = this.#focused();
-    const fits = (thread: Thread) => (!decision.project || thread.projectName === decision.project.name) && (!decision.agent || thread.agent === decision.agent);
-    if (focus && fits(focus)) return focus;
+    if (focus && fitting.includes(focus)) return focus;
     if (!decision.project && !decision.agent) return null;
-    return [...this.#threads.values()].filter(fits).sort((a, b) => b.updatedAt - a.updatedAt)[0] ?? null;
+    return work && fitting.length > 1 ? null : (fitting[0] ?? null);
+  }
+
+  /** The threads in the app and project that were named, latest first. None if nothing was named. */
+  #fitting(decision: Decision): Thread[] {
+    const focus = this.#focused();
+    if (!decision.project && !decision.agent && !decision.specific) return focus ? [focus] : [];
+    return [...this.#threads.values()]
+      .filter((thread) => (!decision.project || thread.projectName === decision.project.name) && (!decision.agent || thread.agent === decision.agent))
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
+  /** What to offer when it isn't clear which thread is meant. Two threads with the same name are no choice. */
+  #choices(decision: Decision): Thread[] {
+    const fitting = this.#fitting(decision);
+    const likely = decision.maybe.filter((thread) => !decision.agent || thread.agent === decision.agent);
+    const list = decision.specific ? likely : [...likely, ...fitting];
+    return list.filter((thread, i) => list.findIndex((other) => other.title === thread.title) === i);
+  }
+
+  #noteOrder(text: string, decision: Decision, thread: Thread): void {
+    this.#lastOrder = { text, key: thread.key, decision, wasBusy: thread.status === "running" || thread.status === "waiting", at: Date.now() };
   }
 
   /** Answers from what the thread has written, and otherwise asks the thread itself. */
@@ -682,7 +750,7 @@ export class Rightu extends Emitter<RightuEvents> {
     if (!thread) {
       if (!this.#threads.size) return this.#status(text, decision, history);
       this.#unfinished = { kind: "question", text, at: Date.now() };
-      return this.#askWhich(decision.maybe.length > 1 ? decision.maybe : this.#recent().slice(0, 2));
+      return this.#askWhich(decision.specific || decision.maybe.length > 1 ? this.#choices(decision) : this.#recent().slice(0, 2));
     }
     this.#setFocus(thread);
     const connector = this.#connector(thread.agent);
@@ -704,6 +772,7 @@ export class Rightu extends Emitter<RightuEvents> {
     }
     if (!couldKnow && !decision.thread) return this.#status(text, decision, history);
     this.#acknowledge("asking", thread);
+    this.#noteOrder(text, decision, thread);
     this.#wanted.set(thread.key, { text: question, question: true, runsBefore: thread.status === "running" ? 1 : 0 });
     this.#trace({ what: "asked the thread", thread: thread.title, question });
     await connector.send(thread.id, question + JUST_ANSWER);

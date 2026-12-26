@@ -1,5 +1,6 @@
 // Small models play developers who talk to Rightu, react to what it says, and then judge it.
-//   node test/sim/run.ts <outDir> <model> <persona> [turns]      model: helium | luna | deepseek
+//   node test/sim/run.ts <outDir> <model> <persona> [turns]      model: helium | luna
+// OpenCode is not used here, because every sentence would leave a thread in the real one.
 import { execFile } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,7 +17,6 @@ mkdirSync(outDir, { recursive: true });
 const COMMANDS: Record<string, (prompt: string) => [string, string[]]> = {
   helium: (prompt) => ["agy", ["--model", "gemini-helium-low", "--mode", "plan", "--sandbox", "--output-format", "text", "-p", prompt]],
   luna: (prompt) => ["codex", ["exec", "-m", "gpt-6-luna", "-c", "model_reasoning_effort=low", "--sandbox", "read-only", "--skip-git-repo-check", prompt]],
-  deepseek: (prompt) => ["opencode", ["run", "--archived", "--title", "rightu simulation", "-m", "opencode-go/deepseek-v4.1-flash", prompt]],
 };
 const ask = (prompt: string) =>
   new Promise<string>((resolve) => {

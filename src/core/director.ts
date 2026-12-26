@@ -1,6 +1,7 @@
 // The thinking part: what did the user mean, what should the agent be told, what is worth saying aloud.
 // It only decides and writes. Rightu (rightu.ts) does the acting.
 import { ENGLISH, languageFor, type Language, type Style } from "./languages.ts";
+import { romanize } from "./romanize.ts";
 import type { ChatMessage, PrismAnswer, PrismQuestion, SarvamApi } from "./sarvam/api.ts";
 import type { AgentName, Message, Pending, Project, Question, Thread } from "./types.ts";
 
@@ -17,6 +18,8 @@ export interface Heard {
   /** Every app Rightu knows, also the ones that are not connected. */
   agents: { agent: AgentName; label: string }[];
   lastSpoken: string | null;
+  /** The last order and where it went, in case the user says that was the wrong thread. */
+  lastOrder?: { text: string; thread: Thread };
   /** Set when the microphone is always on: how long ago Rightu last said something, in seconds. */
   openMic?: { sinceSpoken: number | null; /** What Rightu asked "was that for me?" about. */ unsure?: string };
 }
@@ -27,6 +30,10 @@ export interface Decision {
   sure: number;
   /** A thread the user named, or null when they did not name one. */
   thread: Thread | null;
+  /** They named or described one thread, also when it could not be found. */
+  specific: boolean;
+  /** The last order went to the wrong thread. This is where it should go, or null if that isn't clear. */
+  moveTo: { thread: Thread | null } | null;
   project: Project | null;
   agent: AgentName | null;
   /** They mean every running thread, as in "stop everything". */
@@ -76,10 +83,36 @@ const WHO: Record<string, string> = {
 const YES = 0.9;
 const NO = 0.1;
 const MAX_THREADS = 40;
+/** Of those, the most that can be there for their name instead of for being recent. */
+const NAMED_THREADS = 12;
 /** Threads whose last words are included when answering from what is already known. */
 const KNOWN_THREADS = 15;
 /** Threads whose subject is shown too when working out which one is meant. */
 const GIST_THREADS = 15;
+
+/**
+ * The threads the user could mean. Those with a name like the words they used come first, however
+ * old they are, and then the latest ones.
+ */
+export function candidates(text: string, threads: Thread[]): Thread[] {
+  if (threads.length <= MAX_THREADS) return threads;
+  const words = (name: string) => [...new Set(romanize(name).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])].filter((word) => (word.length > 2 || /\d/.test(word)) && !COMMON.has(word));
+  const said = words(text);
+  const like = (a: string, b: string) => a.startsWith(b) || b.startsWith(a);
+  const matches = (name: string) => {
+    const all = words(name);
+    const found = all.filter((word) => said.some((other) => like(word, other))).length;
+    return all.length ? found + found / all.length : 0;
+  };
+  const named = threads
+    .map((thread) => ({ thread, score: Math.max(matches(thread.title), matches(thread.projectName)) }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, NAMED_THREADS)
+    .map(({ thread }) => thread);
+  return [...named, ...threads.filter((thread) => !named.includes(thread))].slice(0, MAX_THREADS);
+}
+const COMMON = new Set("the and for with that this from into thread threads session project code open opencode ask tell run want make you your its was are did not there where what which last update".split(" "));
 
 export class Director {
   #api: SarvamApi;
@@ -102,7 +135,7 @@ export class Director {
 
   async understand(heard: Heard): Promise<Decision> {
     const { asked, focus } = heard;
-    const threads = heard.threads.slice(0, MAX_THREADS);
+    const threads = candidates(heard.text, heard.threads);
     const questions: Record<string, PrismQuestion> = {};
 
     const kinds: Record<string, string> = { ...KINDS };
@@ -121,6 +154,15 @@ export class Director {
       const criteria: Record<string, string> = { none: "The user did not name or describe a particular thread" };
       threads.forEach((thread, i) => (criteria[`t${i}`] = `The thread "${thread.title}" in the project ${thread.projectName}, in ${label(thread)}${thread.lastReply && i < GIST_THREADS ? `. It last wrote: ${gist(thread.lastReply)}` : ""}`));
       questions.thread = { type: "choice", instructions: "Which thread is user_said about, going by its name or by the subject it worked on? Names may be misheard. Choose none when it only names a project or an app, or fits several.", criteria };
+    }
+    if (threads.length) questions.specific = { type: "noul", instructions: "Does the user name or describe one particular thread or session by its title or subject? Only saying 'the thread', 'this one' or 'it', or naming just an app or a project, is not that." };
+    const last = heard.lastOrder;
+    const elsewhere = last ? threads.filter((thread) => thread.key !== last.thread.key) : [];
+    if (last) {
+      questions.moved = { type: "noul", instructions: "Does the user say that last_order went to the wrong thread, or that it should be done in another thread instead?" };
+      const criteria: Record<string, string> = { none: "The user did not say which thread it should go to" };
+      elsewhere.forEach((thread, i) => (criteria[`t${i}`] = `The thread "${thread.title}" in the project ${thread.projectName}, in ${label(thread)}`));
+      if (elsewhere.length) questions.instead = { type: "choice", instructions: "In which other thread does the user want last_order done instead? Names may be misheard.", criteria };
     }
     if (heard.projects.length > 1) {
       const criteria: Record<string, string> = { none: "The user did not name a project" };
@@ -159,6 +201,7 @@ export class Director {
           seconds_since_assistant_spoke: heard.openMic.sinceSpoken ?? "not yet",
           ...(heard.openMic.unsure && { said_before: heard.openMic.unsure }),
         }),
+        ...(last && { last_order: { said: last.text.slice(0, 300), went_to: last.thread.title } }),
         ...(heard.lastSpoken && { assistant_just_said: heard.lastSpoken.slice(0, 400) }),
         user_said: heard.text,
       },
@@ -188,6 +231,8 @@ export class Director {
       kind: (kind?.id ?? "talk") as Kind,
       sure: kind?.p ?? 0,
       thread: named("thread", threads),
+      specific: chance("specific") > 0.7,
+      moveTo: last && chance("moved") > 0.7 ? { thread: named("instead", elsewhere) } : null,
       project: named("project", heard.projects),
       agent: agent && agent.id !== "none" && agent.p > 0.6 ? (agent.id as AgentName) : null,
       all: chance("all") > 0.8,
@@ -251,9 +296,9 @@ export class Director {
       questions[`w${i}`] = { type: "noul", instructions: `Does piece ${i}, "${pieces[i]}", on its own say what should be done?` };
     }
     const answers = await this.#api.decide({ user_said: text, pieces }, questions);
-    const sure = (name: string) => {
+    const sure = (name: string, least = 0.6) => {
       const answer = answers[name];
-      return answer?.type === "noul" && answer.noul > 0.6;
+      return answer?.type === "noul" && answer.noul > least;
     };
     const parts = [pieces[0]!];
     /** The last piece only named the thread, as in "going back to the blog", so what follows belongs to it. */
@@ -261,7 +306,7 @@ export class Director {
     for (let i = 1; i < pieces.length; i++) {
       if (sure(`p${i}`) && !onlyNamed) {
         parts.push(pieces[i]!);
-        onlyNamed = !sure(`w${i}`);
+        onlyNamed = !sure(`w${i}`, 0.85);
       } else {
         parts[parts.length - 1] += ` ${pieces[i]}`;
         onlyNamed = false;

@@ -425,7 +425,7 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
 
     const all = isRecord(sessionsRaw) ? asArray(sessionsRaw.data).filter(isRecord) : [];
     for (const raw of all) this.#noteParent(raw);
-    const sessions = all.filter((raw) => !raw.parentID).slice(0, 60);
+    const sessions = all.filter((raw) => !raw.parentID && !(isRecord(raw.time) && raw.time.archived)).slice(0, 60);
     const home = isRecord(here) && isRecord(here.location) ? asString(here.location.directory) : null;
     for (const raw of [...sessions, ...(home ? [{ location: { directory: home } }] : [])]) {
       const dir = sessionDirectory(raw);

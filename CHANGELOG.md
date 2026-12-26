@@ -15,6 +15,9 @@ After the first use by a person:
 - Results start with what you asked for, then what failed, was not tested or is open. What you already heard is not repeated.
 - Two orders in one sentence go to two places.
 - "Keep it short" is followed until you ask for details.
+- A thread is found by its name or project, however old it is. If Rightu can't find it, it asks and never picks another.
+- "Not there, do it in the prompts thread" moves the last order.
+- Silence and noise are no longer heard as words.
 - The language setting is gone. Rightu follows the language you speak, and Hindi is shown in Latin letters.
 - Settings in the widget, and a log of what was heard and done, kept on this computer for 14 days.
 

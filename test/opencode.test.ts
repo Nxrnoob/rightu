@@ -436,6 +436,8 @@ test("first connect loads bare projects, fallback session folders, active status
     recSession({ id: "ses_running", outcome: undefined, location: { directory: extraDir }, projectID: "missing_proj" }),
     recSession({ id: "ses_failed", outcome: "failed" }),
     recSession({ id: "ses_stopped", outcome: "interrupted" }),
+    // Archived threads are put away, so they are not listed.
+    recSession({ id: "ses_archived", time: { created: 1, updated: 2, archived: 3 } }),
   );
   delete server.sessions[2]?.outcome;
   server.active = { ses_running: { type: "running" } };

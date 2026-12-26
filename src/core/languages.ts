@@ -20,6 +20,7 @@ export type Phrase =
   | "nothingRunning"
   | "notRunning"
   | "whichThread"
+  | "listening"
   | "whichOf"
   | "whichProject"
   | "noProject"
@@ -58,6 +59,7 @@ export const ENGLISH: Lines = {
   notSure: "I didn't get that. Say it again?",
   notRunning: "{thread} isn't running.",
   nothingRunning: "Nothing is running right now.",
+  listening: "Yes?",
   whichThread: "Which thread?",
   whichOf: "Do you mean {a}, or {b}?",
   whichProject: "Which project?",
@@ -91,6 +93,7 @@ export const LANGUAGES: Language[] = [
       notSure: "समझ नहीं आया। फिर से बोलोगे?",
       notRunning: "{thread} अभी चल नहीं रहा।",
       nothingRunning: "अभी कुछ चल नहीं रहा।",
+      listening: "हाँ, बोलो।",
       whichThread: "कौन सा thread?",
       whichOf: "{a}, या {b}?",
       whichProject: "कौन से project में?",
@@ -123,6 +126,7 @@ export const LANGUAGES: Language[] = [
       notSure: "எனக்கு அது புரியல. மறுபடியும் சொல்ல முடியுமா?",
       notRunning: "{thread} இப்போ run ஆகல.",
       nothingRunning: "இப்போ எதுவுமே run ஆகல.",
+      listening: "சொல்லுங்க.",
       whichThread: "எந்த thread?",
       whichOf: "{a}-ஆ, இல்ல {b}-ஆ?",
       whichProject: "எந்த project-ல?",
@@ -155,6 +159,7 @@ export const LANGUAGES: Language[] = [
       notSure: "నాకు అర్థం కాలేదు. మళ్ళీ చెప్తావా?",
       notRunning: "{thread} ఇప్పుడు run అవ్వట్లేదు.",
       nothingRunning: "ఇప్పుడు ఏదీ run అవ్వట్లేదు.",
+      listening: "చెప్పండి.",
       whichThread: "ఏ thread?",
       whichOf: "{a} నా, లేదా {b} నా?",
       whichProject: "ఏ project లో?",
@@ -187,6 +192,7 @@ export const LANGUAGES: Language[] = [
       notSure: "ಅದು ನನಗೆ ಅರ್ಥ ಆಗಿಲ್ಲ. ಇನ್ನೊಮ್ಮೆ ಹೇಳ್ತೀರಾ?",
       notRunning: "{thread} ಈಗ run ಆಗ್ತಾ ಇಲ್ಲ.",
       nothingRunning: "ಈಗ ಏನೂ run ಆಗ್ತಾ ಇಲ್ಲ.",
+      listening: "ಹೇಳಿ.",
       whichThread: "ಯಾವ thread?",
       whichOf: "{a} ನಾ, ಅಥವಾ {b} ನಾ?",
       whichProject: "ಯಾವ project-ಅಲ್ಲಿ?",
@@ -219,6 +225,7 @@ export const LANGUAGES: Language[] = [
       notSure: "আমি বুঝতে পারিনি। আবার বলতে পারবে?",
       notRunning: "{thread} এখন running নেই।",
       nothingRunning: "এখন কিছুও running নেই।",
+      listening: "হ্যাঁ, বলো।",
       whichThread: "কোন thread?",
       whichOf: "{a}, নাকি {b}?",
       whichProject: "কোন project-এ?",
@@ -251,6 +258,7 @@ export const LANGUAGES: Language[] = [
       notSure: "मला ते समजलं नाही. परत सांगशील का?",
       notRunning: "{thread} आत्ता run होत नाहीये.",
       nothingRunning: "आत्ता काहीही run होत नाहीये.",
+      listening: "हां, बोल.",
       whichThread: "कोणता thread?",
       whichOf: "{a}, की {b}?",
       whichProject: "कोणत्या project मध्ये?",

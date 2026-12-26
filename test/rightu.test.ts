@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { Announcement, Decision, Director, Heard } from "../src/core/director.ts";
+import { candidates, type Announcement, type Decision, type Director, type Heard } from "../src/core/director.ts";
 import { Emitter } from "../src/core/emitter.ts";
 import type { Words } from "../src/core/hearing.ts";
 import { ENGLISH, type Style } from "../src/core/languages.ts";
@@ -85,6 +85,8 @@ function makeDecision(overrides: Partial<Decision> = {}): Decision {
     orders: false,
     otherwise: "talk",
     maybe: [],
+    specific: false,
+    moveTo: null,
     allow: "unclear",
     picked: [],
     ownAnswer: false,
@@ -1614,4 +1616,79 @@ test("61. 'keep it short' lasts until the user wants details", async () => {
   assert.equal(director.brief, true);
   await aloud(rightu, ears, "tell me in detail");
   assert.equal(director.brief, false);
+});
+
+test("62. a named thread that can't be found is asked about, never swapped for another", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const last = makeThread({ id: "last", title: "Query media session", status: "finished" });
+  const old = makeThread({ id: "old", title: "Collect prompts", status: "finished", updatedAt: 1 });
+  connector.emitThread(last);
+  connector.emitThread(old);
+  for (const kind of ["follow_up", "new_task"] as const) {
+    director.nextDecision(makeDecision({ kind, specific: true, agent: "t3code", addressed: 0.95 }));
+    await aloud(rightu, ears, "in the prompt analysis thread run the catch-up skill");
+    assert.equal(connector.callsFor("send").length + connector.callsFor("start").length, 0);
+    assert.equal(rightu.view.said, "Which thread?");
+  }
+  // The answer finishes the order.
+  director.nextDecision(makeDecision({ kind: "follow_up", specific: true, thread: old, addressed: 0.95 }));
+  await aloud(rightu, ears, "collect prompts");
+  assert.equal(connector.callsFor("send")[0]?.args[0], "old");
+  assert.match(String(director.instructionCalls.at(-1)), /catch-up/);
+});
+
+test("63. work for an app with several threads is asked about too", async () => {
+  const { connector, director, rightu, ears } = setup();
+  connector.emitThread(makeThread({ id: "a", title: "Fix login", status: "finished" }));
+  connector.emitThread(makeThread({ id: "b", title: "Payments", status: "finished" }));
+  director.nextDecision(makeDecision({ kind: "follow_up", agent: "t3code", addressed: 0.95 }));
+  await aloud(rightu, ears, "in T3 code make it slower");
+  assert.equal(connector.callsFor("send").length, 0);
+  assert.match(rightu.view.said, /Fix login.*Payments|Payments.*Fix login/);
+});
+
+test("64. 'not there, in that one' takes the order back and moves it", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const wrong = makeThread({ id: "wrong", title: "Media session", status: "finished" });
+  const right = makeThread({ id: "right", title: "Collect prompts", status: "finished" });
+  connector.emitThread(wrong);
+  connector.emitThread(right);
+  director.nextDecision(makeDecision({ kind: "follow_up", thread: wrong, addressed: 0.95 }));
+  await aloud(rightu, ears, "run the catch-up skill");
+  director.nextDecision(makeDecision({ kind: "redirect", thread: wrong, moveTo: { thread: right }, orders: true, addressed: 0.95 }));
+  await aloud(rightu, ears, "no not there, run it in collect prompts");
+  assert.deepEqual(connector.callsFor("stop").map((call) => call.args[0]), ["wrong"]);
+  assert.deepEqual(connector.callsFor("send").map((call) => call.args[0]), ["wrong", "right"]);
+  assert.equal(connector.callsFor("redirect").length, 0);
+  assert.match(String(director.instructionCalls.at(-1)), /catch-up/);
+});
+
+test("65. moving an order leaves work that was already going on there alone", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const wrong = makeThread({ id: "wrong", title: "Media session", status: "running" });
+  const right = makeThread({ id: "right", title: "Collect prompts", status: "finished" });
+  connector.emitThread(wrong);
+  connector.emitThread(right);
+  director.nextDecision(makeDecision({ kind: "follow_up", thread: wrong, addressed: 0.95 }));
+  await aloud(rightu, ears, "run the catch-up skill");
+  director.nextDecision(makeDecision({ kind: "redirect", moveTo: { thread: right }, addressed: 0.95 }));
+  await aloud(rightu, ears, "not there, in collect prompts");
+  assert.equal(connector.callsFor("stop").length, 0);
+});
+
+test("66. only its name is a call, not something to pass on", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const thread = makeThread({ id: "a", title: "Fix login", status: "finished" });
+  connector.emitThread(thread);
+  director.nextDecision(makeDecision({ kind: "follow_up", thread, addressed: 0.95 }));
+  await aloud(rightu, ears, "Rightu.");
+  assert.equal(connector.callsFor("send").length, 0);
+  assert.equal(rightu.view.said, "Yes?");
+});
+
+test("67. an old thread is still offered when its name or project is said", () => {
+  const recent = Array.from({ length: 60 }, (_, i) => makeThread({ id: `r${i}`, title: `Recent ${i}` }));
+  const old = makeThread({ id: "old", title: "Collect prompts across projects", projectName: "prompt-analysis" });
+  for (const text of ["run it in collect prompt across project", "in the prompt analysis thread, run it"]) assert.ok(candidates(text, [...recent, old]).includes(old));
+  assert.equal(candidates("make it blue", [...recent, old]).includes(old), false);
 });
