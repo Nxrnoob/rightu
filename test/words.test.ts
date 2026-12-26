@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dangles, laterNew, saysYes, aboutEffort, unsupported, meansHere, sameAgain, stopsSomethingElse, addsMore, allowsAll, carriesWork, folderNamed, namesControl, onlyAnEffort, onlySets, saysNew, saysNow, threadNamed, withoutName } from "../src/core/words.ts";
+import { appIsForModel, cantUndo, changesModel, saysAllow, spokenList, dangles, laterNew, saysYes, aboutEffort, unsupported, meansHere, sameAgain, stopsSomethingElse, addsMore, allowsAll, carriesWork, folderNamed, namesControl, onlyAnEffort, onlySets, saysNew, saysNow, threadNamed, withoutName } from "../src/core/words.ts";
 
 const each = (check: (text: string) => boolean, yes: string[], no: string[]) => {
   for (const text of yes) assert.equal(check(text), true, text);
@@ -52,7 +52,7 @@ test("a named folder is noticed", () => {
 
 test("changing only the effort or the model is not work", () => {
   each((text) => onlyAnEffort(text, ["Move blog to Astro", "shop"]), ["Rightu, change the variant to medium.", "change it to extra high", "In OpenCode, change the variant to high", "Change the effort of the blog thread to high", "Variant को high पे करो"], ["Set the log level to high in the server config.", "High quality images please", "make the volume max by default"]);
-  each(onlySets, ["Change the install guide thread to Sonnet.", "can you switch this to the new Sonnet", "Use Opus 5.6 for the server hardening thread."], ["Use Opus to fix the login bug", "Switch to Sonnet and run the tests", "run the tests"]);
+  each(onlySets, ["Change the install guide thread to Sonnet.", "can you switch this to the new Sonnet", "Use Opus 5.6 for the server hardening thread.", "Open the Vicious Features thread and then change the model to DeepSeek V4.1 Flash."], ["Open the docs thread and then fix the links", "Use Opus to fix the login bug", "Switch to Sonnet and run the tests", "run the tests"]);
 });
 
 test("work after opening a thread or after a yes is not lost", () => {
@@ -80,4 +80,16 @@ test("an unfinished sentence, a yes and a second order are noticed", () => {
   each(dangles, ["open a new thread and then ask it to.", "look in the", "with uh", "make it blue and"], ["Stop.", "Run the tests.", "open a new thread", "turn it on", "add Google sign in"]);
   each(saysYes, ["Yes, that was for you.", "yeah", "हाँ", "ஆமா"], ["Okay, I think I know what we need to change here.", "yes so I was thinking we could maybe do the header first and then"]);
   each(laterNew, ["Make the HTML look good, use any UI skills we have. And then in OpenCode open a new thread and ask it to check the storage"], ["In OpenCode, I want you to open a new thread with DeepSeek", "fix the header"]);
+});
+
+test("asking for another model, and where a model comes from", () => {
+  each(changesModel, ["Can you change the model then?", "switch to another model", "use a different model", "model बदल दो"], ["fix the data in the user table", "make the page faster"]);
+  each(appIsForModel, ["change the model to DeepSeek V4.1 Flash in the OpenCode go.", "DeepSeek V4.1 Flash in the OpenCode models"], ["Open a new thread in OpenCode with DeepSeek in OpenCode Go", "in OpenCode, run the tests"]);
+});
+
+test("a clear 'allow it' is noticed, and commands that can't be undone", () => {
+  each(saysAllow, ["allow it", "Okay, allow the open code permission.", "आलोट।", "always"], ["yeah", "yes", "cool"]);
+  each(cantUndo, ["rm -rf build", "git push origin main", "npm install zod", "sudo ls", "echo hi > a.txt"], ["df -h", "upower -e 2>/dev/null, grep -i bat", "cat a.txt", "ls -la"]);
+  assert.equal(spokenList(["[", "echo", "cat", "command", "upower", "grep", "head", "xargs"]), "echo, cat, command and 4 more commands");
+  assert.equal(spokenList(["df", "lsblk"]), "df, lsblk");
 });

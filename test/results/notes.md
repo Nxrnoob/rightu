@@ -2,6 +2,8 @@
 
 - "Rightu, update the changelog", while the login thread was working. Once it started a new thread, and the other times it went to the login thread.
 
+- "Hey, the guide, did we ever cover Windows in that?" Once it asked the thread, and the other times it answered from what the thread had written.
+
 ## Not tested yet
 
 - Many voices. One person recorded 22 sentences, and everything else was typed or spoken by a computer voice.

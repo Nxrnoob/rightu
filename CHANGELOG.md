@@ -32,6 +32,10 @@ After the first use by a person:
 - "Allow always", by voice or with a button. Rightu says what that covers.
 - A key turns the microphone on and off.
 - A Paste button for the Sarvam key, and a message when Sarvam doesn't accept it.
+- "DeepSeek V4.1 Flash" is found among many models that look alike. If a model isn't there, Rightu says which ones are.
+- "Can you change the model then?" is asked back, and not sent to the agent.
+- A permission is not read out again after a clear "allow it".
+- Rightu ignores a recording of itself.
 - `npm run record` opens a page to record test sentences with your own voice.
 - The language setting is gone. Rightu follows the language you speak, and Hindi is shown in Latin letters.
 - Settings in the widget, and a log of what was heard and done, kept on this computer for 14 days.

@@ -175,6 +175,9 @@ yes([df, "Yes."], "Allowed once", new RegExp(`allowed in "${B}"`), ALWAYS);
 yes([gitPush, "Allow always."], "This can do harm, so it asks back first", /always allow git push in this project. Are you sure/, ALLOWED);
 yes([gitPush, "Allow always.", "Yes, I'm sure."], "Asks back, and then allows it always", [/Are you sure/, ALWAYS]);
 yes([gitPush, "Allow always.", "No."], "Asks back, and then offers to allow it once", [/Are you sure/, /this once/], ALLOWED);
+yes([push, "Allow it."], "Allowed once", ONCE, ALL);
+yes([push, "Okay, allow the permission."], "Allowed once", ONCE, ALL);
+yes([push, "अलाउ कर दो"], "Allowed once", ONCE, ALL);
 yes([df, "What are my options?"], "Says that it can be allowed once, always or not at all", /RIGHTU .*always/i, ALLOWED);
 
 const models = group("Model and effort");
@@ -197,6 +200,12 @@ models("Rightu, make the contrast high.", "Work", /(?:sent to|new thread)[^\n]*c
 models("Rightu, change the heading to large and the text to medium.", "Work", /(?:sent to|new thread)[^\n]*heading/i, /changed to/);
 models("Set the thinking indicator to low opacity.", "Work", /(?:sent to|new thread)[^\n]*opacity/i, /changed to/);
 models("Rightu, switch the theme to dark.", "Work", /(?:sent to|new thread)[^\n]*dark/i, /changed to/);
+
+models("In the payment webhook thread, run the catch-up skill, change the model to DeepSeek V4.1 Flash in the OpenCode go.", "Sent to the T3 Code thread, with the plain DeepSeek Flash", [new RegExp(`sent to "${P}" with DeepSeek V4.1 Flash 1214(?! F)[^\\n]*catch`, "i")], /can't find|: [^\n]*(?:deepseek|opencode)/i);
+models("Open the payment webhook thread and then change the model to Open, DeepSeek V4.1 Flash in the OpenCode models.", "A setting for that thread in T3 Code", [new RegExp(`"${P}" changed to DeepSeek V4.1 Flash 1214(?! F)`)], /can't find/);
+models(["Can you change the model then?", "DeepSeek V4.1 Flash."], "Asks which one and names a few. Then changes it", [/Which model\? T3 Code has/, new RegExp(`"${L}" changed to DeepSeek V4.1 Flash 1214(?! F)`)], SENT);
+models(["Rightu, change the model to Llama 9.", "It is there, can you check?"], "Says what there is, twice, and bothers no thread", [/can't find that model in T3 Code. It has/], SENT);
+models("Rightu, use the free DeepSeek flash one for this thread.", "The free one", new RegExp(`"${L}" changed to DeepSeek V4.1 Flash 1214 Free`), SENT);
 
 const control = group("Things done to the thread itself");
 control("Rightu, rename this thread to new login flow.", "Renamed, although \"new\" is in the name", new RegExp(`renamed "${L}" to New login flow`, "i"), SENT);

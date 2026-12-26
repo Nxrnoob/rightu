@@ -96,7 +96,7 @@ export interface Connector {
   /** Starts a new thread with approvals turned on. Without a text it stays empty. Resolves with its id. */
   start(input: { projectId: string; title: string; text: string | null; use?: Use; plan?: boolean }): Promise<string>;
   /** The models that can be used, and what this thread uses. For a new thread, `threadId` is null and it is the default. */
-  models?(threadId: string | null, projectId: string): Promise<{ list: Model[]; now: Use | null }>;
+  models?(threadId: string | null, projectId: string): Promise<{ list: Model[]; now: Use | null; /** Providers in use, the usual one first. The same model can come from several. */ usual?: string[] }>;
   /** Changes the model from the next message on. */
   useModel?(threadId: string, use: Use): Promise<void>;
   /** Adds a message. If the agent is busy, it runs after the current work, or with `now` it is taken into account right away. */

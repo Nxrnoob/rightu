@@ -1,6 +1,6 @@
 {
  "title": "Sentences that must never go wrong",
- "at": "2026-12-26T17:00:25.154Z",
+ "at": "2026-12-26T17:32:03.630Z",
  "rows": [
   {
    "said": "Stop.",
@@ -215,7 +215,7 @@
   {
    "said": "Remove the changes in the header file.",
    "want": "Passed on as work",
-   "got": "understood as stop",
+   "got": "understood as follow up",
    "ok": true
   },
   {

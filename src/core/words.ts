@@ -94,9 +94,12 @@ export function onlyAnEffort(text: string, known: string[] = []): boolean {
   return words.length < 20 && words.some((one) => LEVELS.has(one)) && words.some((one) => AROUND.has(one)) && words.every((one) => LEVELS.has(one) || AROUND.has(one) || FILLER.has(one) || names.has(one));
 }
 
+/** Without "open the docs thread and then", which only says where. */
+export const withoutOpening = (text: string): string => text.replace(/^\W*(?:open|go to|in|take|switch to) (?:the |my |that )?(?:\S+ ){0,5}?(?:thread|session|chat)[\s,]+(?:and |then |just )*/i, "");
+
 /** "Change the docs thread to Sonnet": one clause that only sets something. */
 export function onlySets(text: string): boolean {
-  const said = withoutName(text).replace(/^(?:(?:okay|ok|now|then|so|can you|could you|please|just|uh|um|i want you to)[\s,]+)*/i, "");
+  const said = withoutOpening(withoutName(text)).replace(/^(?:(?:okay|ok|now|then|so|can you|could you|please|just|uh|um|i want you to)[\s,]+)*/i, "");
   return /^(?:change|switch|set|use|put|move|make)\b[^,;]*$/i.test(said) && !/\b(?:and|then|so that|while)\b/i.test(said) && !/\bto (?:fix|run|check|write|add|find|make|build|test|review|look|do|read|update|create|clean|remove|refactor|finish)\b/i.test(said);
 }
 
@@ -155,3 +158,26 @@ export const namesCode = (text: string): boolean => /\b(?:[a-z]+[A-Z]\w*|\w+[._/
 
 /** Really asks to open a thread, when no work is given. */
 export const opensThread = (text: string): boolean => saysNew(text) || folderNamed(text) !== null || /\b(?:open|start|create)\b[^.]*\b(?:thread|session|chat|one|it)\b|खोल|\bkhol/iu.test(text);
+
+/** "Can you change the model then?", without saying to which one. */
+export const changesModel = (text: string): boolean => /\b(?:change|switch|pick|choose|try|use|set)\b[^.]{0,24}\bmodels?\b|\b(?:another|different|other|new) model\b|\bmodel\s+(?:बदल|badal|change)/iu.test(text);
+
+const FOR_MODEL = /open ?code['’]?s? (?:go|zen|models?|subscription|provider)\b|\b(?:models?|go|subscription|provider) (?:in|from|of|on|under) (?:the )?open ?code\b/giu;
+/** "DeepSeek in OpenCode Go" says where the model comes from, and not which app the thread is in. */
+export function appIsForModel(text: string): boolean {
+  const rest = text.replace(FOR_MODEL, " ");
+  return rest !== text && !/open ?code/i.test(rest);
+}
+
+/** Really says to allow it, and not just "yeah". Also the ways speech recognition writes it. */
+export const saysAllow = (text: string): boolean => word("allow\\w*|permit|approve|accept|grant|permissions?|always|अलाउ|एलाउ|अलाऊ|आलोट|आलाउ|हमेशा").test(text);
+export const saysNo = (text: string): boolean => word("no|nope|not|don't|do not|never|stop|cancel|wait|नहीं|नही|मत|ना|रुको|nahi|mat|வேண்டாம்").test(text);
+
+/** Things that can't be taken back, or that reach other people. */
+export const cantUndo = (command: string): boolean => /\b(?:rm|rmdir|unlink|shred|dd|mkfs\w*|sudo|su|kill\w*|chmod|chown|curl|wget|ssh|scp|rsync|publish|deploy|drop|truncate|delete|push|reset|clean|force|install|uninstall|shutdown|reboot)\b|--hard|>\s*(?!\/dev\/null|&)\S/i.test(command);
+
+/** What "always" covers, short enough to say aloud. */
+export function spokenList(names: string[]): string {
+  const plain = names.filter((name) => /\p{L}/u.test(name));
+  return plain.length > 4 ? `${plain.slice(0, 3).join(", ")} and ${plain.length - 3} more commands` : plain.join(", ");
+}

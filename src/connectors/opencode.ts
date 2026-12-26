@@ -170,10 +170,10 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
     return this.#projects.map((p) => ({ ...p }));
   }
 
-  async models(threadId: string | null, projectId: string): Promise<{ list: Model[]; now: Use | null }> {
+  async models(threadId: string | null, projectId: string): Promise<{ list: Model[]; now: Use | null; usual: string[] }> {
     const directory = threadId ? (this.#states.get(threadId)?.directory ?? "") : (this.projects().find((p) => p.id === projectId)?.path ?? (isAbsolute(projectId) ? projectId : ""));
-    const [list, now] = await Promise.all([this.#models(directory), this.#modelNow(threadId, directory)]);
-    return { list, now: now && { model: `${now.providerID}/${now.id}`, ...(now.variant && { effort: now.variant }) } };
+    const [list, now, usual] = await Promise.all([this.#models(directory), this.#modelNow(threadId, directory), this.#modelNow(null, directory).catch(() => null)]);
+    return { list, usual: usual ? [usual.providerID] : [], now: now && { model: `${now.providerID}/${now.id}`, ...(now.variant && { effort: now.variant }) } };
   }
 
   async useModel(threadId: string, use: Use): Promise<void> {

@@ -14,14 +14,14 @@ const usage = `Usage: rightu <command>
   talk start|stop|toggle|cancel
   say <text>
   mic on|off|toggle
-  status | mute | unmute | quit | help`;
+  status | models | mute | unmute | quit | help`;
 const [group, ...args] = process.argv.slice(2);
 if (group === 'help' || !group) { console.log(usage); process.exit(0); }
 let line;
 if (group === 'talk' && ['start', 'stop', 'toggle', 'cancel'].includes(args[0])) line = `talk ${args[0]}`;
 else if (group === 'mic' && ['on', 'off', 'toggle'].includes(args[0])) line = `mic ${args[0]}`;
 else if (group === 'say' && args.length) line = `say ${args.join(' ')}`;
-else if (['status', 'mute', 'unmute', 'quit'].includes(group) && !args.length) line = group;
+else if (['status', 'models', 'mute', 'unmute', 'quit'].includes(group) && !args.length) line = group;
 else { console.error(usage); process.exit(2); }
 
 const client = net.createConnection(socketPath());
@@ -39,7 +39,7 @@ client.once('error', () => finish('Rightu is not running.'));
 client.once('connect', () => client.write(`${line}\n`));
 client.on('data', chunk => {
   buffer += chunk;
-  if (Buffer.byteLength(buffer) > 8192) { finish('Invalid response from Rightu.'); return; }
+  if (Buffer.byteLength(buffer) > 200_000) { finish('Invalid response from Rightu.'); return; }
   const end = buffer.indexOf('\n');
   if (end < 0) return;
   try {
