@@ -19,6 +19,8 @@ const BEFORE_MS = 400;
 /** Shorter than this is a click, a cough or a key. */
 const LEAST_MS = 120;
 const LONGEST_MS = 45_000;
+const LONG_TALK_MS = 4000;
+const THINKING_MS = 500;
 const QUIETEST = 0.0035;
 
 export class OpenMic {
@@ -59,7 +61,9 @@ export class OpenMic {
     }
     this.#lengthMs += ms;
     this.#on.sound(pcm);
-    if (this.#quietMs >= this.#pause || this.#lengthMs > LONGEST_MS) this.#finish();
+    // Short commands are answered fast. Somebody who explains something stops to think.
+    const pause = this.#lengthMs > LONG_TALK_MS ? this.#pause + THINKING_MS : this.#pause;
+    if (this.#quietMs >= pause || this.#lengthMs > LONGEST_MS) this.#finish();
   }
 
   /** The microphone was turned off. */

@@ -5,6 +5,7 @@ import { api } from "../sim/engine.ts";
 
 const director = new Director(api);
 const CASES: [string, number][] = [
+  ["Make the HTML look good, use any UI skills that we have in the system. So I ask the thread to do it and then in the open code I want you to run a open a new thread and then ask it to check the storage of this laptop remaining.", 2],
   ["in shop app, make the search trim spaces, and in vicious change the log level to info", 2],
   ["shop-app में tests चला दो और blog में RSS feed add करो", 2],
   ["Okay, leave those two chart posts for now. Actually, on the media thing, tell it to show the song title only when something is playing.", 2],

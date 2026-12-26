@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { aboutEffort, unsupported, meansHere, sameAgain, stopsSomethingElse, addsMore, allowsAll, carriesWork, folderNamed, namesControl, onlyAnEffort, onlySets, saysNew, saysNow, threadNamed, withoutName } from "../src/core/words.ts";
+import { dangles, laterNew, saysYes, aboutEffort, unsupported, meansHere, sameAgain, stopsSomethingElse, addsMore, allowsAll, carriesWork, folderNamed, namesControl, onlyAnEffort, onlySets, saysNew, saysNow, threadNamed, withoutName } from "../src/core/words.ts";
 
 const each = (check: (text: string) => boolean, yes: string[], no: string[]) => {
   for (const text of yes) assert.equal(check(text), true, text);
@@ -74,4 +74,10 @@ test("'this one' and 'the same' are understood without a model", () => {
 test("an effort and a deleted thread are not confused with things in the software", () => {
   each(aboutEffort, ["set the reasoning to low", "make it think harder", "thinking level high"], ["Set the thinking indicator to low opacity.", "I was thinking about the header"]);
   each(unsupported, ["delete this thread", "turn on fast mode"], ["Put a delete this thread button in the menu.", "delete the old file"]);
+});
+
+test("an unfinished sentence, a yes and a second order are noticed", () => {
+  each(dangles, ["open a new thread and then ask it to.", "look in the", "with uh", "make it blue and"], ["Stop.", "Run the tests.", "open a new thread", "turn it on", "add Google sign in"]);
+  each(saysYes, ["Yes, that was for you.", "yeah", "हाँ", "ஆமா"], ["Okay, I think I know what we need to change here.", "yes so I was thinking we could maybe do the header first and then"]);
+  each(laterNew, ["Make the HTML look good, use any UI skills we have. And then in OpenCode open a new thread and ask it to check the storage"], ["In OpenCode, I want you to open a new thread with DeepSeek", "fix the header"]);
 });

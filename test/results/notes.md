@@ -4,13 +4,38 @@
 
 ## Not tested yet
 
-- A real voice through a real microphone. Everything here was typed, or spoken by a computer voice.
+- Many voices. One person recorded 22 sentences, and everything else was typed or spoken by a computer voice.
+- A noisy room, a video in the background, and talking over Rightu. These recordings are still missing.
 - Real speakers: whether Rightu hears itself.
 - Mac and Windows. The app builds there, but nobody has used it there.
 - Very long threads.
 - Allowing something for a whole thread with a real agent in T3 Code.
 - Finding an old thread in a full, real OpenCode.
 - Whether the Tamil, Telugu, Kannada, Bengali and Marathi sentences sound natural to native speakers.
+
+## A real voice
+
+22 recordings from `npm run record`, by one person with a laptop, in English and in Tamil mixed with English. They were played in real time to all of Rightu, with pretend apps. The recordings and their words are kept on that computer only, in `recordings/results.md`.
+
+| | Open microphone | Key held |
+| --- | --- | --- |
+| Played | 22 | 13 |
+| Did the right thing | 22 | 13 |
+
+| Recording | What happens |
+| --- | --- |
+| Yes, no, stop, picking an option, "say that again" | Understood |
+| A short task, also from two steps away | Sent to the right thread |
+| A 27 second task with pauses | Sent as one order |
+| Port numbers and file names | Right. "Auth middleware" became "middleware" once |
+| Two orders in one go | Both noticed. For the first one it asks which of two threads is meant |
+| A new thread with a model and an effort, 28 seconds with ten pauses | One new thread with that model, that effort and only the question |
+| Changing the effort | Changed, and nothing sent |
+| "Not there, I meant the other thread" | Goes to that thread and asks what it should do |
+| Tamil mixed with English | Understood and passed on in English |
+| Talking to a friend | Ignored |
+| Thinking aloud | Asks "Was that for me?" and does nothing |
+| Silence | Nothing heard |
 
 ## On real copies of both apps
 
@@ -124,6 +149,16 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 11. Some clear requests got "I didn't get that".
 12. "Make some room" opened a new thread.
 13. Asking how things are going used up the opened thread.
+
+**Found with a real voice (7)**
+
+1. Recordings longer than about 18 seconds lost their end.
+2. That lost end could show up at the start of the next sentence.
+3. Half a sentence was carried out when somebody stopped to think.
+4. Thinking on aloud was taken for a yes to "Was that for me?".
+5. "Open the sidekick thread" was sent to the agent as work.
+6. Two orders were cut into four, and an open question about the first one was forgotten.
+7. One misheard Hindi word made the whole answer Hindi.
 
 **Found while this page was made (5)**
 

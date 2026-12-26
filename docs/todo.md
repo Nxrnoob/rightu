@@ -22,7 +22,9 @@ What it needs:
 
 ## Next
 
-- [ ] Test with real voice recordings (`npm run record`)
+- [x] Test with real voice recordings (`npm run record`)
+- [ ] Record the three that are missing: noise, a video, and talking over Rightu
+- [ ] Shorter answers to "how is everything going?" when there are many threads
 - [ ] Find out where the spoken "full stop" comes from
 - [ ] New look for the widget: Capsule, Edge, Panel or Tab
 - [ ] Try very long threads, and see what gets lost

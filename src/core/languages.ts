@@ -41,6 +41,7 @@ export type MorePhrase =
   | "archived"
   | "unarchived"
   | "stillWorking"
+  | "onThread"
   | "alreadyStarted"
   | "renamed"
   | "compacting"
@@ -105,6 +106,7 @@ export const ENGLISH: Lines = {
   archived: "{thread} is archived. You can undo that.",
   unarchived: "{thread} is back.",
   stillWorking: "{thread} is still working. Stop it first, then I can archive it.",
+  onThread: "Okay, {thread}. What should it do?",
   alreadyStarted: "It had already started in {thread}, so that one runs too.",
   renamed: "It's called {title} now.",
   compacting: "Okay, {thread} is making room.",
@@ -163,6 +165,7 @@ export const LANGUAGES: Language[] = [
       archived: "{thread} archive कर दिया। Undo भी हो सकता है।",
       unarchived: "{thread} वापस आ गया।",
       stillWorking: "{thread} अभी काम कर रहा है। पहले उसे रोको, फिर archive कर दूँगी।",
+      onThread: "ठीक है, {thread}। क्या करना है?",
       alreadyStarted: "{thread} में वो पहले ही शुरू हो चुका था, तो वहाँ भी चलेगा।",
       renamed: "अब इसका नाम {title} है।",
       compacting: "ठीक है, {thread} को छोटा कर रहे हैं।",
@@ -217,6 +220,7 @@ export const LANGUAGES: Language[] = [
       failed: "அது work ஆகல.",
       changed: "அந்த request இப்போ இல்ல.",
       notConnected: "நான் coding app-கூட connect ஆகல.",
+      onThread: "ஓகே, {thread}. அதுல என்ன பண்ணணும்?",
     },
   },
   {
@@ -413,6 +417,10 @@ export type Style = "local" | "english";
 
 /** Answer the way the last sentence was spoken. */
 export function styleOf(text: string): Style {
+  // One misheard "और" in a long English sentence doesn't make it Hindi.
+  const words = text.split(/\s+/).filter((word) => /\p{L}/u.test(word));
+  const other = words.filter((word) => !/\p{Script=Latin}/u.test(word)).length;
+  if (other === 1 && words.length > 8) return "english";
   if (/\p{Script=Latin}/u.test(text) && !/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(text)) {
     // Hindi typed in Latin letters
     return /\b(hai|karo|kar|nahi|haan|kya|aur|mein|abhi|bhi|wala)\b/i.test(text) ? "local" : "english";

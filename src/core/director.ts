@@ -2,7 +2,7 @@
 // It only decides and writes. Rightu (rightu.ts) does the acting.
 import { ENGLISH, languageFor, type Language, type Style } from "./languages.ts";
 import { romanize } from "./romanize.ts";
-import { aboutEffort, allowsAll, carriesWork, JUST_WHERE, namesBrand, namesCode, namesControl, onlyAnEffort, onlySets, saysNow, stopsSomethingElse, threadNamed, undoes, unsupported } from "./words.ts";
+import { aboutEffort, allowsAll, asksSomething, carriesWork, laterNew, JUST_WHERE, namesBrand, namesCode, namesControl, onlyAnEffort, onlySets, saysNew, saysNow, stopsSomethingElse, threadNamed, undoes, unsupported } from "./words.ts";
 import { likelyModels, off, type Model, type Use } from "./models.ts";
 import type { ChatMessage, PrismAnswer, PrismQuestion, SarvamApi } from "./sarvam/api.ts";
 import type { AgentName, Message, Pending, Project, Question, Thread } from "./types.ts";
@@ -301,7 +301,7 @@ export class Director {
     const onlyEffort = onlyAnEffort(heard.text, [thread?.title ?? "", ...heard.projects.map((project) => project.name)]);
     const model = onlyEffort || (((chance("names_model") > 0.5 && (namesBrand(heard.text) || /model/i.test(heard.text) || !onlySets(heard.text))) || (chance("sets_effort") > 0.5 && (aboutEffort(heard.text) || namesBrand(heard.text)))) && chance("own_software") < 0.5) || (onlySets(heard.text) && namesBrand(heard.text) && chance("own_software") < 0.6);
     const work = about.startsWith("work") && chance("work") > 0.25;
-    const task = onlyEffort ? false : carriesWork(heard.text) || (model ? work && !onlySets(heard.text) : about !== "open" || chance("work") > 0.5);
+    const task = onlyEffort ? false : carriesWork(heard.text) || (model ? work && !onlySets(heard.text) : about !== "open" || chance("work") > 0.5 || asksSomething(heard.text));
     // A thread that was named but is not there. A model tends to take the current one instead.
     const unknown = !thread && threadNamed(heard.text);
     const isProject = unknown && heard.projects.some((project) => romanize(project.name).toLowerCase().includes(unknown) || unknown.includes(romanize(project.name).toLowerCase()));
@@ -340,7 +340,7 @@ export class Director {
       picked: question ? pickOptions(question, question.options.map((_, i) => chance(`o${i}`))) : [],
       ownAnswer: chance("own") > 0.7,
       several: chance("several") > 0.6,
-      orders: chance("orders") > 0.6,
+      orders: chance("orders") > 0.6 || (chance("orders") > 0.3 && laterNew(heard.text)),
       otherwise: (Object.entries(others).sort((x, y) => y[1] - x[1])[0]?.[0] ?? "talk") as Kind,
       maybe: likely
         .filter(([id, p]) => id !== "none" && p > 0.08)
@@ -431,6 +431,7 @@ export class Director {
             "In T3 code, get the payments thread to run the linter. -> Run the linter.\n" +
             "Ask the same one if there is a faster way to build. -> Is there a faster way to build?\n" +
             "OpenCode में docs वाले thread को बोलो कि README में OpenCode का setup भी लिख दे -> Also write the OpenCode setup in the README.\n" +
+            "And then அதுல review skill-ல run பண்ணு -> Run the review skill.\n" +
             "The second one. (the agent offered Redis or an in-memory cache) -> Use the in-memory cache.\n" +
             "Do that on the other page too. (it isn't clear which of the agent's ideas \"that\" is) -> Do that on the other page too.",
         },
@@ -438,7 +439,9 @@ export class Director {
       ],
       model,
     );
-    return written.replace(/^["“]|["”]$/g, "").trim() || text;
+    // With nothing to write, a model writes about that: "(No text provided)".
+    const clean = written.replace(/^["“]|["”]$/g, "").trim();
+    return /^[([].*[)\]]$/s.test(clean) ? text : clean || text;
   }
 
   /**
@@ -450,7 +453,11 @@ export class Director {
       .split(/(?<=[.!?।;])\s+|,\s+|\s+[—–-]\s+|\s+(?=(?:and|then|also|और|फिर|aur|phir)\s)/iu)
       .map((piece) => piece.trim())
       .filter(Boolean);
-    if (pieces.length < 2 || pieces.length > 12) return [text];
+    if (pieces.length < 2) return [text];
+    // "…, and then in OpenCode open a new thread and ask it to…": the second order begins there.
+    const at = laterNew(text) ? pieces.findIndex((piece, i) => i > 0 && saysNew(piece)) : -1;
+    if (at > 0) return [pieces.slice(0, at).join(" ").replace(/\s+(?:and|then|और|aur)$/iu, ""), pieces.slice(at).join(" ").replace(/^(?:and|then|also|और|फिर|aur|phir)\s+/iu, "")];
+    if (pieces.length > 12) return [text];
     const questions: Record<string, PrismQuestion> = {};
     for (let i = 1; i < pieces.length; i++) {
       questions[`p${i}`] = { type: "noul", instructions: `The user gave orders for different threads or projects. Does piece ${i}, "${pieces[i]}", begin an order for another thread or project than the pieces before it?` };
@@ -465,7 +472,7 @@ export class Director {
     /** The last piece only named the thread, as in "going back to the blog", so what follows belongs to it. */
     let onlyNamed = false;
     for (let i = 1; i < pieces.length; i++) {
-      if (sure(`p${i}`) && !onlyNamed) {
+      if (sure(`p${i}`) && !onlyNamed && !/^(?:(?:and|then)\s+)*(?:ask|tell|get|have) (?:it|them)\b/i.test(pieces[i]!)) {
         parts.push(pieces[i]!);
         onlyNamed = JUST_WHERE.test(pieces[i]!) || !sure(`w${i}`, 0.85);
       } else {

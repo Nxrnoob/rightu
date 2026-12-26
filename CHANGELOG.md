@@ -26,6 +26,9 @@ After the first use by a person:
 - Archive, bring back, rename, compact, plan mode, taking back a waiting message, and which files changed.
 - OpenCode threads no longer fail when the default variant does not exist.
 - "Do the same in the payments thread" and "the login one too" repeat the last order there.
+- Long recordings no longer lose their end.
+- Rightu waits when you stop to think, and joins the pieces.
+- "Open the sidekick thread" goes to that thread, and sends nothing yet.
 - `npm run record` opens a page to record test sentences with your own voice.
 - The language setting is gone. Rightu follows the language you speak, and Hindi is shown in Latin letters.
 - Settings in the widget, and a log of what was heard and done, kept on this computer for 14 days.

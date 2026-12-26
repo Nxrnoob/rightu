@@ -44,7 +44,7 @@ export const bringsBack = (text: string): boolean => word("bring (?:\\S+ ){0,6}b
 
 export const allowsAll = (text: string): boolean => FOR_ALL.test(text);
 
-export const saysNow = (text: string): boolean => word("right now|right away|now|immediately|straight away|urgent\\w*|while (?:you're|you are|it's|it is) at it|before you (?:go on|continue|finish)|अभी|तुरंत|abhi").test(text);
+export const saysNow = (text: string): boolean => word("right now|right away|immediately|straight away|urgent\\w*|while (?:you're|you are|it's|it is) at it|before you (?:go on|continue|finish)|अभी|तुरंत|abhi").test(text);
 
 /** "Yes, and also run the linter" has work after the yes. */
 export const addsMore = (text: string): boolean => word("and also|also|and then|but|और|लेकिन|aur|lekin").test(text) && text.trim().split(/\s+/).length > 4;
@@ -99,7 +99,20 @@ export function onlySets(text: string): boolean {
 const AGAIN = word("again|retry|rerun|once more|फिर से|दोबारा|phir se|dobara");
 /** "…and ask it to…" always carries work, however much is said about opening the thread. */
 const ASKS_IT = /\b(?:ask|tell|get|have) (?:it|them|that one) (?:to |if |whether |how |what |why |which |where |about )|(?:बोलो|बोल दो|पूछो|कहो|bolo|pucho|poocho|kaho)\s+(?:कि|ki)\s+\S+/iu;
-export const carriesWork = (text: string): boolean => AGAIN.test(text) || ASKS_IT.test(text);
+/** "run பண்ணு", "check చేయి", "test ಮಾಡು". Opening something is no work. */
+const DOES = /(?<!open )(?<!\p{L})(?!open\b)[a-z]{2,}\s+(?:பண்ண|செய்|చేయ|చెయ్|ಮಾಡ)/iu;
+export const carriesWork = (text: string): boolean => AGAIN.test(text) || ASKS_IT.test(text) || DOES.test(text);
+/** A question for a thread, however much is said about the thread around it. */
+export const asksSomething = (text: string): boolean => /\b(?:where|what|why|how|when)\b/i.test(text);
+
+/** "…and then ask it to": more is coming, whatever a model thinks. */
+export const dangles = (text: string): boolean => /(?:^|\s)(?:to|the|a|an|and|with|for|of|or|but|uh|um|then|so|because|if|my|और|कि|लेकिन|aur|ki)[\s.,…]*$/iu.test(text.trim());
+
+/** The answer to "was that for me?". Thinking on aloud is not one. */
+export const saysYes = (text: string): boolean => text.trim().split(/\s+/).length <= 8 && word("yes|yeah|yep|yup|sure|of course|for you|to you|correct|do it|go ahead|हाँ|हां|जी|haan|ஆமா|ஆமாம்|అవును|ಹೌದು|হ্যাঁ|हो|होय").test(text);
+
+/** A new thread is asked for after something else was said, so there may be two orders. */
+export const laterNew = (text: string): boolean => (NEW_THREAD.exec(text)?.index ?? 0) > 60;
 
 /** "Actually on the media thing" only says where. */
 export const JUST_WHERE = /^(?:(?:actually|okay|ok|now|and|so|then|also)\s+)*(?:on|in|for|about|with|(?:going )?back to)\s+(?:\S+\s*){1,5}$/iu;

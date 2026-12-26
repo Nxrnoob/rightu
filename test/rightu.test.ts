@@ -4,12 +4,13 @@ import { homedir } from "node:os";
 import { alike, candidates, HOME, mentions, type Announcement, type Decision, type Director, type Heard } from "../src/core/director.ts";
 import { Emitter } from "../src/core/emitter.ts";
 import { alikeSound, type Words } from "../src/core/hearing.ts";
-import { ENGLISH, type Style } from "../src/core/languages.ts";
+import { join } from "../src/core/sarvam/ears.ts";
+import { ENGLISH, styleOf, type Style } from "../src/core/languages.ts";
 import { Rightu, type Listening, type Speaking } from "../src/core/rightu.ts";
 import type { ChatMessage } from "../src/core/sarvam/api.ts";
 import type { AgentName, Answers, Connector, ConnectorEvents, Message, Project, Thread } from "../src/core/types.ts";
 
-const PACE = { gap: 5, progressHold: 40, progressEvery: 100, answer: 5, retry: 5 };
+const PACE = { gap: 5, progressHold: 40, progressEvery: 100, answer: 5, retry: 5, rest: 60 };
 const SHORT_PCM = Buffer.alloc(480); // 10 ms of 24 kHz mono 16-bit PCM
 
 interface Deferred<T> {
@@ -1372,10 +1373,20 @@ test("40. nothing is said or shown after close", async () => {
 // --- The open microphone ---
 
 /** Says something near the open microphone. */
+/** Doesn't wait for the rest of the sentence. */
+async function piece(rightu: Rightu, ears: FakeEars, text: string): Promise<void> {
+  ears.nextText = text;
+  rightu.speechStart();
+  await rightu.speechEnd();
+}
+
 async function aloud(rightu: Rightu, ears: FakeEars, text: string): Promise<void> {
   ears.nextText = text;
   rightu.speechStart();
   await rightu.speechEnd();
+  // An order without a task waits a moment for the rest.
+  await sleep(75);
+  await waitIdle(rightu);
 }
 
 test("41. talk that is not for Rightu changes nothing and is not shown", async () => {
@@ -1421,10 +1432,10 @@ test("44. saying its name is always enough", async () => {
 test("45. a sentence that stops halfway is joined with its other half", async () => {
   const { connector, director, rightu, ears } = setup();
   director.nextDecision(makeDecision({ kind: "new_task", addressed: 0.95, complete: 0.1 }));
-  await aloud(rightu, ears, "add a login page with");
+  await piece(rightu, ears, "add a login page with");
   assert.equal(connector.callsFor("start").length, 0);
   director.nextDecision(makeDecision({ kind: "new_task", addressed: 0.95 }));
-  await aloud(rightu, ears, "Google sign in");
+  await piece(rightu, ears, "Google sign in");
   assert.equal((connector.callsFor("start")[0]?.args[0] as { text: string }).text, "Do: add a login page with Google sign in");
 });
 
@@ -1452,7 +1463,7 @@ test("47. it pauses when someone talks, carries on if it was not for Rightu, and
   const holds: boolean[] = [];
   rightu.on("hold", (on) => holds.push(on));
   director.nextDecision(makeDecision({ kind: "status", addressed: 0.9 }));
-  await aloud(rightu, ears, "how is it going");
+  await piece(rightu, ears, "how is it going");
   const hushes = voice.hushCalls;
   rightu.speechStart();
   ears.partial?.("hm");
@@ -1932,4 +1943,108 @@ test("85. a short word is not taken for a name, and a name is kept", () => {
   assert.equal(alikeSound("T3 Code.", "हाँ।"), false);
   assert.equal(alikeSound("T3 Code.", "D3 code."), true);
   assert.equal(alikeSound("Rightu.", "Right."), true);
+});
+
+/** Talks in pieces, with a pause after each one. `gap` is how long the next piece takes to begin. */
+async function inPieces(rightu: Rightu, ears: FakeEars, pieces: string[], gap = 10): Promise<void> {
+  for (const text of pieces) {
+    rightu.speechStart();
+    ears.nextText = text;
+    await rightu.speechEnd();
+    await sleep(gap);
+  }
+}
+
+test("86. a sentence with several pauses is carried out once, as a whole", async () => {
+  const { connector, director, rightu, ears } = setup();
+  director.nextDecision(makeDecision({ kind: "new_task", task: false, complete: 0.9, addressed: 0.95 }));
+  director.nextDecision(makeDecision({ kind: "new_task", task: false, complete: 0.06, addressed: 0.95 }));
+  director.nextDecision(makeDecision({ kind: "new_task", task: true, complete: 0.96, addressed: 0.95 }));
+  await inPieces(rightu, ears, ["in OpenCode", "open a new thread with uh", "Opus and ask it how much storage is left"]);
+  await waitIdle(rightu);
+  assert.equal(connector.callsFor("start").length, 1);
+  assert.equal(director.understandCalls.at(-1)?.text, "in OpenCode open a new thread with uh Opus and ask it how much storage is left");
+});
+
+test("87. when the user is talking again already, nothing is carried out yet, except a stop", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const thread = makeThread({ id: "a", title: "Fix login", status: "running" });
+  connector.emitThread(thread);
+  const gate = deferred<Decision>();
+  director.onUnderstand = () => gate.promise;
+  rightu.speechStart();
+  ears.nextText = "fix the header";
+  const first = rightu.speechEnd();
+  await sleep(5);
+  rightu.speechStart(); // goes on before the first piece was understood
+  gate.resolve(makeDecision({ kind: "follow_up", thread, complete: 0.95, addressed: 0.95 }));
+  await first;
+  assert.equal(connector.callsFor("send").length, 0);
+  director.onUnderstand = null;
+  director.nextDecision(makeDecision({ kind: "follow_up", thread, complete: 0.95, addressed: 0.95 }));
+  ears.nextText = "and the footer";
+  await rightu.speechEnd();
+  await waitIdle(rightu);
+  assert.equal(connector.callsFor("send").length, 1);
+  assert.match(String(director.instructionCalls.at(-1)), /fix the header and the footer/);
+  director.nextDecision(makeDecision({ kind: "stop", thread, complete: 0.1, addressed: 0.95 }));
+  await inPieces(rightu, ears, ["stop"], 0);
+  assert.equal(connector.callsFor("stop").length, 1);
+});
+
+test("88. thinking on aloud is not a yes to 'was that for me?'", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const thread = makeThread({ id: "a", title: "Home page", status: "finished" });
+  connector.emitThread(thread);
+  director.nextDecision(makeDecision({ kind: "follow_up", thread, addressed: 0.6 }));
+  await aloud(rightu, ears, "this page looks very primitive");
+  assert.equal(rightu.view.said, "Was that for me?");
+  director.nextDecision(makeDecision({ kind: "follow_up", addressed: 0.2, forRightu: "yes" }));
+  await aloud(rightu, ears, "okay, I think I know what we need to change here");
+  assert.equal(connector.callsFor("send").length, 0);
+});
+
+test("89. opening a thread that is there sends nothing, and the next words go to it", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const thread = makeThread({ id: "s", title: "Sidekick", status: "finished" });
+  connector.emitThread(thread);
+  director.nextDecision(makeDecision({ kind: "new_task", thread, specific: true, task: false, addressed: 0.95 }));
+  await aloud(rightu, ears, "open the sidekick thread in T3 code");
+  assert.equal(connector.calls.filter((call) => call.method === "send" || call.method === "start").length, 0);
+  assert.equal(rightu.view.said, "Okay, Sidekick. What should it do?");
+  director.nextDecision(makeDecision({ kind: "follow_up", addressed: 0.95 }));
+  await aloud(rightu, ears, "run the catch-up skill");
+  assert.equal(connector.callsFor("send")[0]?.args[0], "s");
+});
+
+test("90. the parts of a long recording become one sentence", () => {
+  assert.equal(join(["With that model.", "And on low effort."]), "With that model and on low effort.");
+  assert.equal(join(["I want to use.", "OpenCode for this."]), "I want to use OpenCode for this.");
+  assert.equal(join(["", "Yes."]), "Yes.");
+});
+
+test("91. a question about the first of two orders is asked again after the second", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const a = makeThread({ id: "a", title: "Homepage", status: "finished" });
+  const b = makeThread({ id: "b", title: "Login page", status: "finished" });
+  const c = makeThread({ id: "c", title: "Blog", status: "finished" });
+  for (const thread of [a, b, c]) connector.emitThread(thread);
+  director.parts = ["make it look good", "fix the feed in the blog"];
+  director.nextDecision(makeDecision({ kind: "follow_up", orders: true, addressed: 0.95 }));
+  director.nextDecision(makeDecision({ kind: "follow_up", specific: true, maybe: [a, b] }));
+  director.nextDecision(makeDecision({ kind: "follow_up", thread: c, specific: true }));
+  await aloud(rightu, ears, "make it look good and fix the feed in the blog");
+  assert.deepEqual(connector.callsFor("send").map((call) => call.args[0]), ["c"]);
+  assert.equal(rightu.view.said, "Do you mean Homepage, or Login page?");
+  director.nextDecision(makeDecision({ kind: "follow_up", thread: a, specific: true, addressed: 0.95 }));
+  await aloud(rightu, ears, "the homepage");
+  assert.deepEqual(connector.callsFor("send").map((call) => call.args[0]), ["c", "a"]);
+  assert.match(String(director.instructionCalls.at(-1)), /look good/);
+});
+
+test("92. it answers in the language of the sentence, and not of one misheard word", () => {
+  assert.equal(styleOf("change the port from 3000 to 8080 and also check the और the middleware"), "english");
+  assert.equal(styleOf("login page पे Google sign in add करो"), "local");
+  assert.equal(styleOf("Open the sidekick thread and then அதுல catch up skill run பண்ணு"), "local");
+  assert.equal(styleOf("हाँ"), "local");
 });

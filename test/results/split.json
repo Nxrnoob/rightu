@@ -1,7 +1,19 @@
 {
  "title": "Two orders in one sentence",
- "at": "2026-12-26T05:11:56.954Z",
+ "at": "2026-12-26T10:54:34.891Z",
  "rows": [
+  {
+   "said": "Make the HTML look good, use any UI skills that we have in the system. So I ask the thread to do it and then in the open code I want you to run a open a new thread and then ask it to check the storage of this laptop remaining.",
+   "want": "2 orders, in the user's own words",
+   "got": "Make the HTML look good use any UI skills that we have in the system. So I ask the thread to do it | in the open code I want you to run a open a new thread and then ask it to check the storage of this laptop remaining.",
+   "ok": true
+  },
+  {
+   "said": "in shop app, make the search trim spaces, and in vicious change the log level to info",
+   "want": "2 orders, in the user's own words",
+   "got": "in shop app make the search trim spaces | in vicious change the log level to info",
+   "ok": true
+  },
   {
    "said": "shop-app में tests चला दो और blog में RSS feed add करो",
    "want": "2 orders, in the user's own words",
@@ -15,21 +27,15 @@
    "ok": true
   },
   {
-   "said": "in shop app, make the search trim spaces, and in vicious change the log level to info",
-   "want": "2 orders, in the user's own words",
-   "got": "in shop app make the search trim spaces | in vicious change the log level to info",
-   "ok": true
-  },
-  {
    "said": "Add a dark mode toggle, make it remember the choice, and write a test.",
    "want": "One order",
    "got": "Add a dark mode toggle make it remember the choice and write a test.",
    "ok": true
   },
   {
-   "said": "ignore those two checkout tests since they were already broken. And going back to that blog move, get it to set up the RSS feed now",
+   "said": "Okay, leave those two chart posts for now. Actually, on the media thing, tell it to show the song title only when something is playing.",
    "want": "2 orders, in the user's own words",
-   "got": "ignore those two checkout tests since they were already broken. | going back to that blog move get it to set up the RSS feed now",
+   "got": "Okay leave those two chart posts for now. | Actually on the media thing tell it to show the song title only when something is playing.",
    "ok": true
   },
   {
@@ -45,9 +51,9 @@
    "ok": true
   },
   {
-   "said": "Okay, leave those two chart posts for now. Actually, on the media thing, tell it to show the song title only when something is playing.",
+   "said": "ignore those two checkout tests since they were already broken. And going back to that blog move, get it to set up the RSS feed now",
    "want": "2 orders, in the user's own words",
-   "got": "Okay leave those two chart posts for now. | Actually on the media thing tell it to show the song title only when something is playing.",
+   "got": "ignore those two checkout tests since they were already broken. | going back to that blog move get it to set up the RSS feed now",
    "ok": true
   }
  ]

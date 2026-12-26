@@ -5,12 +5,16 @@ const URL_BASE = "wss://api.sarvam.ai/speech-to-text-realtime/ws";
 export const MIC_RATE = 16_000;
 const KEEP_ALIVE_MS = 20_000;
 const FINAL_TIMEOUT_MS = 8000;
+const LAST_PART_MS = 900;
+const SLACK_S = 0.06;
 
 interface Message {
   event: string;
   text?: string;
   language?: string;
   language_confidence?: number | string;
+  /** How much sound on this connection the words cover, in seconds. */
+  end_s?: number;
   code?: string;
   message?: string;
   is_fatal?: boolean;
@@ -28,6 +32,11 @@ interface Turn {
   partial?: (text: string) => void;
   resolve: (heard: HeardText) => void;
   reject: (error: Error) => void;
+  /** Where its sound begins on this connection, in seconds. */
+  from: number;
+  /** After about 18 seconds Sarvam closes a part and goes on with the next one. */
+  parts: Message[];
+  ended: boolean;
 }
 
 export interface EarsOptions {
@@ -48,6 +57,8 @@ export class Ears {
   #lastFrame = 0;
   /** Audio that arrived before the connection was ready. */
   #held: string[] = [];
+  /** Sound sent on this connection, in seconds. */
+  #seconds = 0;
 
   constructor(options: EarsOptions) {
     this.#options = options;
@@ -75,22 +86,28 @@ export class Ears {
     // Pings are answered, so a long quiet means the computer slept and the connection is dead.
     if (this.#ws && Date.now() - this.#lastFrame > KEEP_ALIVE_MS * 2) this.#drop();
     const words = new Promise<HeardText>((resolve, reject) => {
-      this.#turn = { ...(partial && { partial }), resolve, reject };
+      this.#turn = { ...(partial && { partial }), resolve, reject, from: this.#seconds, parts: [], ended: false };
     });
     this.#send({ event: "speech_start" });
     return words;
   }
 
   audio(pcm: Uint8Array): void {
-    if (this.#turn) this.#send({ event: "audio_input", audio: Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength).toString("base64") });
+    if (!this.#turn) return;
+    this.#seconds += pcm.byteLength / 2 / MIC_RATE;
+    this.#send({ event: "audio_input", audio: Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength).toString("base64") });
   }
 
   end(): void {
     const turn = this.#turn;
-    if (!turn) return;
+    if (!turn || turn.ended) return;
+    turn.ended = true;
     this.#send({ event: "speech_end" });
+    // Everything may have been covered by a part that came just before.
+    if (this.#covers(turn.parts.at(-1))) setTimeout(() => this.#turn === turn && this.#finish(turn), LAST_PART_MS);
     setTimeout(() => {
       if (this.#turn !== turn) return;
+      if (turn.parts.length) return this.#finish(turn);
       this.#turn = null;
       turn.reject(new SarvamError("Sarvam took too long to hear that.", 0));
       this.#drop();
@@ -117,6 +134,7 @@ export class Ears {
     this.#ready = null;
     for (const ws of sockets) ws?.close();
     this.#held = [];
+    this.#seconds = 0;
   }
 
   #send(message: object): void {
@@ -141,6 +159,7 @@ export class Ears {
       endpointing: "manual",
       encoding: "linear16",
       sample_rate: String(MIC_RATE),
+      return_timestamps: "true",
     });
     if (this.#terms.length) query.set("keyterms", JSON.stringify(this.#terms));
     this.#sentTerms = JSON.stringify(this.#terms);
@@ -176,11 +195,23 @@ export class Ears {
   }
 
   #receive(message: Message): void {
-    if (message.event === "transcript.partial" && message.text) this.#turn?.partial?.(message.text);
-    if (message.event !== "transcript.final") return;
     const turn = this.#turn;
+    if (message.event === "transcript.partial" && message.text) turn?.partial?.(join([...(turn.parts.map((part) => part.text ?? "")), message.text]));
+    if (message.event !== "transcript.final" || !turn) return;
+    // Words for sound from before this sentence belong to one that was given up.
+    if (message.end_s !== undefined && message.end_s <= turn.from + SLACK_S) return;
+    turn.parts.push(message);
+    if (turn.ended && this.#covers(message)) this.#finish(turn);
+  }
+
+  #covers(part: Message | undefined): boolean {
+    return part !== undefined && (part.end_s === undefined || part.end_s >= this.#seconds - SLACK_S);
+  }
+
+  #finish(turn: Turn): void {
     this.#turn = null;
-    turn?.resolve({ text: (message.text ?? "").trim(), language: message.language ?? null, confidence: Number(message.language_confidence) || 0 });
+    const main = turn.parts.reduce((longest, part) => ((part.text?.length ?? 0) > (longest.text?.length ?? 0) ? part : longest), turn.parts[0]!);
+    turn.resolve({ text: join(turn.parts.map((part) => part.text ?? "")), language: main.language ?? null, confidence: Number(main.language_confidence) || 0 });
     this.#updateTerms();
   }
 
@@ -191,6 +222,14 @@ export class Ears {
     this.#sentTerms = terms;
     this.#ws?.send(JSON.stringify({ event: "config.update", keyterms: this.#terms }));
   }
+}
+
+/** A part ends in the middle of a sentence, but gets a full stop and the next one a capital letter. */
+export function join(parts: string[]): string {
+  return parts
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .reduce((text, part) => (text ? `${text.replace(/[.।]$/, "")} ${/^(?:I\b|[A-Z][\w-]*[A-Z])/.test(part) ? part : part[0]!.toLowerCase() + part.slice(1)}` : part), "");
 }
 
 /** Node's WebSocket takes headers as a second argument, which the browser types don't know about. */

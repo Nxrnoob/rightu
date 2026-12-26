@@ -111,7 +111,7 @@ open(["Rightu, open a new thread in the docs site.", "Call it FAQ rewrite.", "Re
 
 const place = group("Folders that are part of the work");
 place("Move the logo to the assets folder.", "Work in the shop project", /(?:sent to|new thread in shop)[^\n]*logo/i, /empty thread/);
-place("Save the report as a PDF in the Documents folder.", "Work in the shop project", /(?:sent to|new thread in shop)[^\n]*(?:pdf|report)/i, /empty thread/);
+place("Save the report as a PDF in the Documents folder.", "Work in the shop project", /(?:sent to|new plan for|new thread in shop)[^\n]*(?:pdf|report)/i, /empty thread/);
 place("Create a components folder and move the header into it.", "Work", /(?:sent to|new thread)[^\n]*header/i, /empty thread/);
 place("Clean up the images folder, there's a lot of junk in there.", "Work for the login thread", /(?:sent to|new thread in shop)[^\n]*images/i);
 place("Look in the Downloads folder, there's a screenshot of the bug, and fix it.", "Work in the shop project, not a thread in Downloads", /(?:sent to|new thread in shop)[^\n]*downloads/i, /thread in Downloads/);

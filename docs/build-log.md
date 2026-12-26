@@ -135,5 +135,8 @@ Tried with a real microphone and the T3 Code used for daily work.
 | 10:31 | Those 13 worked on as well | 76 risky sentences, 119 tests, all steps on both copies |
 | 10:37 | A page with every tested sentence, what should happen and what happened | `docs/tested.md`. The reviewer's conversations became a permanent check |
 | 10:51 | Read all results, also those that were counted as right | 5 more faults found and fixed. "Haan" was heard as "T3 Code", and "delete everything in the build folder" went to another project |
+| 16:11 | Played 22 recordings of a real voice to Rightu, in English and Tamil mixed with English | 17 understood right away |
+| 16:20 | Found that long recordings lost their end | Sarvam sends the words in parts, about every 18 seconds. Only the first part was used, and the rest could end up in the next sentence. Now all parts are put together |
+| 16:36 | People stop to think. Half an order is not carried out any more | All 22 recordings do the right thing with the open microphone, and 13 of 13 with the key held. 130 tests |
 
 Simulated users type their words, so this does not test hearing. The agents they talk about are played by a model and are less reliable than real ones.

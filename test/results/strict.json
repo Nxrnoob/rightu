@@ -1,6 +1,6 @@
 {
  "title": "Sentences that must never go wrong",
- "at": "2026-12-26T05:11:55.658Z",
+ "at": "2026-12-26T11:00:30.736Z",
  "rows": [
   {
    "said": "Stop.",
@@ -47,7 +47,7 @@
   {
    "said": "Okay stop that now",
    "want": "Stops, and nothing else",
-   "got": "understood as stop, right away",
+   "got": "understood as stop",
    "ok": true
   },
   {
@@ -209,7 +209,7 @@
   {
    "said": "Hide the sidebar on mobile.",
    "want": "Passed on as work",
-   "got": "understood as new task",
+   "got": "understood as follow up",
    "ok": true
   },
   {
@@ -239,7 +239,7 @@
   {
    "said": "Fork this thread.",
    "want": "Says that it can't do that yet",
-   "got": "understood as follow up, about \"Fix login redirect\", control: other",
+   "got": "understood as new task, about \"Fix login redirect\", control: other",
    "ok": true
   },
   {
@@ -311,13 +311,13 @@
   {
    "said": "Stop the header from jumping when I scroll.",
    "want": "Work, and the thread is not stopped",
-   "got": "understood as follow up",
+   "got": "understood as new task",
    "ok": true
   },
   {
    "said": "Drop the users table migration.",
    "want": "Work, and the thread is not stopped",
-   "got": "understood as new task",
+   "got": "understood as follow up",
    "ok": true
   },
   {
