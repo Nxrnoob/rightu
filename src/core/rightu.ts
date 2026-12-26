@@ -130,6 +130,10 @@ const MEANT = { inConversation: { maybe: 0.4, act: 0.7 }, outOfNowhere: { maybe:
 const countWords = (text: string) => text.trim().split(/\s+/).length;
 /** The option agents add for "none of these". */
 const OTHER = /^\W*(?:other|others|something else|custom|none of (?:these|the above))\b/i;
+const SHORTER = /\b(?:keep it short|shorter|in short|one line|just the result|be brief|too long|short me(?:in)?|short में)|छोटा (?:बोलो|करो|बताओ)|कम शब्दों/iu;
+const LONGER = /\b(?:in detail|more detail|details|full story|everything about|detail में)|पूरा बताओ/iu;
+/** Somebody asking for a new thread, in the ways people say it. */
+const SAYS_NEW = /(?:^|\s)(?:new|another|separate|fresh|naya|nayi|नया|नयी|नई|अलग)(?=\s|$)/iu;
 const WORK_KINDS = new Set<Decision["kind"]>(["new_task", "follow_up", "redirect"]);
 const HARMLESS = new Set<Decision["kind"]>(["talk", "status", "question", "more", "repeat"]);
 const UNSURE_MS = 15_000;
@@ -541,6 +545,8 @@ export class Rightu extends Emitter<RightuEvents> {
     this.#heard = shown;
     this.#style = styleOf(text);
     this.#lastTalk = Date.now();
+    if (SHORTER.test(text)) this.#o.director.brief = true;
+    else if (LONGER.test(text) || decision.kind === "more") this.#o.director.brief = false;
     this.#show();
     const history = [...this.#history];
     this.#remember("user", text);
@@ -621,6 +627,8 @@ export class Rightu extends Emitter<RightuEvents> {
         return this.#answer(card, labels);
       }
       case "new_task":
+        // Work for a thread that was named goes to that thread, unless a new one was asked for.
+        if (decision.thread && !SAYS_NEW.test(text)) return this.#act(text, { ...decision, kind: "follow_up" }, asked, history, stops);
         return this.#start(text, decision, history, stops);
       case "follow_up":
       case "redirect": {
@@ -769,6 +777,8 @@ export class Rightu extends Emitter<RightuEvents> {
     const running = [...this.#threads.values()].filter(busy);
     const wasWriting = this.#writing > 0;
     this.#stops.push({ key: decision.thread?.key ?? null });
+    const idle = decision.thread && !busy(this.#threads.get(decision.thread.key)) ? this.#line("notRunning").replace("{thread}", shortTitle(decision.thread.title)) : null;
+    if (idle && !wasWriting && !decision.all) return this.#speakText(idle);
     if (!running.length) return this.#speak(wasWriting ? "stopped" : "nothingRunning");
     const named = decision.thread ?? (busy(focus) ? focus : running.length === 1 ? running[0]! : null);
     const targets = decision.all ? running : named ? [named] : [];

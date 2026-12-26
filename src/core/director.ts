@@ -63,7 +63,7 @@ const KINDS: Record<Exclude<Kind, "approval" | "answer">, string> = {
   question: "Wants to know something: what a thread did, said or changed, how something is set up, what a result was, or what the waiting action would do. Also when they say to ask a thread, or to get its last update",
   more: "Wants more detail about what the assistant just said",
   repeat: "Only asks, in a few words, to hear the same thing once more",
-  talk: "Small talk, thanks, thinking aloud, or words not meant for the agent",
+  talk: "Small talk, thanks, thinking aloud, saying to leave something for later, or words not meant for the agent",
 };
 
 const WHO: Record<string, string> = {
@@ -85,6 +85,8 @@ export class Director {
   #api: SarvamApi;
   #writing: Record<Style, string>;
   #allowIt: Record<Style, string>;
+  /** The user asked to keep it short. */
+  brief = false;
 
   constructor(api: SarvamApi, language: Language = languageFor("hi-IN")) {
     this.#api = api;
@@ -233,22 +235,39 @@ export class Director {
     return written.replace(/^["“]|["”]$/g, "").trim() || text;
   }
 
-  /** Takes "do this in the shop and that in the blog" apart into orders that each stand on their own. */
+  /**
+   * Cuts "do this in the shop and that in the blog" into its orders. It only ever cuts the user's own
+   * words. A model that rewrote them once made up a project name, and the work went to the wrong place.
+   */
   async split(text: string): Promise<string[]> {
-    const written = await this.#api.write(
-      [
-        {
-          role: "system",
-          content:
-            "The user gave several orders at once. Write each order on its own line, in the user's own words and language, so that it makes sense alone. " +
-            "Repeat the project or thread name in every line that needs it. Keep every detail. Leave nothing out and add nothing. No numbers, no bullets, no introduction.",
-        },
-        { role: "user", content: text },
-      ],
-      { maxTokens: 300, temperature: 0.1 },
-    );
-    const parts = written.split("\n").map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim()).filter(Boolean);
-    return parts.length > 1 ? parts.slice(0, 4) : [text];
+    const pieces = text
+      .split(/(?<=[.!?।;])\s+|,\s+|\s+[—–-]\s+|\s+(?=(?:and|then|also|और|फिर|aur|phir)\s)/iu)
+      .map((piece) => piece.trim())
+      .filter(Boolean);
+    if (pieces.length < 2 || pieces.length > 12) return [text];
+    const questions: Record<string, PrismQuestion> = {};
+    for (let i = 1; i < pieces.length; i++) {
+      questions[`p${i}`] = { type: "noul", instructions: `The user gave orders for different threads or projects. Does piece ${i}, "${pieces[i]}", begin an order for another thread or project than the pieces before it?` };
+      questions[`w${i}`] = { type: "noul", instructions: `Does piece ${i}, "${pieces[i]}", on its own say what should be done?` };
+    }
+    const answers = await this.#api.decide({ user_said: text, pieces }, questions);
+    const sure = (name: string) => {
+      const answer = answers[name];
+      return answer?.type === "noul" && answer.noul > 0.6;
+    };
+    const parts = [pieces[0]!];
+    /** The last piece only named the thread, as in "going back to the blog", so what follows belongs to it. */
+    let onlyNamed = false;
+    for (let i = 1; i < pieces.length; i++) {
+      if (sure(`p${i}`) && !onlyNamed) {
+        parts.push(pieces[i]!);
+        onlyNamed = !sure(`w${i}`);
+      } else {
+        parts[parts.length - 1] += ` ${pieces[i]}`;
+        onlyNamed = false;
+      }
+    }
+    return parts.map((part) => part.replace(/^(?:and|then|also|और|फिर|aur|phir)\s+/iu, "")).filter((part) => part.split(/\s+/).length > 1);
   }
 
   /** Whether a sentence only makes sense with what was said before. Otherwise the past stays out of it. */
@@ -283,7 +302,7 @@ export class Director {
       return yield this.#allowIt[style];
     }
     // The model sometimes runs on. Whatever comes first is what matters most.
-    let left = event.type === "finished" || event.type === "answer" ? 5 : event.type === "question" ? 3 : 2;
+    let left = this.brief && event.type !== "question" ? 1 : event.type === "finished" || event.type === "answer" ? 5 : event.type === "question" ? 3 : 2;
     for await (const sentence of this.#announcement(event, style, signal)) {
       yield sentence;
       if (--left === 0) return;
@@ -313,7 +332,7 @@ export class Director {
   #announcement(event: Announcement, style: Style, signal?: AbortSignal): AsyncGenerator<string> {
     return this.#api.sentences(
       [
-        { role: "system", content: `${VOICE}\n${this.#writing[style]}\n\n${ANNOUNCE[event.type]}` },
+        { role: "system", content: `${VOICE}${this.brief ? BRIEF : ""}\n${this.#writing[style]}\n\n${ANNOUNCE[event.type]}` },
         { role: "user", content: JSON.stringify(facts(event)) },
       ],
       { maxTokens: event.type === "finished" || event.type === "answer" ? 320 : 220, ...(signal && { signal }) },
@@ -341,7 +360,7 @@ export class Director {
         {
           role: "system",
           content:
-            `${VOICE}\n${this.#writing[style]}\n\n` +
+            `${VOICE}${this.brief ? BRIEF : ""}\n${this.#writing[style]}\n\n` +
             (more
               ? "The user wants more detail than you gave before. Give the next most important details in 3 to 6 short sentences, without repeating what you said. "
               : "Answer the user's question in 1 to 4 short sentences. Start with the answer itself. ") +
@@ -365,7 +384,7 @@ export class Director {
         {
           role: "system",
           content:
-            `${VOICE}\n${this.#writing[style]}\n\nAnswer the user using only the facts below. One or two short sentences are enough for a general question. If they ask what several threads did or what is open, give each one its own short sentence with its result and what is open. ` +
+            `${VOICE}${this.brief ? BRIEF : ""}\n${this.#writing[style]}\n\nAnswer the user using only the facts below. One or two short sentences are enough for a general question. If they ask what several threads did or what is open, give each one its own short sentence with its result and what is open. ` +
             "You may explain in plain words what a command in the facts does. If the facts don't have the answer, say you don't know. Never say something is done unless its status is finished. " +
             "If they ask how things are in general, say the first line of the facts in your own words, then name only the threads that are waiting or working, or the latest one if there are none.\n\n" +
             `Facts, where "you" is the user:\n${report}` +
@@ -392,6 +411,8 @@ const VOICE =
   "You are Rightu, a voice that keeps a developer up to date on their coding agents. Your words are spoken aloud, so they must be short, plain and natural, like a teammate talking. " +
   "You only pass on what the agents did. Never say \"I changed\" or \"I tested\" about their work: say \"it changed\", or leave out who did it. " +
   "No lists, no symbols, no code, no file paths longer than a file name. Never invent anything. Don't call it \"the agent\" when the task's own name says it better.";
+
+const BRIEF = " The user is in a hurry: one short sentence of at most 15 words, only the result.";
 
 const ANNOUNCE: Record<Announcement["type"], string> = {
   approval:

@@ -106,7 +106,10 @@ Tried with a real microphone and the T3 Code used for daily work.
 | 05:29 | Drew four looks for the widget | `design/ui-styles.html` |
 | 05:33 | Fixed the findings from both | 85 tests |
 | 05:36 | **Commit `fcfdc62`**: hands-free and answers from the threads. One test was failing in it | Fixed in `45a734e` |
-| 05:37 | The same nine developers again | No "say it again", no silence and no "I don't know" in 48 sentences. The average score did not rise: 3.6 of 10. Most complaints left are about the made-up agents leaving work half done |
+| 05:37 | The same nine developers again | No "say it again", no silence and no "I don't know" in 56 sentences. The average score did not rise: 3.4 of 10. Many complaints left are about the made-up agents leaving work half done |
 | 05:41 | Reran all live checks | 20 of 20 requests described correctly |
+| 05:46 | Traced two bad talks from the second round | Rightu had made up two project names while splitting a sentence, and sent work to the wrong project. Splitting now only cuts the user's own words |
+| 05:50 | Two of the simulated developers tried again | One went from 3 to 8 of 10, with every order in the right place. The other got 4, because it ignored "keep it short" |
+| 05:53 | "Keep it short" is now followed until details are asked for | 87 tests |
 
 Simulated users type their words, so this does not test hearing. The agents they talk about are played by a model and are less reliable than real ones.

@@ -18,6 +18,7 @@ export type Phrase =
   | "answerAgain"
   | "notSure"
   | "nothingRunning"
+  | "notRunning"
   | "whichThread"
   | "whichOf"
   | "whichProject"
@@ -55,6 +56,7 @@ export const ENGLISH: Lines = {
   approvalAgain: "I didn't get a clear answer. Allow it, yes or no?",
   answerAgain: "Which option should I pick?",
   notSure: "I didn't get that. Say it again?",
+  notRunning: "{thread} isn't running.",
   nothingRunning: "Nothing is running right now.",
   whichThread: "Which thread?",
   whichOf: "Do you mean {a}, or {b}?",
@@ -87,6 +89,7 @@ export const LANGUAGES: Language[] = [
       approvalAgain: "साफ़ नहीं हुआ। Allow करूँ, हाँ या ना?",
       answerAgain: "कौन सा option चुनूँ?",
       notSure: "समझ नहीं आया। फिर से बोलोगे?",
+      notRunning: "{thread} अभी चल नहीं रहा।",
       nothingRunning: "अभी कुछ चल नहीं रहा।",
       whichThread: "कौन सा thread?",
       whichOf: "{a}, या {b}?",
@@ -118,6 +121,7 @@ export const LANGUAGES: Language[] = [
       approvalAgain: "அது clear-ஆ இல்ல. நான் allow பண்ணனுமா, yes இல்ல no-வா?",
       answerAgain: "எந்த option select பண்ணட்டும்?",
       notSure: "எனக்கு அது புரியல. மறுபடியும் சொல்ல முடியுமா?",
+      notRunning: "{thread} இப்போ run ஆகல.",
       nothingRunning: "இப்போ எதுவுமே run ஆகல.",
       whichThread: "எந்த thread?",
       whichOf: "{a}-ஆ, இல்ல {b}-ஆ?",
@@ -149,6 +153,7 @@ export const LANGUAGES: Language[] = [
       approvalAgain: "అది clear గా లేదు. allow చేయమంటావా, yes లేదా no?",
       answerAgain: "ఏ option select చేయాలి?",
       notSure: "నాకు అర్థం కాలేదు. మళ్ళీ చెప్తావా?",
+      notRunning: "{thread} ఇప్పుడు run అవ్వట్లేదు.",
       nothingRunning: "ఇప్పుడు ఏదీ run అవ్వట్లేదు.",
       whichThread: "ఏ thread?",
       whichOf: "{a} నా, లేదా {b} నా?",
@@ -180,6 +185,7 @@ export const LANGUAGES: Language[] = [
       approvalAgain: "ಅದು clear ಇಲ್ಲ. allow ಮಾಡ್ಬೇಕಾ, ಹೌದು ಅಥವಾ ಇಲ್ಲ?",
       answerAgain: "ಯಾವ option ತಗೋಬೇಕು?",
       notSure: "ಅದು ನನಗೆ ಅರ್ಥ ಆಗಿಲ್ಲ. ಇನ್ನೊಮ್ಮೆ ಹೇಳ್ತೀರಾ?",
+      notRunning: "{thread} ಈಗ run ಆಗ್ತಾ ಇಲ್ಲ.",
       nothingRunning: "ಈಗ ಏನೂ run ಆಗ್ತಾ ಇಲ್ಲ.",
       whichThread: "ಯಾವ thread?",
       whichOf: "{a} ನಾ, ಅಥವಾ {b} ನಾ?",
@@ -211,6 +217,7 @@ export const LANGUAGES: Language[] = [
       approvalAgain: "ব্যাপারটা clear না। আমি কি ওকে allow করব, হ্যাঁ নাকি না?",
       answerAgain: "কোন option টা pick করব?",
       notSure: "আমি বুঝতে পারিনি। আবার বলতে পারবে?",
+      notRunning: "{thread} এখন running নেই।",
       nothingRunning: "এখন কিছুও running নেই।",
       whichThread: "কোন thread?",
       whichOf: "{a}, নাকি {b}?",
@@ -242,6 +249,7 @@ export const LANGUAGES: Language[] = [
       approvalAgain: "ते क्लिअर नव्हतं. मी allow करू, हो की नाही?",
       answerAgain: "कोणती option निवडू?",
       notSure: "मला ते समजलं नाही. परत सांगशील का?",
+      notRunning: "{thread} आत्ता run होत नाहीये.",
       nothingRunning: "आत्ता काहीही run होत नाहीये.",
       whichThread: "कोणता thread?",
       whichOf: "{a}, की {b}?",

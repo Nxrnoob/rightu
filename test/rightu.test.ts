@@ -338,6 +338,7 @@ function makeDirector(): DirectorMethods & {
       }
     },
     speakIn(): void {},
+    brief: false,
     parts: null as string[] | null,
     async split(text: string): Promise<string[]> {
       return director.parts ?? [text];
@@ -1590,4 +1591,27 @@ test("59. which thread is asked with two names, and stop says what it stopped", 
   director.nextDecision(makeDecision({ kind: "stop", thread: b, addressed: 0.95 }));
   await aloud(rightu, ears, "the payments one");
   assert.equal(rightu.view.said, "Stopped Payments.");
+});
+
+test("60. work for a named thread goes there, unless a new thread was asked for", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const thread = makeThread({ id: "blog", title: "Move blog to Astro", status: "finished" });
+  connector.emitThread(thread);
+  director.nextDecision(makeDecision({ kind: "new_task", thread, addressed: 0.95 }));
+  await aloud(rightu, ears, "get the blog move to set up the RSS feed");
+  assert.equal(connector.callsFor("start").length, 0);
+  assert.equal(connector.callsFor("send")[0]?.args[0], "blog");
+  director.nextDecision(makeDecision({ kind: "new_task", thread, addressed: 0.95 }));
+  await aloud(rightu, ears, "start a new thread for the blog RSS feed");
+  assert.equal(connector.callsFor("start").length, 1);
+});
+
+test("61. 'keep it short' lasts until the user wants details", async () => {
+  const { director, rightu, ears } = setup();
+  await aloud(rightu, ears, "keep it short please");
+  assert.equal(director.brief, true);
+  await aloud(rightu, ears, "what is running");
+  assert.equal(director.brief, true);
+  await aloud(rightu, ears, "tell me in detail");
+  assert.equal(director.brief, false);
 });
