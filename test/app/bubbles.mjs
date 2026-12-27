@@ -1,0 +1,193 @@
+// Starts the real app with pretend sessions and uses the bubbles with the mouse: hover, tap, hold, drag and answer.
+//   node build.mjs && node test/app/bubbles.mjs
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const home = mkdtempSync(join(tmpdir(), "rightu-bubbles-"));
+writeFileSync(join(home, "config.json"), JSON.stringify({ listening: "key", shortcut: null, micKey: null, keepLog: false, t3code: { enabled: false, home: join(home, "t3") }, opencode: { enabled: false } }));
+writeFileSync(
+  join(home, "hook.cjs"),
+  `const electron = require("electron");
+  electron.systemPreferences.askForMediaAccess = async () => true;
+  electron.systemPreferences.getMediaAccessStatus = () => "granted";
+  const win = () => electron.BrowserWindow.getAllWindows()[0];
+  const got = [];
+  const listen = () => {
+    // The app itself must not answer these, or its own state would replace the pretend one.
+    for (const name of ["press", "release", "focus", "approve", "pick", "playing"]) electron.ipcMain.removeAllListeners(name);
+    for (const name of ["press", "release", "focus", "approve", "pick", "playing", "solid", "dragStart"]) electron.ipcMain.on(name, (_event, ...args) => got.push([name, ...args]));
+  };
+  const mouse = (type, x, y, more) => { const at = win().getBounds(); win().webContents.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), globalX: Math.round(at.x + x), globalY: Math.round(at.y + y), button: "left", clickCount: 1, ...more }); };
+  process.on("message", async ({ id, code }) => {
+    try { process.send({ id, value: await eval(code) }); } catch (error) { process.send({ id, error: String(error) }); }
+  });`,
+);
+const app = spawn(createRequire(import.meta.url)("electron"), ["-r", join(home, "hook.cjs"), "."], {
+  env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, SARVAM_API_KEY: "sk_not_a_real_key", RIGHTU_HOME: home, RIGHTU_SOCKET: process.platform === "win32" ? "\\\\.\\pipe\\rightu-bubbles-test" : join(home, "r.sock"), RIGHTU_DEBUG: "" },
+  stdio: ["ignore", "inherit", "inherit", "ipc"],
+});
+let ids = 0;
+const waiting = new Map();
+app.on("message", ({ id, value, error }) => (error ? waiting.get(id).reject(new Error(error)) : waiting.get(id).resolve(value)));
+const main = (code) => new Promise((resolve, reject) => (waiting.set(++ids, { resolve, reject }), app.send({ id: ids, code })));
+const page = (code) => main(`win().webContents.executeJavaScript(${JSON.stringify(code)})`);
+const until = async (what, check, tries = 40) => {
+  for (let i = 0; i < tries; i++) {
+    if (await check()) return;
+    await sleep(75);
+  }
+  throw new Error(`${what}. On screen: ${await page("document.body.innerText.replace(/\\n+/g, ' / ')")}. Sent: ${JSON.stringify(await main("got"))}`);
+};
+const shows = (text) => page(`document.body.innerText.includes(${JSON.stringify(text)})`);
+/** A visible spot of an element. Of a bubble that stands behind, only the top can be seen. */
+const spot = (selector, top = false) => page(`(() => { const { x, y, width, height } = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return [x + width / 2, y + (${top} ? height * 0.2 : height / 2)]; })()`);
+const mouse = (type, [x, y], more = {}) => main(`mouse(${JSON.stringify(type)}, ${x}, ${y}, ${JSON.stringify(more)})`);
+const sent = async (name) => (await main("got")).filter(([one]) => one === name);
+const forget = () => main("got.splice(0).length");
+const step = async (name, act) => (await forget(), await act(), console.log(`ok: ${name}`));
+
+const thread = (key, title, from, status, content, focused = false) => ({ key, title, app: "T3 Code", project: "rightu", status, focused, from, content, at: Date.now() });
+const threads = [thread("a", "Login options", "claude", "finished", "The login page works.", true), thread("b", "Payments", "gemini", "running", "Moving the invoice code.")];
+const base = { state: "idle", hearing: false, muted: false, heard: "", said: "", sent: null, card: null, threads, connections: [{ agent: "t3code", label: "T3 Code", up: true }], problem: null };
+const view = (more = {}) => main(`win().webContents.send("view", ${JSON.stringify({ ...base, ...more })})`);
+
+let failed = false;
+try {
+  await until("the app did not start", () => main("Boolean(win()) && !win().webContents.isLoading()").catch(() => false), 200);
+  await sleep(600);
+  await main("listen(); win().webContents.setAudioMuted(true)");
+  await view();
+  await until("the sessions are not there", async () => (await page("document.querySelectorAll('.session:not(.gone)').length")) === 2);
+  await sleep(500);
+  const empty = [6, 100];
+
+  await step("clicks beside the bubbles go to the app behind", async () => {
+    await mouse("mouseMove", await spot(".front"));
+    await until("the bubble can't be clicked", async () => (await sent("solid")).at(-1)?.[1] === true);
+    await mouse("mouseMove", empty);
+    await until("the empty part takes clicks", async () => (await sent("solid")).at(-1)?.[1] === false);
+  });
+  await step("hovering a session behind shows what it is and how it is doing", async () => {
+    await mouse("mouseMove", await spot('[data-key="b"]', true));
+    await until("nothing is shown", async () => (await shows("Payments")) && (await shows("Moving the invoice code.")) && (await shows("working")));
+    await mouse("mouseMove", empty);
+    await until("it stays", async () => !(await shows("Payments")));
+  });
+  await step("a tap brings a session to the front", async () => {
+    const at = await spot('[data-key="b"]', true);
+    await mouse("mouseDown", at);
+    await mouse("mouseUp", at);
+    await until("it was not asked for", async () => (await sent("focus"))[0]?.[1] === "b");
+    await view({ threads: threads.map((one) => ({ ...one, focused: one.key === "b" })) });
+    await until("it stays behind", () => page("document.querySelector('.front').dataset.key === 'b'"));
+    await view();
+    await sleep(500);
+  });
+  await step("holding the one in front talks", async () => {
+    const at = await spot(".front");
+    await mouse("mouseDown", at);
+    await until("it did not start", async () => (await sent("press")).length === 1);
+    assert.equal((await sent("release")).length, 0);
+    await mouse("mouseUp", at);
+    await until("it did not stop", async () => (await sent("release")).length === 1);
+    await view();
+  });
+  await step("dragging moves it, and does not talk", async () => {
+    const before = await main("win().getBounds()");
+    const [x, y] = await spot(".front");
+    await mouse("mouseDown", [x, y]);
+    for (const by of [10, 30, 60]) {
+      await main(`win().webContents.sendInputEvent({ type: "mouseMove", x: ${Math.round(x)}, y: ${Math.round(y)}, globalX: ${Math.round(before.x + x - by)}, globalY: ${Math.round(before.y + y + by)}, button: "left", modifiers: ["leftButtonDown"] })`);
+      await sleep(40);
+    }
+    await until("it did not move", async () => {
+      const now = await main("win().getBounds()");
+      return now.x === before.x - 60 && now.y === before.y + 60;
+    });
+    await mouse("mouseUp", [x, y]);
+    assert.deepEqual([await sent("press"), (await sent("dragStart")).length], [[], 1]);
+  });
+  await step("a permission is answered on the right, but not in the first moment", async () => {
+    const pending = { kind: "approval", id: "p1", title: "Run a command", detail: "npm test", always: { scope: "thread", covers: [] } };
+    await view({ card: { thread: { key: "b", title: "Payments", app: "T3 Code", project: "rightu" }, pending, question: null } });
+    await until("it is not asked", () => shows("Run a command?"));
+    const tap = async () => (await mouse("mouseDown", await spot(".choice.yes")), await mouse("mouseUp", await spot(".choice.yes")));
+    await tap();
+    await sleep(100);
+    assert.deepEqual(await sent("approve"), [], "a click meant for something else counted");
+    await sleep(800);
+    await tap();
+    await until("the answer was not sent", async () => JSON.stringify(await sent("approve")) === JSON.stringify([["approve", "b", "p1", true]]));
+    const [question, answer] = await page("[document.querySelector('#ask .bubble'), document.querySelector('.choice.yes')].map((one) => one.getBoundingClientRect().right)");
+    assert.ok(answer > question);
+  });
+  await step("while both talk, Rightu is on the left and the user below it on the right", async () => {
+    await view({ state: "speaking", hearing: true, said: "The login page is done, and it works with Google and with a phone number.", heard: "wait, also add email" });
+    await sleep(700);
+    const [said, heard] = await page("['said', 'heard'].map((kind) => { const { left, right, top } = document.querySelector('.pill.' + kind).getBoundingClientRect(); return { left, right, top }; })");
+    assert.ok(said.left < heard.left && said.right < heard.right && said.top < heard.top, JSON.stringify([said, heard]));
+  });
+  await step("hovering the line shows all of it", async () => {
+    const height = () => page("document.querySelector('.pill.said').offsetHeight");
+    const small = await height();
+    await mouse("mouseMove", await spot(".pill.said"));
+    await until("it did not open", async () => (await height()) > small + 15);
+    await mouse("mouseMove", empty);
+    await until("it did not close", async () => (await height()) === small);
+  });
+  await step("speech is decoded as it comes, and a late piece makes a pause but loses nothing", async () => {
+    const mp3 = readFileSync(new URL("speech.mp3", import.meta.url));
+    const frame = 192; // 64 kbit/s, 24 ms each
+    const count = Math.floor(mp3.length / frame);
+    const play = (from, to, line) => main(`win().webContents.send("audio", Buffer.from(${JSON.stringify(mp3.subarray(from * frame, to * frame).toString("base64"))}, "base64"), ${JSON.stringify(line)})`);
+    const line = { id: 1, text: "This is only a tone.", first: true };
+    await play(0, 20, line);
+    await play(20, 40, line);
+    await until("nothing plays", async () => (await sent("playing")).length === 2);
+    const [, left, gap] = (await sent("playing"))[1];
+    assert.ok(left > 900 && left < 1200 && gap === 0, `${left} ms left, silent for ${gap} ms`);
+    await sleep(1600);
+    await play(40, count, line);
+    await until("the late piece is lost", async () => (await sent("playing")).length === 3);
+    const [, rest, late] = (await sent("playing"))[2];
+    assert.ok(late > 300 && late < 1500, `silent for ${late} ms`);
+    assert.ok(rest > (count - 40) * 24 + 350, `${rest} ms left`);
+    await main('win().webContents.send("hush")');
+    // Sound of the next sentence can be here long before its turn. The text must not run ahead to it.
+    await view({ state: "speaking", said: "One two three four. Five six seven eight." });
+    await play(0, count, { id: 5, text: "One two three four.", first: true });
+    await play(0, 40, { id: 6, text: "Five six seven eight." });
+    await main('win().webContents.send("lineEnd", 5)');
+    await sleep(900);
+    const now = () => page("document.querySelector('.pill.said .pill-now')?.textContent");
+    assert.match(await now(), /One|two/);
+    await until("the text stands still", async () => /three|four/.test(await now()));
+    await main('win().webContents.send("hush"); got.length = 3');
+    await play(0, 40, { ...line, id: 7 });
+    await until("after it was hushed, it stays quiet", async () => (await sent("playing")).length === 4);
+    await main('win().webContents.send("hush")');
+  });
+  const cost = async () => {
+    await main("electron.app.getAppMetrics().length");
+    await sleep(2500);
+    return main("Math.round(electron.app.getAppMetrics().reduce((sum, one) => sum + one.cpu.percentCPUUsage, 0))");
+  };
+  await view();
+  await sleep(500);
+  const idle = await cost();
+  await view({ state: "listening", hearing: true, heard: "add a login page" });
+  console.log(`processor use, in % of one core: ${idle} at rest, ${await cost()} while listening`);
+} catch (error) {
+  failed = true;
+  console.error(`WRONG: ${error.message}`);
+} finally {
+  app.kill();
+  await sleep(400);
+  rmSync(home, { recursive: true, force: true, maxRetries: 5 });
+}
+process.exit(failed ? 1 : 0);

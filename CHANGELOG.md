@@ -1,5 +1,39 @@
 # Changelog
 
+## 27 December 2026
+
+### New look
+
+- The panel is gone. Every session is a bubble with a face, coloured by where it is from, and the one that talks comes to the front.
+- Words move along as they are spoken, and open up when you point at them. When you and Rightu talk at once, Rightu is on the left and you are on the right.
+- Pointing at a session behind shows what it did last and how it is doing.
+- Questions and permissions are bubbles with their answers.
+- While it hears you, the bubble turns to the right, shuts one eye, and sound waves run to its ear.
+- Bubbles can be dragged. On Mac and Windows, clicks beside them go to the app behind.
+
+### Rightu's voice on a poor connection
+
+- Speech comes as MP3, which needs a sixth of what it did.
+- It starts 0.2 seconds later, so that sound can come late without a gap. After a gap it waits longer: one pause, not many.
+- The moving text keeps to the voice: it doesn't run ahead when the next sentence is already here, waits in pauses, and learns how fast the voice speaks.
+- When Sarvam's voice stops in a sentence, Rightu connects again and goes on where it broke off. Until now it gave up with "stopped responding".
+- Two of its own words, heard from the speakers, no longer pause it.
+- The log says when sound came too late, when the voice was paused, and which problems were shown.
+
+### On a Mac
+
+- An icon in the menu bar, to show, hide, set up and quit Rightu.
+- Rightu says when macOS doesn't let it use the microphone, opens the right settings page, and listens as soon as it is allowed.
+- It follows the microphone when headphones connect or leave, and opens it again after sleep.
+- Keys are shown as `⇧ ⌘ Space` and can be written that way. A key that can't be used is explained, and never takes a plain letter away from other apps.
+- The widget stays on the screen: it grows upwards at the bottom, and comes back after a screen is unplugged.
+- `t3` is found in the usual folders, and the widget says why T3 Code could not be connected.
+- `bin/rightu.mjs` finds Rightu from every terminal.
+
+### Everywhere
+
+- The Sarvam key can be typed, and pasted with the keyboard. Until now only the Paste button worked.
+
 ## 26 December 2026
 
 ### Hands-free, and answers from the threads

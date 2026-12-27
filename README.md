@@ -2,9 +2,21 @@
 
 Talk to your coding agents and hear them talk back, in English, Hindi, Tamil, Telugu, Kannada, Bengali or Marathi, mixed the way you speak.
 
-<img src="docs/rightu.png" width="420" alt="The Rightu widget with a question from T3 Code, what the user said, what Rightu said, and two threads" />
+<img src="docs/rightu.png" width="420" alt="Four sessions as bubbles, one behind another. The one in front listens with one eye shut. Below it are the words Rightu is saying, on black, and the words of the user, on blue" />
 
 You run a few agents at once and can't watch all of them. Rightu tells you when one is done, stuck or waiting for you, and you just talk back. No key, no window to open. It works with T3 Code, which also runs Claude Code and Codex, and with OpenCode.
+
+## What you see
+
+Every session is a bubble, one behind another. The one that talks or needs you comes to the front. The colour says where it is from: peach for Claude, blue for Gemini, light grey for OpenCode, and pink for everything else in T3 Code.
+
+- **Words** move along as they are spoken: Rightu's on black, yours on blue. Point at them to read all of it.
+- **Point at a bubble** behind to see what that session did last and how it is doing. Click it to bring it to the front.
+- **Hold the bubble in front** to talk. Click it to make Rightu quiet.
+- **Drag a bubble** to move Rightu. Clicks beside the bubbles go to the app behind, on Mac and Windows.
+- **Questions and permissions** come with their answers next to them. You can click or say them.
+
+While it hears you, the bubble turns to the right, shuts one eye, and sound waves run to its ear.
 
 ## What you can say
 
@@ -36,12 +48,12 @@ Sound leaves your computer only while someone is talking.
 
 | | Mac | Windows and most Linux desktops |
 | --- | --- | --- |
-| Turn listening all the time on or off | ⌘ + Shift + Option + Space | Ctrl + Shift + Alt + Space |
-| Talk, and press again when you're done | ⌘ + Shift + Space | Ctrl + Shift + Space |
+| Turn listening all the time on or off | ⌥ ⇧ ⌘ Space | Ctrl + Shift + Alt + Space |
+| Talk, and press again when you're done | ⇧ ⌘ Space | Ctrl + Shift + Space |
 
 You hear two short notes: going up for on, going down for off. The talk key also works while listening is off.
 
-Both keys can be changed in the settings. On Sway they are empty at first, and are written like `Mod4+z`. There, you hold the talk key while you speak. For other tools there is `bin/rightu.mjs mic toggle` and `bin/rightu.mjs talk toggle`.
+Both keys can be changed in the settings, or left empty. On a Mac you can write them with signs or in words, like `⌥ ⌘ K` or `cmd option k`. On Sway they are empty at first, and are written like `Mod4+z`. There, you hold the talk key while you speak. For other tools there is `bin/rightu.mjs mic toggle` and `bin/rightu.mjs talk toggle`.
 
 ## Run it
 
@@ -66,9 +78,15 @@ echo "SARVAM_API_KEY=your-key" > .env
 
 If you use a packaged app instead of the source, put the `.env` file next to `config.json` (see [Config file](#config-file)).
 
+### On a Mac
+
+macOS asks once whether Rightu may use the microphone. If you said no, the widget has a button that opens the right page in System Settings, and Rightu starts listening as soon as you turn it on. When you run it from source, the switch can carry the name of your terminal.
+
+Rightu is not in the Dock. Its icon in the menu bar shows and hides the widget, and has the settings and Quit.
+
 ### Connect your coding apps
 
-Open the settings with ⚙ and click **Connect** next to T3 Code and OpenCode. In T3 Code, Rightu can use threads and projects and read the list of models. It can't change settings or use files and terminals.
+Point at Rightu, open the settings with the round button next to the bubble, and click **Connect** next to T3 Code and OpenCode. In T3 Code, Rightu can use threads and projects and read the list of models. It can't change settings or use files and terminals.
 
 ### Config file
 
@@ -84,7 +102,7 @@ Open the settings with ⚙ and click **Connect** next to T3 Code and OpenCode. I
 | **Sarvam 105B Conversations** | Turns the agent's updates into a sentence or two, and answers questions |
 | **Bulbul v4 Flash** | Speaks |
 
-The first sound usually comes 0.5 to 0.8 seconds after Rightu knows you have finished. With a key, that is when you let go. With the open microphone, it is after a pause of 0.7 seconds.
+The first sound usually comes 0.5 to 0.8 seconds after Rightu knows you have finished. With a key, that is when you let go. With the open microphone, it is after a pause of 0.7 seconds. Speech then waits another 0.2 seconds, so that a piece of sound can come late without a gap. On a poor connection it learns to wait longer.
 
 ## How it fits together
 
@@ -105,9 +123,11 @@ The first sound usually comes 0.5 to 0.8 seconds after Rightu knows you have fin
 ```bash
 npm run check   # types
 npm test        # no network needed
+node build.mjs && node test/app/mac.mjs   # the real app on a Mac, with a pretend microphone
+node test/app/bubbles.mjs   # the real app with pretend sessions, used with the mouse
 ```
 
-`test/live` runs against Sarvam and against separate copies of T3 Code and OpenCode. `test/sim` lets small models play developers who talk to Rightu and then judge it. The first timings are in [sarvam-tests](sarvam-tests/README.md).
+`test/live` runs against Sarvam (its voice tests need `ffmpeg`) and against separate copies of T3 Code and OpenCode. `test/sim` lets small models play developers who talk to Rightu and then judge it. The first timings are in [sarvam-tests](sarvam-tests/README.md).
 
 ## More
 

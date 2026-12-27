@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Emitter } from "../core/emitter.ts";
-import type { Answers, Changes, Connector, ConnectorEvents, Message, Pending, Project, Question, Thread, ThreadStatus } from "../core/types.ts";
+import type { Answers, Changes, Connector, ConnectorEvents, Message, Origin, Pending, Project, Question, Thread, ThreadStatus } from "../core/types.ts";
 import type { Model, Use } from "../core/models.ts";
 import { T3Rpc } from "./t3rpc.ts";
 
@@ -358,6 +358,7 @@ export class T3CodeConnector extends Emitter<ConnectorEvents> implements Connect
     const thread: Thread = {
       key: `t3code:${raw.id}`,
       agent: "t3code",
+      origin: originOf(raw.modelSelection),
       id: raw.id,
       title: raw.title,
       projectId: raw.projectId,
@@ -484,6 +485,15 @@ function statusOf(raw: T3Thread, pending: Pending | null): ThreadStatus {
   if (FAILED.has(raw.status)) return "failed";
   if (STOPPED.has(raw.status)) return "stopped";
   return "idle";
+}
+
+/** T3 Code can have several of one kind, such as "claudeAgent_work". Those it runs without a colour of their own get T3's. */
+export function originOf(selection: { instanceId: string; model: string } | null | undefined): Origin {
+  const [agent, model] = [selection?.instanceId ?? "", selection?.model ?? ""];
+  if (/^claude/i.test(agent)) return "claude";
+  if (/^(?:antigravity|gemini|agy)/i.test(agent)) return "gemini";
+  if (/^opencode/i.test(agent)) return "opencode";
+  return /\bgemini\b/i.test(model) ? "gemini" : "t3";
 }
 
 const TITLES: Record<string, string> = {

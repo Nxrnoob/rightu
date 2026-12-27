@@ -10,4 +10,9 @@ await Promise.all([
   build({ ...shared, entryPoints: ["src/widget/widget.ts", "src/widget/recorder.ts"], outdir: "dist/widget", platform: "browser", format: "esm", target: "chrome140" }),
   cp("src/widget/index.html", "dist/widget/index.html"),
   cp("src/widget/widget.css", "dist/widget/widget.css"),
+  cp("src/widget/prompter.css", "dist/widget/prompter.css"),
+  cp("src/widget/gabarito.woff2", "dist/widget/gabarito.woff2"),
+  // The icon in a Mac's menu bar.
+  cp("assets/trayTemplate.png", "dist/trayTemplate.png"),
+  cp("assets/trayTemplate@2x.png", "dist/trayTemplate@2x.png"),
 ]);

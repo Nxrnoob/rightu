@@ -1,5 +1,5 @@
 // The messages between the widget and the app behind it.
-import type { View } from "../core/rightu.ts";
+import type { Line, View } from "../core/rightu.ts";
 
 export type AppState = "connected" | "waiting" | "not-connected" | "not-installed";
 
@@ -20,6 +20,13 @@ export interface Setup {
   talkKey: string;
   /** Turns the open microphone on and off. */
   micKey: string;
+  /** Why one of the keys does not work. */
+  talkKeyProblem: string;
+  micKeyProblem: string;
+  /** Whether the system lets Rightu use the microphone. Only a Mac says no here. */
+  mic: "asking" | "allowed" | "blocked";
+  /** Why connecting to T3 Code did not work. */
+  t3Problem: string;
   /** Why the key that was typed in does not work. */
   keyProblem: string;
   /** How to talk, in words for this computer. */
@@ -35,7 +42,10 @@ export interface ToWidget {
   settings: [];
   /** What was on the clipboard, for the key field. */
   pasted: [string];
-  audio: [Uint8Array];
+  /** Sound to play. Speech is MP3 and comes with its line. The two notes of the microphone key are plain sound. */
+  audio: [sound: Uint8Array, line?: Line];
+  /** All sound of a sentence was sent. */
+  lineEnd: [id: number];
   hush: [];
   hold: [boolean];
 }
@@ -48,11 +58,19 @@ export interface FromWidget {
   /** The last bit of sound has been sent. */
   soundEnd: [];
   micProblem: [string];
+  /** How much speech is still to be played, and how long it was silent because the rest came too late. In ms. */
+  playing: [left: number, gap: number];
   approve: [key: string, pendingId: string, allow: boolean, always?: boolean];
   pick: [key: string, pendingId: string, labels: string[]];
   focus: [key: string];
   height: [number];
+  /** The mouse is over something that can be clicked. Elsewhere, clicks go to the app behind the widget. */
+  solid: [boolean];
+  /** The avatar is being dragged. Followed by how far it has moved since, in screen pixels. */
+  dragStart: [];
+  drag: [dx: number, dy: number];
   menu: [];
+  micSettings: [];
   saveKey: [string];
   pasteKey: [];
   connectT3: [];

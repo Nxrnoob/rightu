@@ -3,11 +3,21 @@ import os from "node:os";
 import { chmod, mkdir, unlink } from "node:fs/promises";
 import path from "node:path";
 
+/** The user's number, so two users on one computer do not share a socket. */
+const socketUser = () => (typeof process.getuid === "function" ? String(process.getuid()) : "user");
+
 export function controlPath(platform = process.platform, env: NodeJS.ProcessEnv = process.env): string {
   if (env.RIGHTU_SOCKET) return env.RIGHTU_SOCKET;
   if (platform === "win32") return `\\\\.\\pipe\\rightu-${env.USERNAME || env.USER || "user"}`;
+  if (platform === "darwin") {
+    // A fixed private folder, so an app from Finder and a terminal agree even when TMPDIR or XDG_RUNTIME_DIR differ.
+    const socket = path.join(env.HOME || os.homedir(), "Library", "Application Support", "Rightu", "rightu.sock");
+    // macOS limits a socket name to 103 bytes, so a very long home falls back to a short one.
+    if (Buffer.byteLength(socket) <= 103) return socket;
+    return path.join(os.tmpdir(), `rightu-${socketUser()}.sock`);
+  }
   if (env.XDG_RUNTIME_DIR) return path.posix.join(env.XDG_RUNTIME_DIR, "rightu.sock");
-  return path.join(os.tmpdir(), `rightu-${typeof process.getuid === "function" ? process.getuid() : "user"}.sock`);
+  return path.join(os.tmpdir(), `rightu-${socketUser()}.sock`);
 }
 
 function probe(socketPath: string): Promise<boolean> {

@@ -15,10 +15,12 @@ const home = mkdtempSync(join(tmpdir(), "rightu-key-"));
 mkdirSync(join(home, "run"));
 writeFileSync(join(home, "config.json"), JSON.stringify({ listening: "key", t3code: { enabled: false, home: "/nonexistent" }, opencode: { enabled: false } }));
 const copy = (text) => execFileSync(mac ? "pbcopy" : process.platform === "win32" ? "clip" : "wl-copy", { input: text, timeout: 5000, stdio: ["pipe", "ignore", "ignore"] });
+const readClipboard = () => execFileSync("pbpaste", { timeout: 5000, stdio: ["ignore", "pipe", "ignore"] }).toString();
 
 const electron = createRequire(import.meta.url)("electron");
-const app = spawn(electron, [".", "--remote-debugging-port=9378"], { env: { ...process.env, SARVAM_API_KEY: "", sarvam_key: "", RIGHTU_HOME: home, RIGHTU_SOCKET: process.platform === "win32" ? "\\\\.\\pipe\\rightu-key-test" : join(home, "run", "r.sock") }, stdio: "inherit" });
+const app = spawn(electron, [".", "--remote-debugging-port=9378"], { env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, SARVAM_API_KEY: "", sarvam_key: "", RIGHTU_HOME: home, RIGHTU_SOCKET: process.platform === "win32" ? "\\\\.\\pipe\\rightu-key-test" : join(home, "run", "r.sock") }, stdio: "inherit" });
 let failed = false;
+let savedClipboard = null;
 try {
   let page;
   for (let i = 0; i < 100 && !page; i++) {
@@ -48,24 +50,43 @@ try {
   await sleep(1000);
   console.log(`window has the keyboard: ${await run("document.hasFocus()")}, cursor in the field: ${await run(`document.activeElement === ${field}`)}`);
 
+  // Straight to the widget, so this works on every system and needs no permission.
+  await run(`${field}.focus()`);
+  await clear();
+  for (const key of "abc") {
+    await cdp("Input.dispatchKeyEvent", { type: "keyDown", key, text: key });
+    await cdp("Input.dispatchKeyEvent", { type: "keyUp", key });
+  }
+  assert.equal(await run(`${field}.value`), "abc", "nothing can be typed in the key field");
+  await clear();
+  console.log("ok: typing");
+
+  if (mac) { try { savedClipboard = readClipboard(); } catch { savedClipboard = null; } }
   copy(`SARVAM_API_KEY="${FAKE}"`);
   await press("Paste");
   await until("Paste did nothing", `${field}.value.includes("${FAKE}")`);
   console.log("ok: the Paste button");
 
   if (mac) {
-    copy(FAKE);
-    await clear();
-    try {
-      execFileSync("osascript", ["-e", 'tell application "System Events" to keystroke "v" using command down'], { timeout: 15_000, stdio: "pipe" });
-      await sleep(1000);
-      console.log(`Cmd+V: ${(await run(`${field}.value`)) === FAKE ? "ok" : "did NOT arrive"}`);
+    // Type only when Rightu really has the keyboard, or the keys would land in whatever app is open.
+    const hasFocus = await run("document.hasFocus()");
+    const fieldFocused = await run(`document.activeElement === ${field}`);
+    if (hasFocus && fieldFocused) {
+      copy(FAKE);
       await clear();
-      execFileSync("osascript", ["-e", 'tell application "System Events" to keystroke "abc"'], { timeout: 15_000, stdio: "pipe" });
-      await sleep(1000);
-      console.log(`typing: ${(await run(`${field}.value`)) === "abc" ? "ok" : "did NOT arrive"}`);
-    } catch (error) {
-      console.log(`the keyboard can't be tried on this Mac: ${String(error.stderr ?? error).trim().slice(0, 200)}`);
+      try {
+        execFileSync("osascript", ["-e", 'tell application "System Events" to keystroke "v" using command down'], { timeout: 15_000, stdio: "pipe" });
+        await sleep(1000);
+        console.log(`Cmd+V: ${(await run(`${field}.value`)) === FAKE ? "ok" : "did NOT arrive"}`);
+        await clear();
+        execFileSync("osascript", ["-e", 'tell application "System Events" to keystroke "abc"'], { timeout: 15_000, stdio: "pipe" });
+        await sleep(1000);
+        console.log(`typing: ${(await run(`${field}.value`)) === "abc" ? "ok" : "did NOT arrive"}`);
+      } catch (error) {
+        console.log(`the keyboard can't be tried on this Mac: ${String(error.stderr ?? error).trim().slice(0, 200)}`);
+      }
+    } else {
+      console.log(`skipped Cmd+V and typing: the key field does not have the keyboard (window ${hasFocus}, field ${fieldFocused}), so nothing was typed into another app`);
     }
     await clear();
     await press("Paste");
@@ -82,6 +103,7 @@ try {
 } finally {
   app.kill();
   await sleep(1000);
+  if (savedClipboard !== null) { try { copy(savedClipboard); } catch { /* the clipboard could not be put back */ } }
   rmSync(home, { recursive: true, force: true, maxRetries: 5 });
 }
 process.exit(failed ? 1 : 0);

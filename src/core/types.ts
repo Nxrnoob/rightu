@@ -4,6 +4,9 @@ import type { Model, Use } from "./models.ts";
 
 export type AgentName = "t3code" | "opencode";
 
+/** Who does the work in a thread. T3 Code runs several agents, and each has its own colour on screen. */
+export type Origin = "t3" | "claude" | "gemini" | "opencode";
+
 export type ThreadStatus = "idle" | "running" | "waiting" | "finished" | "failed" | "stopped";
 
 export interface Option {
@@ -36,6 +39,8 @@ export interface Thread {
   /** Unique across agents: "<agent>:<id inside the agent>". */
   key: string;
   agent: AgentName;
+  /** Left out when the app doesn't say. */
+  origin?: Origin;
   id: string;
   title: string;
   projectId: string;

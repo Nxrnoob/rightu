@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, ipcMain, Menu, net, protocol, screen, session, systemPreferences } from "electron";
+import { app, BrowserWindow, clipboard, ipcMain, Menu, net, powerMonitor, protocol, screen, session, type MenuItemConstructorOptions, type Rectangle } from "electron";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -18,12 +18,14 @@ import type { Connector } from "../core/types.ts";
 import type { FromWidget, Setup, ToWidget } from "./bridge.ts";
 import { configDir, loadConfig, saveConfig } from "./config.ts";
 import { openDesktop, type Desktop } from "./desktop.ts";
+import { readable, written } from "./keys.ts";
 import { Log } from "./log.ts";
+import { menuBarIcon, openMicSettings, watchMicrophone, type MicAccess } from "./mac.ts";
 import { openCodeAccess, serviceFile } from "./opencodeaccess.ts";
 import { Secrets } from "./secrets.ts";
 import { issueT3Token, t3Command, t3Url } from "./t3access.ts";
+import { avatarOf, dragged, heightFor, reach, START_HEIGHT, WIDTH, within, type Point } from "./window.ts";
 
-const WIDTH = 380;
 const RETRY_MS = 10_000;
 /** The widget sends a little more sound after the key goes up. This is only a safety net. */
 const TAIL_LIMIT_MS = 800;
@@ -32,7 +34,13 @@ const KEY_REFUSED = problem(403);
 /** Stops listening even if the key release was missed. */
 const LONGEST_MS = 90_000;
 
+const onMac = process.platform === "darwin";
+/** Clicks on the empty parts can pass to the app behind, while the widget still sees the mouse move. Linux can't do both. */
+const clickThrough = onMac || process.platform === "win32";
+// The keychain entry is named after this, so changing it would lose every saved key.
 app.setName("rightu");
+// A packaged app is out of the Dock from the start. This is for running from source.
+if (onMac) app.setActivationPolicy("accessory");
 protocol.registerSchemesAsPrivileged([{ scheme: "rightu", privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 if (process.platform === "linux") app.commandLine.appendSwitch("enable-features", "GlobalShortcutsPortal");
 
@@ -54,7 +62,11 @@ let askForKey = false;
 let keyProblem = "";
 /** T3 Code no longer accepts the saved token, so the Connect button comes back. */
 let t3Refused = false;
+let t3Problem = "";
 let micOff = false;
+let micAccess: MicAccess = onMac ? "asking" : "allowed";
+/** What was wrong with a key that was typed in the settings. */
+let typedWrong: { talkKey?: string; micKey?: string } = {};
 
 const send = <K extends keyof ToWidget>(channel: K, ...args: ToWidget[K]) => window?.webContents.send(channel, ...args);
 const hear = <K extends keyof FromWidget>(channel: K, handler: (...args: FromWidget[K]) => void) =>
@@ -75,6 +87,8 @@ const talk = {
   start() {
     // On Sway, press and release are two separate commands, and on a quick tap they can arrive swapped.
     if (!rightu || Date.now() - strayStop < 150) return;
+    // The widget says what to do about it.
+    if (micAccess !== "allowed") return show();
     pressedAt = Date.now();
     clearTimeout(tail);
     rightu.press();
@@ -120,11 +134,13 @@ const openMic = new OpenMic({
   sound: (pcm) => rightu?.audio(pcm),
   end: () => void rightu?.speechEnd(),
 });
-const alwaysOn = () => config.listening === "always" && !micOff && Boolean(rightu);
+const alwaysOn = () => config.listening === "always" && !micOff && micAccess === "allowed" && Boolean(rightu);
+/** A key as the settings show it. Sway has its own way of writing them. */
+const shown = (key: string | null) => (key && !process.env.SWAYSOCK ? readable(key) : (key ?? ""));
 
 /** From the key: listening all the time on, or off again. The talk key works either way. */
 function toggleMic(): void {
-  const on = !alwaysOn();
+  const on = config.listening !== "always" || micOff;
   micOff = false;
   config.listening = on ? "always" : "key";
   saveConfig(dir, config);
@@ -164,10 +180,14 @@ function setup(): Setup {
     keepLog: config.keepLog,
     voice: config.voice,
     voices: VOICES,
-    talkKey: (process.env.SWAYSOCK ? config.holdKey : config.shortcut) ?? "",
-    micKey: config.micKey ?? "",
+    talkKey: shown(process.env.SWAYSOCK ? config.holdKey : config.shortcut),
+    micKey: shown(config.micKey),
+    talkKeyProblem: typedWrong.talkKey ?? desktop?.problems.talk ?? "",
+    micKeyProblem: typedWrong.micKey ?? desktop?.problems.mic ?? "",
+    mic: micAccess,
+    t3Problem,
     keyProblem,
-    hint: config.listening === "always" ? (micOff ? "microphone off" : "listening") : (desktop?.hint ?? ""),
+    hint: micAccess === "asking" ? "allow the microphone" : micAccess === "blocked" ? "no microphone" : config.listening === "always" ? (micOff ? "microphone off" : "listening") : (desktop?.hint ?? ""),
   };
 }
 
@@ -206,7 +226,8 @@ function begin(): void {
     askForKey = true;
     send("setup", setup());
   });
-  made.on("audio", (pcm) => send("audio", pcm));
+  made.on("audio", (mp3, line) => send("audio", mp3, line));
+  made.on("lineEnd", (id) => send("lineEnd", id));
   made.on("hush", () => send("hush"));
   made.on("hold", (on) => send("hold", on));
   made.on("trace", (entry) => {
@@ -256,14 +277,102 @@ function corner(): { x: number; y: number } {
   return { x: area.x + area.width - WIDTH - 20, y: area.y + 20 };
 }
 
+// --- The window ---
+
+/** The space for the widget on the screen its avatar is on, without the menu bar and the Dock. */
+const areaOf = (place: Rectangle) => screen.getDisplayMatching(avatarOf(place)).workArea;
+const areas = () => screen.getAllDisplays().map((display) => display.workArea);
+/** The height it was dragged to. It moves up from there when it would grow past the bottom, and comes back. */
+let homeY: number | null = null;
+let lastY: number | null = null;
+let tall = START_HEIGHT;
+
+function place(height: number): void {
+  if (!window) return;
+  const now = window.getBounds();
+  if (homeY === null || now.y !== lastY) homeY = now.y;
+  const area = areaOf(now);
+  const next = { x: now.x, y: within(homeY, height, area.y, area.height), width: WIDTH, height };
+  if (next.y !== now.y || next.height !== now.height) window.setBounds(next);
+  lastY = window.getBounds().y;
+}
+
+/** After a screen was unplugged or changed, the widget can be left where nobody sees it. */
+function bringBack(whole = false): void {
+  if (!window) return;
+  const now = window.getBounds();
+  const near = reach(now, areas());
+  // Dragged half off the screen is how the user wants it. After a screen is gone, nobody chose that place.
+  if (whole) {
+    const area = areaOf({ ...now, ...near });
+    near.x = within(near.x, now.width, area.x, area.width);
+  }
+  if (near.x !== now.x || near.y !== now.y) {
+    // Partly on a screen, it only moves as far as it has to. Gone altogether, it goes to the corner.
+    const partly = areas().some((area) => now.x < area.x + area.width && now.x + now.width > area.x && now.y < area.y + area.height && now.y + now.height > area.y);
+    const to = partly ? near : corner();
+    window.setPosition(to.x, to.y);
+    homeY = null;
+  }
+  place(now.height);
+}
+
+/** What the widget last said about the mouse being over something. */
+let solid = false;
+/** A mouse button is down on the widget. */
+let buttonDown = false;
+/** The avatar is being dragged and the button is still down. */
+let holding = false;
+/** Where the window was when the drag began. */
+let dragFrom: (Point & { homeY: number | null }) | null = null;
+
+function letClicksThrough(): void {
+  if (clickThrough) window?.setIgnoreMouseEvents(!(solid || holding), { forward: true });
+}
+
+/** The button is up, or can't be followed any more. */
+function letGo(): void {
+  buttonDown = holding = false;
+  letClicksThrough();
+}
+
+function dragStart(): void {
+  if (!window) return;
+  const { x, y } = window.getBounds();
+  dragFrom = { x, y, homeY: y === lastY ? homeY : y };
+  // A quick flick can be over before this arrives. Then there is nothing to hold on to.
+  holding = buttonDown;
+  letClicksThrough();
+}
+
+function drag(dx: number, dy: number): void {
+  if (!window || !dragFrom) return;
+  const to = dragged(dragFrom, dx, dy, tall, areas());
+  if (!to) return;
+  window.setBounds({ ...to, width: WIDTH, height: tall });
+  lastY = window.getBounds().y;
+  // Only moved sideways, it still goes back down to where it was before it grew.
+  homeY = to.y === dragFrom.y ? dragFrom.homeY : lastY;
+}
+
+function show(): void {
+  // Hidden with Cmd+H, the whole app has to come back first.
+  if (onMac) app.show();
+  bringBack();
+  window?.showInactive();
+  letClicksThrough();
+}
+
 function openWindow(): void {
   window = new BrowserWindow({
     width: WIDTH,
-    height: 76,
+    height: START_HEIGHT,
     ...corner(),
     show: false,
     frame: false,
     transparent: true,
+    // A Mac draws a shadow around what is on a clear window, and leaves it behind when that moves.
+    hasShadow: false,
     resizable: false,
     maximizable: false,
     fullscreenable: false,
@@ -272,18 +381,41 @@ function openWindow(): void {
     title: "Rightu",
     webPreferences: { preload: join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: "no-user-gesture-required" },
   });
+  window.on("closed", () => (window = null));
   window.setAlwaysOnTop(true, "floating");
-  window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event) => event.preventDefault());
+  // Most of the window is empty. The widget says when the mouse is over something.
+  solid = buttonDown = holding = false;
+  dragFrom = null;
+  letClicksThrough();
+  window.webContents.on("input-event", (_event, { type }) => {
+    if (type === "mouseDown") (buttonDown = true), (holding = false);
+    else if (type === "mouseUp") letGo();
+  });
+  window.on("hide", letGo);
+  window.on("show", letClicksThrough);
+  // A page that was loaded again starts over. Windows also stops passing on mouse moves until it is asked again.
+  window.webContents.on("did-finish-load", () => {
+    solid = false;
+    dragFrom = null;
+    if (clickThrough) window?.setIgnoreMouseEvents(false);
+    letGo();
+  });
+  window.webContents.on("render-process-gone", () => ((solid = false), letGo()));
   if (process.env.RIGHTU_DEBUG) window.webContents.on("console-message", ({ message }) => console.log(`widget: ${message}`));
   void window.loadURL("rightu://widget/index.html");
 }
 
 function resize(height: number): void {
-  if (!window || !Number.isFinite(height)) return;
-  const next = Math.round(Math.min(Math.max(height, 48), 720));
-  if (next !== window.getContentSize()[1]) window.setContentSize(WIDTH, next);
+  const next = heightFor(height);
+  if (!window || next === null) return;
+  tall = next;
+  // While it is being dragged it stays under the mouse, and is not moved to fit the screen.
+  if (onMac && holding) window.setBounds({ ...window.getBounds(), height: next });
+  else if (onMac) place(next);
+  else if (next !== window.getContentSize()[1]) window.setContentSize(WIDTH, next);
 }
 
 function listenToWidget(): void {
@@ -306,6 +438,7 @@ function listenToWidget(): void {
     if (rightu?.view.state === "listening") rightu.audio(pcm);
     else if (alwaysOn()) openMic.audio(pcm);
   });
+  hear("playing", (left, gap) => rightu?.playing(Number(left), Number(gap)));
   hear("set", change);
   hear("connectOpenCode", (on) => {
     config.opencode.enabled = on;
@@ -318,27 +451,36 @@ function listenToWidget(): void {
   hear("pick", (key, pendingId, labels) => void rightu?.pick(key, pendingId, labels));
   hear("focus", (key) => rightu?.focus(key));
   hear("height", resize);
-  hear("menu", () => {
-    Menu.buildFromTemplate([
-      { label: config.muted ? "Turn voice on" : "Turn voice off", enabled: Boolean(rightu), click: () => change("muted", !config.muted) },
-      ...(config.listening === "always" ? [{ label: micOff ? "Turn microphone on" : "Turn microphone off", click: () => change("micOff", !micOff) }] : []),
-      { label: "Settings", click: () => send("settings") },
-      { label: "Change Sarvam key", click: () => ((askForKey = true), send("setup", setup()), window?.show(), app.focus({ steal: true }), window?.focus()) },
-      { type: "separator" },
-      { label: "Quit Rightu", click: () => app.quit() },
-    ]).popup(window ? { window } : {});
-  });
+  hear("solid", (on) => ((solid = on === true), letClicksThrough()));
+  hear("dragStart", dragStart);
+  hear("drag", drag);
+  hear("menu", () => menu().popup(window ? { window } : {}));
+  hear("micSettings", openMicSettings);
   hear("pasteKey", () => {
     // Only for the key field, and only when the user clicks Paste.
     if (!setup().key) void Promise.resolve(clipboard.readText()).then((text) => send("pasted", text.slice(0, 400)), () => {});
   });
   hear("saveKey", (typed) => void saveKey(typed).catch((error: Error) => console.log(error.message)));
   hear("connectT3", () => {
+    t3Problem = "";
     issueT3Token(config.t3code.home)
       .then((token) => secrets.set("t3code", token))
       .then(begin)
-      .catch((error: Error) => (console.log(error.message), send("setup", setup())));
+      .catch((error: Error) => (console.log(error.message), (t3Problem = error.message), send("setup", setup())));
   });
+}
+
+/** The same menu on the widget and in a Mac's menu bar. */
+function menu(first: MenuItemConstructorOptions[] = []): Menu {
+  return Menu.buildFromTemplate([
+    ...first,
+    { label: config.muted ? "Turn voice on" : "Turn voice off", enabled: Boolean(rightu), click: () => change("muted", !config.muted) },
+    ...(config.listening === "always" ? [{ label: micOff ? "Turn microphone on" : "Turn microphone off", click: () => change("micOff", !micOff) }] : []),
+    { label: "Settings", click: () => (show(), send("settings")) },
+    { label: "Change Sarvam key", click: () => ((askForKey = true), send("setup", setup()), show(), window?.show(), app.focus({ steal: true }), window?.focus()) },
+    { type: "separator" },
+    { label: "Quit Rightu", click: () => app.quit() },
+  ]);
 }
 
 async function saveKey(typed: string): Promise<void> {
@@ -373,9 +515,13 @@ function change(name: FromWidget["set"][0], value: string | boolean): void {
   else if (name === "keepLog") config.keepLog = Boolean(value);
   else if (name === "micOff") micOff = Boolean(value);
   else if ((name === "talkKey" || name === "micKey") && typeof value === "string") {
-    if (name === "micKey") config.micKey = value.trim() || null;
-    else if (process.env.SWAYSOCK) config.holdKey = value.trim() || null;
-    else config.shortcut = value.trim() || config.shortcut;
+    const typed = value.trim();
+    const key = process.env.SWAYSOCK ? typed : written(typed);
+    delete typedWrong[name];
+    if (typed && !key) typedWrong[name] = `Rightu can't use "${typed}". Write it like ${readable("CommandOrControl+Shift+K")}.`;
+    else if (name === "micKey") config.micKey = key || null;
+    else if (process.env.SWAYSOCK) config.holdKey = key || null;
+    else config.shortcut = key || null;
     desktop?.close();
     desktop = openDesktop(config, talk, toggleMic, cliCommand());
   }
@@ -408,7 +554,9 @@ if (!app.requestSingleInstanceLock()) {
   console.log("Rightu is already running. To start it again, quit it first: node bin/rightu.mjs quit");
   app.quit();
 } else {
-  app.on("second-instance", () => window?.showInactive());
+  app.on("second-instance", show);
+  // On a Mac, opening the app again does not start it a second time.
+  if (onMac) app.on("activate", show);
   app.on("window-all-closed", () => app.quit());
   app.on("before-quit", () => {
     if (quitting) return;
@@ -419,7 +567,7 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(async () => {
     protocol.handle("rightu", (request) => {
       const name = new URL(request.url).pathname.slice(1);
-      if (!/^[a-z]+\.(html|css|js)$/.test(name)) return new Response("Not found", { status: 404 });
+      if (!/^[a-z]+\.(html|css|js|woff2)$/.test(name)) return new Response("Not found", { status: 404 });
       return net.fetch(pathToFileURL(join(__dirname, "widget", name)).toString());
     });
     // The microphone is the only thing the widget may ask for.
@@ -428,8 +576,6 @@ if (!app.requestSingleInstanceLock()) {
     });
     secrets = await Secrets.load(dir);
     desktop = openDesktop(config, talk, toggleMic, cliCommand());
-    // macOS asks once. Asking now means the first sentence is not lost to the question.
-    if (process.platform === "darwin") void systemPreferences.askForMediaAccess("microphone");
     try {
       const control = await serveControl(controlPath(), command);
       app.on("will-quit", () => void control.close());
@@ -437,9 +583,29 @@ if (!app.requestSingleInstanceLock()) {
       console.log((error as Error).message);
     }
     // Without this menu a Mac has no Cmd+V, also when the menu is not on screen.
-    if (process.platform === "darwin") Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }]));
+    if (onMac) Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }]));
     listenToWidget();
     openWindow();
     begin();
+    if (onMac) {
+      const tray = menuBarIcon(() => {
+        const visible = window?.isVisible();
+        return menu([{ label: visible ? "Hide Rightu" : "Show Rightu", click: () => (visible ? window?.hide() : show()) }, { type: "separator" }]);
+      });
+      // Asking now means the first sentence is not lost to the question.
+      const unwatch = watchMicrophone((access) => {
+        micAccess = access;
+        if (access === "blocked") talk.cancel();
+        updateMic();
+        send("setup", setup());
+      });
+      app.on("will-quit", () => (unwatch(), tray.destroy()));
+      const settled = () => setTimeout(() => bringBack(true), 500);
+      screen.on("display-removed", settled);
+      screen.on("display-added", settled);
+      screen.on("display-metrics-changed", settled);
+    }
+    // A microphone that was open when the computer went to sleep can stay silent afterwards.
+    powerMonitor.on("resume", () => (send("openMic", false), updateMic()));
   });
 }

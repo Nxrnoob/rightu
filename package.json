@@ -60,7 +60,7 @@
       ],
       "category": "public.app-category.developer-tools",
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "Rightu listens while you hold the talk key.",
+        "NSMicrophoneUsageDescription": "Rightu listens all the time, or only when you use the talk key. Sound is sent to Sarvam only while someone is talking.",
         "LSUIElement": true
       }
     },

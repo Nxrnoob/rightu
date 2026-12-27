@@ -12,10 +12,17 @@ import type { Words } from "./hearing.ts";
 import { ENGLISH, languageFor, styleOf, type Language, type MorePhrase, type Phrase, type Style } from "./languages.ts";
 import { romanize } from "./romanize.ts";
 import { SarvamError, type ChatMessage } from "./sarvam/api.ts";
-import { VOICE_RATE } from "./sarvam/voice.ts";
-import type { AgentName, Answers, Connector, Pending, Project, Question, Thread } from "./types.ts";
+import type { AgentName, Answers, Connector, Origin, Pending, Project, Question, Thread } from "./types.ts";
 
 export type State = "idle" | "listening" | "thinking" | "speaking";
+
+/** The sentence that a piece of sound belongs to, as it is shown. */
+export interface Line {
+  id: number;
+  text: string;
+  /** The first sentence of what is being said. */
+  first?: boolean;
+}
 
 export interface Card {
   thread: { key: string; title: string; app: string; project: string };
@@ -26,6 +33,8 @@ export interface Card {
 
 export interface View {
   state: State;
+  /** Someone is talking and Rightu is taking it in, with the key or with the open microphone. */
+  hearing: boolean;
   muted: boolean;
   /** What the user is saying, or said last. */
   heard: string;
@@ -34,15 +43,17 @@ export interface View {
   /** The last instruction passed to an agent. */
   sent: { text: string; to: string } | null;
   card: Card | null;
-  threads: { key: string; title: string; app: string; project: string; status: Thread["status"]; focused: boolean }[];
+  threads: { key: string; title: string; app: string; project: string; status: Thread["status"]; focused: boolean; from: Origin; /** What it waits for, what went wrong, or its last reply. */ content: string; at: number }[];
   connections: { agent: AgentName; label: string; up: boolean }[];
   problem: string | null;
 }
 
 export interface RightuEvents {
   view: (view: View) => void;
-  /** 24 kHz mono PCM to play now. */
-  audio: (pcm: Buffer) => void;
+  /** Whole MP3 frames to play now, and the sentence it is part of. */
+  audio: (mp3: Uint8Array, line: Line) => void;
+  /** All sound of a sentence was sent. */
+  lineEnd: (id: number) => void;
   /** Stop playing at once. */
   hush: () => void;
   /** Pause the sound, and carry on with it. */
@@ -64,7 +75,7 @@ export interface Listening {
   setTerms(terms: string[]): void;
 }
 export interface Speaking {
-  say(text: string, audio: (pcm: Buffer) => void, language?: string): Promise<void>;
+  say(text: string, audio: (mp3: Uint8Array, seconds: number) => void, language?: string): Promise<void>;
   hush(): void;
   speakAs?(speaker: string, language: string): void;
 }
@@ -167,6 +178,13 @@ const APPS: { agent: AgentName; label: string }[] = [
   { agent: "opencode", label: "OpenCode" },
 ];
 const shortTitle = (title: string) => (title.length > 40 ? title.slice(0, 40).replace(/\s+\S*$/, "") : title).replace(/[\s.,;:]+$/, "");
+/** For the screen: a few plain sentences, without the marks agents write with. */
+function contentOf({ pending, lastError, lastReply, status }: Thread): string {
+  if (pending) return pending.kind === "approval" ? `${pending.title}?` : (pending.questions[0]?.text ?? "");
+  const text = (status === "failed" && lastError) || lastReply || "";
+  const plain = text.replace(/```[\s\S]*?(?:```|$)/g, " ").replace(/^\s*(?:#+|[-*>])\s+/gm, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\*\*|__|`/g, "").replace(/\s+/g, " ").trim();
+  return plain.length > 420 ? `${plain.slice(0, 420).replace(/\s+\S*$/, "")}…` : plain;
+}
 /** Single words that are enough to cut in with. */
 const CUT_IN = /^\W*(?:stop|wait|no|yes|okay|ruko|bas|haan|nahi|chup|रुको|बस|हाँ|नहीं|चुप)(?![\p{L}\p{M}])/iu;
 
@@ -247,6 +265,7 @@ export class Rightu extends Emitter<RightuEvents> {
   #waitingSince = 0;
   /** Since when the voice has been paused, because someone else was talking. */
   #heldSince = 0;
+  #lineId = 0;
 
   constructor(options: RightuOptions) {
     super();
@@ -262,6 +281,7 @@ export class Rightu extends Emitter<RightuEvents> {
     const app = (thread: Thread) => this.#connectors.get(thread.agent)?.connector.label ?? thread.agent;
     return {
       state: this.#state,
+      hearing: this.#state === "listening" || this.#over !== null,
       muted: this.#muted,
       heard: this.#heard,
       said: romanize(this.#said),
@@ -274,6 +294,9 @@ export class Rightu extends Emitter<RightuEvents> {
         project: thread.projectName,
         status: thread.status,
         focused: thread.key === this.#focus,
+        from: thread.origin ?? (thread.agent === "opencode" ? "opencode" : "t3"),
+        content: contentOf(thread),
+        at: thread.updatedAt,
       })),
       connections: [...this.#connectors.values()].map(({ connector, up }) => ({ agent: connector.agent, label: connector.label, up })),
       problem: this.#problem,
@@ -325,6 +348,7 @@ export class Rightu extends Emitter<RightuEvents> {
     const over: Overheard = { asked: this.#half?.asked ?? this.#asked(true), words: this.#o.ears.begin((text) => this.#overheard(over, text)), partial: "" };
     over.words.catch(() => {});
     this.#over = over;
+    this.#show();
   }
 
   async speechEnd(): Promise<void> {
@@ -357,7 +381,7 @@ export class Rightu extends Emitter<RightuEvents> {
   #overheard(over: Overheard, partial: string): void {
     over.partial = partial;
     if (this.#over !== over) return;
-    if (this.#speaking() && !this.#isEcho(partial) && (CUT_IN.test(partial) || partial.trim().split(/\s+/).length >= 2)) {
+    if (this.#speaking() && !this.#isEcho(partial, 2) && (CUT_IN.test(partial) || partial.trim().split(/\s+/).length >= 2)) {
       this.#hold();
     }
     if (this.#inConversation()) {
@@ -461,6 +485,7 @@ export class Rightu extends Emitter<RightuEvents> {
       this.#reading.from += held;
       if (this.#reading.until) this.#reading.until += held;
     }
+    this.#trace({ what: "paused", ms: held });
     this.emit("hold", false);
   }
 
@@ -473,12 +498,12 @@ export class Rightu extends Emitter<RightuEvents> {
   }
 
   /** The microphone can pick up Rightu's own words from the speakers. */
-  #isEcho(text: string): boolean {
+  #isEcho(text: string, least = 3): boolean {
     if (!this.#said || (!this.#speaking() && Date.now() - this.#playingUntil > 2500)) return false;
     const plain = (words: string) => romanize(words).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
     const mine = new Set(plain(this.#said));
     const heard = plain(text);
-    return heard.length >= 3 && heard.filter((word) => mine.has(word)).length / heard.length > 0.7;
+    return heard.length >= least && heard.filter((word) => mine.has(word)).length / heard.length > 0.7;
   }
 
   /** Changes the voice, and lets the user hear it. */
@@ -1537,13 +1562,14 @@ export class Rightu extends Emitter<RightuEvents> {
           onHeard = undefined;
           continue;
         }
-        const play = (pcm: Buffer) => {
-          if (!this.#play(pcm, speech)) return;
+        const line = { id: ++this.#lineId, text: romanize(sentence), first: said === sentence };
+        const play = (mp3: Uint8Array, seconds: number) => {
+          if (!this.#play(mp3, seconds, speech, line)) return;
           onHeard?.();
           onHeard = undefined;
         };
         lines.push(this.#o.voice.say(sentence, play, this.#style === "english" ? "en-IN" : this.#language.code));
-        lines.at(-1)!.catch(() => {});
+        lines.at(-1)!.then(() => speech.signal.aborted || this.emit("lineEnd", line.id), () => {});
       }
       await Promise.all(lines);
     } catch (error) {
@@ -1558,15 +1584,28 @@ export class Rightu extends Emitter<RightuEvents> {
     }
   }
 
-  #play(pcm: Buffer, speech: AbortController): boolean {
+  #play(mp3: Uint8Array, seconds: number, speech: AbortController, line: Line): boolean {
     if (this.#closed || speech.signal.aborted || this.#muted || this.#state === "listening") return false;
     this.#lastTalk = Date.now();
-    this.#playingUntil = Math.max(this.#playingUntil, Date.now()) + (pcm.length / 2 / VOICE_RATE) * 1000;
+    this.#playingUntil = Math.max(this.#playingUntil, Date.now()) + seconds * 1000;
     this.#set("speaking");
     this.#time("sound");
     this.#waitingSince = 0;
-    this.emit("audio", pcm);
+    this.emit("audio", mp3, line);
     return true;
+  }
+
+  /** The widget says how much it still has to play, in ms. It starts a little later than the sound arrives, and waits when it runs out. */
+  playing(left: number, gap: number): void {
+    if (gap > 0) this.#trace({ what: "sound came too late", ms: Math.round(gap) });
+    if (this.#heldSince || this.#playingUntil <= Date.now() || !(left < 600_000)) return;
+    const more = Date.now() + left - this.#playingUntil;
+    if (more <= 0) return;
+    this.#playingUntil += more;
+    if (!this.#reading?.until) return;
+    // Not heard yet, so not answered yet either.
+    this.#reading.until += more;
+    if (this.#answerBy) this.#answerBy += more;
   }
 
   #quiet(): void {
@@ -1624,6 +1663,7 @@ export class Rightu extends Emitter<RightuEvents> {
 
   #fail(error: unknown): void {
     this.#problem = error instanceof Error ? error.message : "Something went wrong.";
+    this.#trace({ what: "problem", text: this.#problem });
     this.#show();
   }
 

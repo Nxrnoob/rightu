@@ -34,7 +34,7 @@ export class Session {
     };
     // Sound is "played" thirty times faster than real speech.
     const voice: Speaking = {
-      say: async (text, audio) => audio(Buffer.alloc(Math.max(20, Math.round((text.length * 65) / 30)) * 48)),
+      say: async (text, audio) => audio(new Uint8Array(), Math.max(20, (text.length * 65) / 30) / 1000),
       hush() {},
     };
     this.rightu = new Rightu({

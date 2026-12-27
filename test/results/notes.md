@@ -7,7 +7,11 @@
 - Many voices. One person recorded 22 sentences, and everything else was typed or spoken by a computer voice.
 - A noisy room, a video in the background, and talking over Rightu. These recordings are still missing.
 - Real speakers: whether Rightu hears itself.
-- Mac and Windows. The app builds there, but nobody has used it there.
+- A whole spoken conversation on a Mac. The app itself was tried there: the keys, the microphone, the permission, another app in full screen and T3 Code.
+- Windows. The app builds there, but nobody has used it there.
+- The bubbles with a real microphone and real sessions. They were tried in the real app with pretend sessions and pretend mouse events.
+- Going on where a sentence broke off, with the real Sarvam. It was tried with a pretend one.
+- The bubbles on Windows and Linux. On Linux, the empty space around them takes clicks.
 - Very long threads.
 - Allowing something for a whole thread with a real agent in T3 Code.
 - Finding an old thread in a full, real OpenCode.

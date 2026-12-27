@@ -30,7 +30,7 @@ async function play(id: string): Promise<string[]> {
   const ears = new Hearing(key);
   const trace: Trace[] = [];
   const rightu = new Rightu({
-    ears, voice: { say: async (text, audio) => audio(Buffer.alloc(Math.max(20, text.length * 4) * 48)), hush() {} }, director: new Director(api), connectors: [t3, oc], defaultAgent: "t3code",
+    ears, voice: { say: async (text, audio) => audio(new Uint8Array(), Math.max(20, text.length * 4) / 1000), hush() {} }, director: new Director(api), connectors: [t3, oc], defaultAgent: "t3code",
     termsFor: async (_project, titles, names) => pickTerms({ titles, names, project: [] }),
     pace: { gap: 20, progressHold: 4000, progressEvery: 30_000, answer: 1500, retry: 500 },
   });

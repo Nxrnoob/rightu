@@ -4,11 +4,14 @@ import { readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { globalShortcut } from "electron";
+import { readable, written } from "./keys.ts";
 import { keyTaken } from "./swaykeys.ts";
 import type { Config } from "./config.ts";
 
 export interface Desktop {
   hint: string;
+  /** Why a key does not work, in words. Empty when it does. */
+  problems: { talk: string; mic: string };
   /** Called once the widget is on screen. */
   settle(place: { x: number; y: number }): void;
   close(): void;
@@ -20,6 +23,7 @@ const sway = (command: string) => new Promise<boolean>((resolve) => execFile("sw
 export function openDesktop(config: Config, talk: { toggle: () => void }, toggleMic: () => void, cli: string): Desktop {
   const cleanup: (() => void)[] = [];
   const hints: string[] = [];
+  const problems = { talk: "", mic: "" };
 
   if (onSway()) {
     if (config.holdKey) {
@@ -42,13 +46,17 @@ export function openDesktop(config: Config, talk: { toggle: () => void }, toggle
     }
   } else {
     cleanup.push(() => globalShortcut.unregisterAll());
-    if (register(config.shortcut, talk.toggle)) hints.push(`${readable(config.shortcut)} to talk`);
-    if (config.micKey) register(config.micKey, toggleMic);
+    if (config.shortcut) {
+      if (register(config.shortcut, talk.toggle)) hints.push(`${readable(config.shortcut)} to talk`);
+      else problems.talk = taken(config.shortcut);
+    }
+    if (config.micKey && !register(config.micKey, toggleMic)) problems.mic = taken(config.micKey);
   }
   hints.push("Hold the round button to talk");
 
   return {
     hint: hints[0]!,
+    problems,
     settle({ x, y }) {
       // Wayland does not let a window place itself or stay on top, so Sway is asked to.
       if (onSway()) void sway(`[app_id="rightu"] floating enable, sticky enable, border none, move absolute position ${x} ${y}`);
@@ -59,10 +67,13 @@ export function openDesktop(config: Config, talk: { toggle: () => void }, toggle
   };
 }
 
-/** A shortcut that is written wrong throws, and one that is taken returns false. */
+const taken = (shortcut: string) => `${readable(shortcut)} can't be used here. Try another one.`;
+
+/** A shortcut that is written wrong is refused or throws, and one that is taken returns false. */
 function register(shortcut: string, act: () => void): boolean {
+  const keys = written(shortcut);
   try {
-    return globalShortcut.register(shortcut, act);
+    return keys !== null && globalShortcut.register(keys, act);
   } catch {
     return false;
   }
@@ -85,9 +96,4 @@ function swayConfig(): string {
     // Most setups have no such folder.
   }
   return [join(dir, "config"), ...extra].map(read).join("\n");
-}
-
-function readable(shortcut: string): string {
-  const mac = process.platform === "darwin";
-  return shortcut.replace("CommandOrControl", mac ? "⌘" : "Ctrl").replaceAll("+", mac ? " " : " + ");
 }

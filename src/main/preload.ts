@@ -2,10 +2,10 @@ import { contextBridge, ipcRenderer } from "electron";
 import type { Bridge, FromWidget, ToWidget } from "./bridge.ts";
 
 const SEND: Record<keyof FromWidget, true> = {
-  ready: true, press: true, release: true, sound: true, soundEnd: true, micProblem: true, approve: true,
-  pick: true, focus: true, height: true, menu: true, saveKey: true, pasteKey: true, connectT3: true, connectOpenCode: true, set: true,
+  ready: true, press: true, release: true, sound: true, soundEnd: true, micProblem: true, playing: true, approve: true,
+  pick: true, focus: true, height: true, solid: true, dragStart: true, drag: true, menu: true, micSettings: true, saveKey: true, pasteKey: true, connectT3: true, connectOpenCode: true, set: true,
 };
-const RECEIVE: Record<keyof ToWidget, true> = { view: true, setup: true, mic: true, openMic: true, settings: true, pasted: true, audio: true, hush: true, hold: true };
+const RECEIVE: Record<keyof ToWidget, true> = { view: true, setup: true, mic: true, openMic: true, settings: true, pasted: true, audio: true, lineEnd: true, hush: true, hold: true };
 
 const bridge: Bridge = {
   send: (channel, ...args) => {

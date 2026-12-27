@@ -3,7 +3,7 @@
 Every sentence, what should happen and what did happen. This page is written by the checks themselves, with `npm run tested`.
 
 - **399 sentences and conversations** with Sarvam's real models: 390 went as they should, 9 are still open.
-- **135 automatic tests** without any model.
+- **187 automatic tests** without any model.
 
 | Check | Right | Last run (India) |
 | --- | --- | --- |
@@ -43,7 +43,11 @@ A model decides part of this, so a sentence can go differently another time.
 - Many voices. One person recorded 22 sentences, and everything else was typed or spoken by a computer voice.
 - A noisy room, a video in the background, and talking over Rightu. These recordings are still missing.
 - Real speakers: whether Rightu hears itself.
-- Mac and Windows. The app builds there, but nobody has used it there.
+- A whole spoken conversation on a Mac. The app itself was tried there: the keys, the microphone, the permission, another app in full screen and T3 Code.
+- Windows. The app builds there, but nobody has used it there.
+- The bubbles with a real microphone and real sessions. They were tried in the real app with pretend sessions and pretend mouse events.
+- Going on where a sentence broke off, with the real Sarvam. It was tried with a pretend one.
+- The bubbles on Windows and Linux. On Linux, the empty space around them takes clicks.
 - Very long threads.
 - Allowing something for a whole thread with a real agent in T3 Code.
 - Finding an old thread in a full, real OpenCode.
@@ -742,11 +746,34 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - control server handles success, escaped newlines, and thrown errors
 - server rejects a second active instance
 
+**keys** (3)
+
+- a shortcut can be written the way a Mac shows it, or in words
+- a key that would be taken away from typing is refused
+- what is shown can be typed back
+
 **keyterms** (3)
 
 - pickTerms prioritizes names and project terms and reserves builtins
 - pickTerms deduplicates case insensitively and filters plain title words
 - projectTerms finds source basenames and dependency names
+
+**macpaths** (4)
+
+- on a Mac the socket lives in the app's own private folder
+- RIGHTU_SOCKET still wins on a Mac
+- a Mac socket that would not fit 103 bytes uses a short fallback
+- the CLI reaches the same socket the app serves
+
+**mic** (7)
+
+- the next microphone is opened, and only one stays open
+- turned off while it changes, it stays off
+- one that ends while the list changes is replaced once
+- a first try that fails does not lose the one that worked
+- when something breaks after opening, the microphone is closed
+- a sentence always ends, also when its microphone is closed or gone
+- turned off in the middle of a sentence, it is not kept ready afterwards
 
 **opencode** (10)
 
@@ -769,7 +796,19 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - a steady fan is learned and stops counting as talk
 - a click is not talk
 
-**rightu** (96)
+**prompter** (9)
+
+- a sentence still arriving is never taken to be shorter than its text
+- the next sentence means the one before is complete
+- the text waits while the voice does, and learns how fast the voice is
+- hushed, the lines stay as they were, and the next speech starts a new list
+- speech long after the last one starts a new list
+- the speaker: a chime has no line, holding stands still, hushing freezes
+- sound that comes too late makes one longer pause, not many short ones
+- the silence before the first word is left out, and hushing forgets
+- how far into the full text the voice is
+
+**rightu** (100)
 
 - threads before connection(true) are never announced, waiting thread still shows as card
 - running -> finished announced once, running -> stopped not announced, duplicate finished ignored
@@ -867,6 +906,10 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - always allowing something that can do harm is asked back first
 - after 'not always' it can still be allowed once
 - 'everything in this thread' never becomes 'always in this project'
+- the widget is told who works in a thread, what it last said, and that someone is talking
+- two of its own words, heard from the speakers, do not pause it
+- it counts as speaking for as long as the widget still plays
+- every piece of sound comes with the sentence it belongs to
 
 **romanize** (2)
 
@@ -879,9 +922,46 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - everything else is asked about
 - only programs that can't do harm are always allowed without asking back
 
+**stack** (4)
+
+- the one that talks is in front, and never stands behind itself
+- work in progress is always shown, and old or untouched threads are not
+- only three stand behind, and the others are counted
+- a thread in T3 Code has the colour of the agent that works in it
+
 **swaykeys** (1)
 
 - a key that Sway already uses is found, however it is written
+
+**t3access** (8)
+
+- a t3 failure is told without its output or the token
+- t3Command returns the t3 in the t3code home
+- t3Command finds t3 on PATH
+- t3Command finds t3 in a usual place when PATH is short
+- t3Command says plain t3 when it is not installed
+- issueT3Token asks for a token and returns it
+- issueT3Token tells apart a missing command and a refused one
+- issueT3Token reports when t3 printed no token
+
+**voice** (5)
+
+- frames are found after a title, and one that is cut in two is kept for later
+- speech is asked for as MP3, and comes in whole frames with its length
+- when the sound stops coming, the sentence goes on over a new connection where it broke off
+- a connection that closes is tried once more, and then it is said
+- hushed while it tries again, it stays quiet
+
+**window** (8)
+
+- height: rounded, kept in range, and not a number is refused
+- a drag follows the mouse in whole pixels
+- a drag stops where the avatar would leave the screen, and the rest may hang off
+- it crosses to a screen left of the main one, with negative places
+- a drag with numbers that are not numbers is ignored
+- never -0, which Electron refuses
+- with no screens it stays put
+- growing at the bottom after a drag moves up, and shrinking goes back
 
 **words** (12)
 

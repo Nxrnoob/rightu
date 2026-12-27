@@ -26,12 +26,17 @@ What it needs:
 - [ ] Record the three that are missing: noise, a video, and talking over Rightu
 - [ ] Shorter answers to "how is everything going?" when there are many threads
 - [ ] Find out where the spoken "full stop" comes from
-- [ ] New look for the widget: Capsule, Edge, Panel or Tab
+- [x] New look for the widget: a bubble for every session
+- [x] Rightu's voice cuts out when sound arrives late, or when it hears itself
+- [ ] Listening on a poor connection: what the user says is still sent as plain sound, twice
+- [ ] On Linux, the empty space around the bubbles takes clicks
 - [ ] Try very long threads, and see what gets lost
 - [ ] Native speakers check the Tamil, Telugu, Kannada, Bengali and Marathi lines
 
 ## Later
 
 - [ ] The controls that are still missing, listed in [controls.md](controls.md)
-- [ ] Try it on Mac and Windows
+- [x] Try the app itself on a Mac
+- [ ] Have a whole spoken conversation on a Mac
+- [ ] Try it on Windows
 - [ ] Demo video and the update form for the hackathon

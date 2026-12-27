@@ -6,6 +6,13 @@ import path from 'node:path';
 function socketPath() {
   if (process.env.RIGHTU_SOCKET) return process.env.RIGHTU_SOCKET;
   if (process.platform === 'win32') return `\\\\.\\pipe\\rightu-${process.env.USERNAME || process.env.USER || 'user'}`;
+  if (process.platform === 'darwin') {
+    // The same fixed private folder the app uses, so the two agree whatever TMPDIR says.
+    const socket = path.join(process.env.HOME || os.homedir(), 'Library', 'Application Support', 'Rightu', 'rightu.sock');
+    // macOS limits a socket name to 103 bytes, so a very long home falls back to a short one.
+    if (Buffer.byteLength(socket) <= 103) return socket;
+    return path.join(os.tmpdir(), `rightu-${typeof process.getuid === 'function' ? process.getuid() : 'user'}.sock`);
+  }
   if (process.env.XDG_RUNTIME_DIR) return path.join(process.env.XDG_RUNTIME_DIR, 'rightu.sock');
   return path.join(os.tmpdir(), `rightu-${typeof process.getuid === 'function' ? process.getuid() : 'user'}.sock`);
 }

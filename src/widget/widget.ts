@@ -1,6 +1,9 @@
 import type { Card, View } from "../core/rightu.ts";
 import type { Bridge, Setup } from "../main/bridge.ts";
+import type { Mood, Who } from "./avatar.ts";
+import { charsSaid, Prompter } from "./prompter.ts";
 import { Mic, Speaker } from "./sound.ts";
+import { arrange, SELF, Stack, type Arranged, type Session } from "./stack.ts";
 
 declare global {
   interface Window {
@@ -10,23 +13,47 @@ declare global {
 
 const app = window.rightu;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const card = $("card");
-const mark = $<HTMLButtonElement>("mark");
+const stage = $("stage");
 /** How long the last words stay on screen once nothing is happening. */
-const LINGER_MS = 12_000;
+const SAID_MS = 12_000;
+const HEARD_MS = 8000;
 const SETTLE_MS = 700;
+/** Moving from one bubble to the next leaves a small gap. */
+const LEAVE_MS = 250;
 
 let view: View | null = null;
 let setup: Setup | null = null;
 let picked = new Set<string>();
 let cardId = "";
 let cardSince = 0;
-let lastBusy = 0;
-let open = false;
+/** When words were last said, by Rightu and by the user. */
+let saidAt = 0;
+let heardAt = 0;
+let problemAt = 0;
+/** The session under the mouse, "more", or null. */
+let pointed: string | null = null;
+/** The mouse is over any part of Rightu. */
+let near = false;
 let micProblem = "";
 let showSettings = false;
 
-const STATUS: Record<View["threads"][number]["status"], string> = { running: "working", waiting: "waiting", finished: "done", failed: "failed", stopped: "stopped", idle: "" };
+const STATUS: Record<Session["status"], string> = { running: "working", waiting: "waiting for you", finished: "done", failed: "failed", stopped: "stopped", idle: "quiet" };
+
+const speaker = new Speaker();
+const said = new Prompter("said");
+const heard = new Prompter("heard");
+for (const [name, prompter] of [["said", said], ["heard", heard]] as const) {
+  const line = make("div", `line ${name}`);
+  line.append(prompter.element);
+  $("talk").append(line);
+}
+const stack = new Stack($("stack"), {
+  press: () => app.send("press"),
+  release: () => app.send("release"),
+  focus: (key) => app.send("focus", key),
+  dragStart: () => app.send("dragStart"),
+  drag: (dx, dy) => app.send("drag", dx, dy),
+});
 
 // --- Drawing ---
 
@@ -38,9 +65,16 @@ function make<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", tex
 }
 
 function button(text: string, className: string, click: () => void): HTMLButtonElement {
-  const element = make("button", `button ${className}`, text);
+  const element = make("button", `button solid ${className}`, text);
   element.type = "button";
   element.onclick = click;
+  return element;
+}
+
+/** A message, on the left from Rightu and on the right from the user, like in a texting app. */
+function bubble(side: "it" | "me", ...parts: Node[]): HTMLElement {
+  const element = make("div", `bubble solid ${side}`);
+  element.append(...parts);
   return element;
 }
 
@@ -48,7 +82,7 @@ const drawn = new Map<string, string>();
 
 /** Redraws a section only when what it shows has changed. A redraw during a click would lose the click. */
 function fill(id: string, content: unknown, build: () => Node[]): void {
-  const now = JSON.stringify(content ?? null);
+  const now = JSON.stringify(content || null);
   if (drawn.get(id) === now) return;
   drawn.set(id, now);
   const parts = content ? build() : [];
@@ -58,46 +92,104 @@ function fill(id: string, content: unknown, build: () => Node[]): void {
 }
 
 function draw(): void {
-  const busy = view && view.state !== "idle";
-  if (busy || view?.problem) lastBusy = Date.now();
-  const lively = busy || open || Date.now() - lastBusy < LINGER_MS;
   const asking = view?.card ?? null;
-  card.dataset.look = view?.state === "idle" && asking ? "needs" : (view?.state ?? "idle");
-  $("state").textContent = headline();
+  const focused = view?.threads.find((thread) => thread.focused)?.key ?? null;
+  const front = (view?.state === "idle" && asking?.thread.key) || focused;
+  const standing = arrange(view?.threads ?? [], front, Date.now());
+  const who: Who = standing.front?.from ?? "rightu";
+  stack.show(standing, who, mood());
 
-  fill("settings", showSettings && setup, () => drawSettings(setup!));
-  const needsSetup = setup && !showSettings && (!setup.key || setup.t3 !== "connected") && (!setup.key || open || !view?.connections.length);
-  fill("setup", needsSetup && { key: setup!.key, t3: setup!.t3, problem: setup!.keyProblem, pastes }, () => drawSetup(setup!));
+  const { text, always } = headline();
+  $("state").textContent = text;
+  $("gear").classList.toggle("on", near || showSettings);
+
+  const about = showSettings || pointed === null ? null : aboutOf(pointed, standing);
+  fill("about", about, () => about!.map(drawAbout));
+  fill("mic", setup?.key && setup.mic === "blocked", () => [
+    bubble("it", make("p", "", "Rightu can't hear you. Turn it on under Microphone in System Settings.")),
+    button("Open System Settings", "choice", () => app.send("micSettings")),
+  ]);
+  const needsSetup = setup && !showSettings && (!setup.key || setup.t3 !== "connected") && (!setup.key || near || !view?.connections.length);
+  fill("setup", needsSetup && { key: setup!.key, t3: setup!.t3, problem: setup!.keyProblem, t3Problem: setup!.t3Problem, pastes }, () => drawSetup(setup!));
   fill("ask", asking && { asking, picked: [...picked] }, () => drawAsk(asking!));
+  fill("settings", showSettings && setup, () => drawSettings(setup!));
 
-  const heard = lively && view?.heard;
-  const said = lively && view?.said;
-  const problem = micProblem || view?.problem;
-  fill("talk", (heard || said || problem) && { heard, said, problem }, () => {
-    const parts: Node[] = [];
-    if (heard) parts.push(make("div", "label", "You"), make("p", "", heard));
-    if (said) parts.push(make("div", "label", "Rightu"), make("p", "said", said));
-    if (problem) parts.push(make("p", "problem", problem));
-    return parts;
-  });
-  $("talk").scrollTop = $("talk").scrollHeight; // the newest words are at the bottom
-
-  const shown = lively || asking ? (view?.threads ?? []).slice(0, open ? 8 : 4) : [];
-  fill("threads", shown.length > 0 && shown, () => shown.map(drawThread));
-  requestAnimationFrame(() => app.send("height", Math.ceil(card.getBoundingClientRect().height) + 12));
+  const problem = micProblem || (view?.problem && (near || Date.now() - problemAt < SAID_MS) ? view.problem : "");
+  $("problem").hidden = !problem;
+  if ($("problem").textContent !== problem) $("problem").textContent = problem;
+  talk();
+  // The words, or the bubble about a session, already say what is going on.
+  const quiet = !about && !$("talk").classList.contains("words");
+  $("state").classList.toggle("on", Boolean(text) && (always || (near && quiet)));
 }
 
-function headline(): string {
-  if (!setup?.key) return "needs a key";
-  if (!view) return "";
-  if (view.state === "listening") return "listening";
-  if (view.state === "thinking") return "one second";
-  if (view.state === "speaking") return "talking";
-  if (view.card) return "needs you";
-  if (view.muted) return "muted";
-  if (view.connections.length && !view.connections.some(({ up }) => up)) return `waiting for ${view.connections[0]!.label}`;
-  const working = view.threads.filter((thread) => thread.status === "running").length;
-  return working ? `${working} working` : (setup.hint ?? "");
+/** The words, as they are spoken. While there is sound this runs on every frame. */
+function talk(): void {
+  const now = Date.now();
+  const speaking = view?.state === "speaking" || speaker.playing;
+  if (speaking) saidAt = now;
+  const showSaid = Boolean(view?.said) && (now - saidAt < SAID_MS || said.element.matches(":hover"));
+  const showHeard = Boolean(view?.heard) && (now - heardAt < HEARD_MS || view?.state === "thinking" || heard.element.matches(":hover"));
+  if (showSaid) said.show(view!.said, view!.muted ? null : charsSaid(view!.said, speaker.lines));
+  else said.hide();
+  if (showHeard) heard.show(view!.heard, null);
+  else heard.hide();
+  // Both at once: Rightu moves to the left, and the user's words come in on the right below it.
+  $("talk").classList.toggle("both", showSaid && showHeard);
+  $("talk").classList.toggle("words", showSaid || showHeard);
+  stack.level = speaker.playing ? speaker.level : view?.hearing ? mic.level : 0;
+}
+
+let frame = 0;
+function follow(): void {
+  frame = 0;
+  if (!speaker.playing && !view?.hearing) return talk();
+  talk();
+  frame = requestAnimationFrame(follow);
+}
+const followNow = () => void (frame ||= requestAnimationFrame(follow));
+
+function mood(): Mood {
+  if (!setup) return "ready";
+  if (!setup.key) return "needs";
+  if (setup.mic === "blocked" || setup.micOff) return "asleep";
+  // Its own voice reaches the microphone too. Only words show that somebody else is talking.
+  if (view?.hearing && (view.state !== "speaking" || Date.now() - heardAt < 1500)) return "listening";
+  if (view?.state === "thinking") return "thinking";
+  if (view?.state === "speaking") return "speaking";
+  return view?.card ? "needs" : "ready";
+}
+
+/** The short status under the avatar. What the user has to know stays, and the rest shows near the mouse. */
+function headline(): { text: string; always: boolean } {
+  const tell = (text: string, always = false) => ({ text, always });
+  if (!setup) return tell("");
+  if (!setup.key) return tell("needs a key", true);
+  if (setup.mic !== "allowed") return tell(setup.hint, true);
+  if (view?.state === "listening" || view?.hearing) return tell("listening");
+  if (view?.state === "thinking") return tell("one second");
+  if (view?.state === "speaking") return tell("talking");
+  if (view?.card) return tell("needs you");
+  if (setup.micOff) return tell("microphone off", true);
+  if (view?.muted) return tell("voice off", true);
+  if (view?.connections.length && !view.connections.some(({ up }) => up)) return tell(`waiting for ${view.connections[0]!.label}`, true);
+  const working = view?.threads.filter((thread) => thread.status === "running").length;
+  if (working) return tell(`${working} working`);
+  return tell(setup.listening === "always" ? "ready, just talk" : setup.hint);
+}
+
+/** What the bubble under the mouse stands for. */
+function aboutOf(key: string, { front, behind, more }: Arranged): Session[] | null {
+  if (key === "more") return more.slice(0, 5).map((one) => ({ ...one, content: "" }));
+  const session = key === SELF ? null : [front, ...behind].find((one) => one?.key === key);
+  // While it asks something, that is already on screen.
+  return session && session.key !== view?.card?.thread.key ? [session] : null;
+}
+
+function drawAbout(session: Session): Node {
+  const top = make("div", "who");
+  top.append(make("span", `dot ${session.from}`), make("span", "", `${session.app} · ${session.project}`), make("span", `status ${session.status}`, STATUS[session.status]));
+  return bubble("it", top, make("p", "title", session.title), ...(session.content ? [make("p", "content", session.content)] : []));
 }
 
 function drawAsk({ thread, pending, question }: Card): Node[] {
@@ -105,53 +197,42 @@ function drawAsk({ thread, pending, question }: Card): Node[] {
   if (cardId !== id) (cardId = id), (cardSince = Date.now()), (picked = new Set());
   /** A click meant for the request that was here a moment ago must not count for this one. */
   const settled = (act: () => void) => () => void (Date.now() - cardSince > SETTLE_MS && act());
-  const parts: Node[] = [make("div", "label", `${thread.app}, ${thread.title}`)];
+  const label = make("div", "label", `${thread.app}, ${thread.title}`);
+  const choices = make("div", "choices");
   if (pending.kind === "approval") {
-    parts.push(make("p", "", `${pending.title}?`));
-    if (pending.detail) parts.push(make("code", "", pending.detail));
-    const row = make("div", "buttons");
-    row.append(
-      button("Yes", "yes", settled(() => app.send("approve", thread.key, pending.id, true))),
-      ...(pending.always ? [button(pending.always.scope === "thread" ? "For this thread" : "Always", "yes", settled(() => app.send("approve", thread.key, pending.id, true, true)))] : []),
-      button("No", "no", settled(() => app.send("approve", thread.key, pending.id, false))),
-      ...(pending.always ? [] : [make("span", "label", "or just say it")]),
+    const { always } = pending;
+    const answer = (allow: boolean, forever?: boolean) => settled(() => (forever ? app.send("approve", thread.key, pending.id, allow, true) : app.send("approve", thread.key, pending.id, allow)));
+    choices.append(
+      button("Yes", "choice yes", answer(true)),
+      ...(always ? [button(always.scope === "thread" ? "For this thread" : "Always", "choice", answer(true, true))] : []),
+      button("No", "choice no", answer(false)),
     );
-    parts.push(row);
-    if (pending.always?.covers.length) parts.push(make("span", "label", `Always allows ${pending.always.covers.join(", ")} in this project.`));
-  } else if (question) {
-    parts.push(make("p", "", question.text));
-    question.options.forEach((option, i) => {
-      const row = make("button", "option");
-      row.type = "button";
-      row.role = question.multiple ? "checkbox" : "radio";
-      row.ariaChecked = String(picked.has(option.label));
-      row.title = option.description ?? "";
-      row.append(make("span", "box"), make("span", "", `${i + 1} ${option.label}`));
-      row.onclick = settled(() => {
-        if (!question.multiple) return app.send("pick", thread.key, pending.id, [option.label]);
-        if (!picked.delete(option.label)) picked.add(option.label);
-        draw();
-      });
-      parts.push(row);
-    });
-    if (question.multiple && picked.size) parts.push(button("Send", "yes", () => app.send("pick", thread.key, pending.id, [...picked])));
+    const covers = always?.covers.length ? [make("div", "label", `Always allows ${always.covers.join(", ")} in this project.`)] : [];
+    const pair = make("div", "pair");
+    pair.append(bubble("it", label, make("p", "", `${pending.title}?`), ...(pending.detail ? [make("code", "", pending.detail)] : []), ...covers), choices);
+    return [pair];
   }
-  return parts;
+  if (!question) return [];
+  question.options.forEach((option, i) => {
+    const row = button("", "choice option", settled(() => {
+      if (!question.multiple) return app.send("pick", thread.key, pending.id, [option.label]);
+      if (!picked.delete(option.label)) picked.add(option.label);
+      draw();
+    }));
+    row.role = question.multiple ? "checkbox" : "radio";
+    row.ariaChecked = String(picked.has(option.label));
+    row.append(make("span", "number", String(i + 1)), make("span", "name", option.label));
+    if (option.description) row.append(make("span", "more-about", option.description));
+    choices.append(row);
+  });
+  if (question.multiple && picked.size) choices.append(button("Send", "choice send", () => app.send("pick", thread.key, pending.id, [...picked])));
+  return [bubble("it", label, make("p", "", question.text)), choices];
 }
 
-function drawThread(thread: View["threads"][number]): Node {
-  const row = make("button", `thread${thread.focused ? " focused" : ""}`);
-  row.type = "button";
-  row.title = `${thread.title} in ${thread.project}`;
-  row.append(make("span", "", thread.title), make("span", "app", thread.app), make("span", `status ${thread.status}`, STATUS[thread.status]));
-  row.onclick = () => app.send("focus", thread.key);
-  return row;
-}
-
-function row(name: string, control: HTMLElement, hint = ""): HTMLElement {
+function row(name: string, control: HTMLElement, hint = "", problem = ""): HTMLElement {
   const line = make("label", "row");
   line.append(make("span", "", name), control);
-  if (hint) line.append(make("span", "hint", hint));
+  if (problem || hint) line.append(make("span", problem ? "hint problem" : "hint", problem || hint));
   return line;
 }
 
@@ -163,12 +244,13 @@ function toggle(on: boolean, change: (on: boolean) => void): HTMLInputElement {
   return box;
 }
 
-function appRow(name: string, state: Setup["t3"], connect: () => void): HTMLElement {
+function appRow(name: string, state: Setup["t3"], connect: () => void, problem = ""): HTMLElement {
   if (state === "connected") return row(name, make("span", "finished", "connected"));
   if (state === "waiting") return row(name, make("span", "label", "not running"));
   if (state === "not-installed") return row(name, make("span", "label", "not found"));
   const line = make("div", "row");
-  line.append(make("span", "", name), button("Connect", "yes", connect));
+  line.append(make("span", "", name), button("Connect", "small", connect));
+  if (problem) line.append(make("span", "hint problem", problem));
   return line;
 }
 
@@ -191,12 +273,12 @@ function drawSettings(now: Setup): Node[] {
   micKey.onchange = () => app.send("set", "micKey", micKey.value);
   return [
     row("Listen", listening, now.listening === "always" ? "Sound is sent to Sarvam only while someone is talking." : ""),
-    row("Talk key", key),
-    row("Microphone key", micKey, "Turns listening all the time on and off."),
+    row("Talk key", key, "", now.talkKeyProblem),
+    row("Microphone key", micKey, "Turns listening all the time on and off.", now.micKeyProblem),
     row("Voice", voice, "For Hindi and English."),
     row("Speak out loud", toggle(!now.muted, (on) => app.send("set", "muted", !on))),
     row("Keep a log on this computer", toggle(now.keepLog, (on) => app.send("set", "keepLog", on))),
-    appRow("T3 Code", now.t3, () => app.send("connectT3")),
+    appRow("T3 Code", now.t3, () => app.send("connectT3"), now.t3Problem),
     appRow("OpenCode", now.opencode, () => app.send("connectOpenCode", true)),
   ];
 }
@@ -207,53 +289,55 @@ let pastes = 0;
 
 function drawSetup(now: Setup): Node[] {
   if (!now.key) {
-    const input = make("input");
+    const input = make("input", "solid");
     input.type = "password";
     input.placeholder = "Sarvam API key";
     input.ariaLabel = "Sarvam API key";
     input.value = typedKey;
     input.oninput = () => (typedKey = input.value);
     const save = () => input.value.trim() && app.send("saveKey", input.value);
-    input.onkeydown = (event) => event.key === "Enter" && save();
-    const row = make("div", "buttons");
+    // Must not return false: that cancels the key, and nothing can be typed or pasted.
+    input.onkeydown = (event) => {
+      if (event.key === "Enter") save();
+    };
+    const buttons = make("div", "buttons");
     // Works even when the window doesn't get the keyboard.
-    row.append(button("Paste", "", () => app.send("pasteKey")), button("Save", "yes", save));
+    buttons.append(button("Paste", "choice", () => app.send("pasteKey")), button("Save", "choice send", save));
     queueMicrotask(() => input.focus());
-    return [make("p", "", "Add your Sarvam API key to start."), input, ...(now.keyProblem ? [make("p", "no", now.keyProblem)] : []), row];
+    return [bubble("it", make("p", "", "Hi! Add your Sarvam API key to start."), ...(now.keyProblem ? [make("p", "problem", now.keyProblem)] : [])), input, buttons];
   }
-  if (now.t3 === "not-installed") return [make("p", "", "T3 Code was not found on this computer.")];
+  if (now.t3 === "not-installed") return [bubble("it", make("p", "", "T3 Code was not found on this computer."))];
   return [
-    make("p", "", "Connect to T3 Code to see your threads and send them messages."),
-    button("Connect T3 Code", "yes", () => app.send("connectT3")),
+    bubble("it", make("p", "", "Connect to T3 Code to see your threads and send them messages."), ...(now.t3Problem ? [make("p", "problem", now.t3Problem)] : [])),
+    button("Connect T3 Code", "choice send", () => app.send("connectT3")),
   ];
 }
 
 // --- Sound ---
 
-const speaker = new Speaker();
 const mic = new Mic(
-  (pcm) => {
-    card.style.setProperty("--level", mic.level.toFixed(2));
-    app.send("sound", pcm);
-  },
+  (pcm) => app.send("sound", pcm),
   () => app.send("soundEnd"),
+  (error) => micFailed(error),
 );
+
+/** Called without an error when the microphone is back. */
+function micFailed(error?: DOMException): void {
+  micProblem = !error ? "" : error.name === "NotAllowedError" ? "Rightu is not allowed to use the microphone." : "No microphone was found.";
+  draw();
+}
 
 app.on("mic", (on) => {
   if (!on) return void mic.stop();
   micProblem = "";
   mic.start().catch((error: DOMException) => {
-    micProblem = error.name === "NotAllowedError" ? "Rightu is not allowed to use the microphone." : "No microphone was found.";
     app.send("micProblem", error.message);
-    draw();
+    micFailed(error);
   });
 });
 app.on("openMic", (on) => {
   if (on) micProblem = "";
-  mic.stayOpen(on).catch((error: DOMException) => {
-    micProblem = error.name === "NotAllowedError" ? "Rightu is not allowed to use the microphone." : "No microphone was found.";
-    draw();
-  });
+  mic.stayOpen(on).catch(micFailed);
 });
 app.on("pasted", (text) => {
   typedKey = text.trim();
@@ -268,11 +352,23 @@ $("gear").onclick = () => {
   showSettings = !showSettings;
   draw();
 };
-app.on("audio", (pcm) => speaker.play(pcm));
+app.on("audio", (sound, line) => speaker.play(sound, line));
+speaker.onSpeech = (left, gap) => {
+  app.send("playing", left, gap);
+  followNow();
+};
+app.on("lineEnd", (id) => speaker.end(id));
 app.on("hush", () => speaker.hush());
-app.on("hold", (on) => speaker.hold(on));
+app.on("hold", (on) => {
+  speaker.hold(on);
+  if (!on) followNow();
+});
 app.on("view", (next) => {
+  if (next.heard !== view?.heard) heardAt = Date.now();
+  if (next.said !== view?.said) saidAt = Date.now();
+  if (next.problem && next.problem !== view?.problem) problemAt = Date.now();
   view = next;
+  if (next.hearing) followNow();
   draw();
 });
 app.on("setup", (next) => {
@@ -280,26 +376,32 @@ app.on("setup", (next) => {
   draw();
 });
 
-// --- Hands ---
+// --- The mouse ---
 
-mark.onpointerdown = (event) => {
-  if (event.button !== 0) return;
-  mark.setPointerCapture(event.pointerId);
-  app.send("press");
-};
-mark.onpointerup = () => app.send("release");
-mark.onpointercancel = () => app.send("release");
-mark.onkeydown = (event) => {
-  if ((event.key === " " || event.key === "Enter") && !event.repeat) app.send("press");
-};
-mark.onkeyup = (event) => {
-  if (event.key === " " || event.key === "Enter") app.send("release");
-};
-document.body.onmouseenter = () => ((open = true), draw());
-document.body.onmouseleave = () => ((open = false), draw());
+let solid = false;
+let at = "";
+let leaving: ReturnType<typeof setTimeout> | undefined;
+
+function point(target: Element | null): void {
+  const on = Boolean(target?.closest(".solid"));
+  if (on !== solid) app.send("solid", (solid = on));
+  const key = target?.closest<HTMLElement>("[data-key]")?.dataset.key ?? null;
+  clearTimeout(leaving);
+  if (on && (key !== pointed || !near)) (near = true), (pointed = key), draw();
+  else if (!on && near) leaving = setTimeout(() => ((near = false), (pointed = null), draw()), LEAVE_MS);
+}
+document.addEventListener("mousemove", (event) => {
+  // When the window itself moves, the mouse has not. Following that would make the bubbles flicker.
+  const now = `${event.screenX} ${event.screenY}`;
+  if (now === at) return;
+  at = now;
+  point(event.target as Element);
+});
+document.documentElement.addEventListener("mouseleave", () => point(null));
 document.oncontextmenu = (event) => {
   event.preventDefault();
   app.send("menu");
 };
-setInterval(() => view?.state === "idle" && draw(), 3000);
+new ResizeObserver(() => app.send("height", Math.ceil(stage.getBoundingClientRect().height))).observe(stage);
+setInterval(() => view?.state === "idle" && draw(), 1000);
 app.send("ready");

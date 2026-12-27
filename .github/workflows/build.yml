@@ -28,6 +28,14 @@ jobs:
       - run: node build.mjs && node test/app/key.mjs
         if: runner.os != 'Linux'
         timeout-minutes: 5
+      # What only a Mac does, with a pretend microphone.
+      - run: node test/app/mac.mjs
+        if: runner.os == 'macOS'
+        timeout-minutes: 5
+      # The bubbles, used with the mouse.
+      - run: node test/app/bubbles.mjs
+        if: runner.os == 'macOS'
+        timeout-minutes: 5
       - run: npm run pack
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"

@@ -171,7 +171,8 @@ class FakeVoice implements Speaking {
     this.speakers.push(speaker);
   }
 
-  async say(text: string, audio: (pcm: Buffer) => void, language?: string): Promise<void> {
+  async say(text: string, give: (sound: Uint8Array, seconds: number) => void, language?: string): Promise<void> {
+    const audio = (pcm: Buffer) => give(pcm, pcm.length / 48_000);
     this.sayCalls.push(text);
     this.languages.push(language);
     if (this.onSay) {
@@ -395,7 +396,7 @@ function setup(options?: { also?: FakeConnector; projects?: Project[]; style?: S
   const voice = new FakeVoice();
   const director = makeDirector();
   const connector = new FakeConnector(options?.projects ?? [makeProject("p1", "alpha")]);
-  const audioChunks: Buffer[] = [];
+  const audioChunks: Uint8Array[] = [];
   let hushEvents = 0;
 
   const rightu = new Rightu({
@@ -2093,4 +2094,66 @@ test("96. 'everything in this thread' never becomes 'always in this project'", a
   assert.deepEqual(project.calls(), [["a", "p1", true]]);
   const thread = await asksFor({ scope: "thread", covers: [] });
   assert.equal(await thread.say("allow everything it asks in this thread", "yes"), "Okay, allowed for the rest of this thread.");
+});
+
+test("the widget is told who works in a thread, what it last said, and that someone is talking", async () => {
+  const { rightu, ears, connector } = setup();
+  connector.emitThread({ ...makeThread({ id: "a", status: "finished", lastReply: "## Done\n\nI fixed `login.ts`.\n\n```ts\nsecret()\n```\n- See [the docs](https://x.y)" }), origin: "claude" });
+  connector.emitThread(makeThread({ id: "b", status: "failed", lastError: "Out of credits", lastReply: "Earlier reply" }));
+  const shown = (id: string) => rightu.view.threads.find((thread) => thread.key === `t3code:${id}`)!;
+  assert.deepEqual([shown("a").from, shown("a").content], ["claude", "Done I fixed login.ts. See the docs"]);
+  assert.deepEqual([shown("b").from, shown("b").content], ["t3", "Out of credits"]);
+  assert.equal(rightu.view.hearing, false);
+  rightu.speechStart();
+  assert.equal(rightu.view.hearing, true);
+  ears.nextText = "";
+  await rightu.speechEnd();
+  assert.equal(rightu.view.hearing, false);
+  rightu.close();
+});
+
+test("two of its own words, heard from the speakers, do not pause it", async () => {
+  const { rightu, voice, ears } = setup();
+  const held: boolean[] = [];
+  rightu.on("hold", (on) => held.push(on));
+  voice.onSay = async (_text, audio) => audio(Buffer.alloc(48_000 * 2));
+  rightu.useVoice("x");
+  await waitFor(() => rightu.view.state === "speaking", 1000, "speaking");
+  rightu.speechStart();
+  ears.partial!(rightu.view.said.split(" ").slice(0, 2).join(" "));
+  assert.deepEqual(held, []);
+  ears.partial!("open settings");
+  assert.deepEqual(held, [true]);
+  rightu.close();
+});
+
+test("it counts as speaking for as long as the widget still plays", async () => {
+  const { rightu, voice } = setup();
+  voice.onSay = async (_text, audio) => audio(Buffer.alloc(4800)); // 0.1 s
+  rightu.useVoice("x");
+  await waitFor(() => rightu.view.state === "speaking", 1000, "speaking");
+  rightu.playing(500, 0);
+  await sleep(300);
+  assert.equal(rightu.view.state, "speaking");
+  await waitIdle(rightu);
+  rightu.playing(5000, 0); // Too late to count.
+  assert.equal(rightu.view.state, "idle");
+  rightu.close();
+});
+
+test("every piece of sound comes with the sentence it belongs to", async () => {
+  const { rightu, voice, director } = setup();
+  const lines: { id: number; text: string }[] = [];
+  rightu.on("audio", (_pcm, line) => lines.push(line));
+  const ended: number[] = [];
+  rightu.on("lineEnd", (id) => ended.push(id));
+  voice.onSay = async (_text, audio) => (audio(SHORT_PCM), audio(SHORT_PCM));
+  director.onReply = async function* () { yield "Same."; yield "Same."; };
+  await rightu.say("what is going on?");
+  await waitIdle(rightu);
+  const reply = lines.filter((line) => line.text === "Same.");
+  assert.equal(reply.length, 4);
+  assert.equal(new Set(reply.map((line) => line.id)).size, 2);
+  for (const { id } of reply) assert.equal(ended.filter((one) => one === id).length, 1, "it is told when a sentence has all its sound");
+  rightu.close();
 });

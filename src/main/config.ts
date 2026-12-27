@@ -14,7 +14,7 @@ export interface Config {
   /** The Bulbul voice for Hindi and English. */
   voice: string;
   /** Press once to talk, press again to finish. Works on Mac, Windows and most Linux desktops. */
-  shortcut: string;
+  shortcut: string | null;
   /** Sway only: hold this key to talk, for example "Mod4+z". Set while Rightu runs, never saved in Sway's config. */
   holdKey: string | null;
   /** Turns listening all the time on and off. On Sway it is set like `holdKey`. */
