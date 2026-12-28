@@ -1,4 +1,6 @@
+import { LANGUAGES } from "../core/languages.ts";
 import type { Card, View } from "../core/rightu.ts";
+import { voiceGroups } from "../core/voices.ts";
 import type { Bridge, Setup } from "../main/bridge.ts";
 import type { Mood, Who } from "./avatar.ts";
 import { charsSaid, Prompter } from "./prompter.ts";
@@ -87,8 +89,12 @@ function fill(id: string, content: unknown, build: () => Node[]): void {
   drawn.set(id, now);
   const parts = content ? build() : [];
   const section = $(id);
+  // The settings always have the same controls, so the keyboard can stay on the one it was on.
+  const controls = () => [...section.querySelectorAll<HTMLElement>("button, select, input")];
+  const at = id === "settings" ? controls().indexOf(document.activeElement as HTMLElement) : -1;
   section.hidden = !parts.length;
   section.replaceChildren(...parts);
+  if (at >= 0) controls()[at]?.focus({ preventScroll: true });
 }
 
 function draw(): void {
@@ -112,7 +118,7 @@ function draw(): void {
   const needsSetup = setup && !showSettings && (!setup.key || setup.t3 !== "connected") && (!setup.key || near || !view?.connections.length);
   fill("setup", needsSetup && { key: setup!.key, t3: setup!.t3, problem: setup!.keyProblem, t3Problem: setup!.t3Problem, pastes }, () => drawSetup(setup!));
   fill("ask", asking && { asking, picked: [...picked] }, () => drawAsk(asking!));
-  fill("settings", showSettings && setup, () => drawSettings(setup!));
+  fill("settings", showSettings && setup && { setup, voiceOf }, () => drawSettings(setup!));
 
   const problem = micProblem || (view?.problem && (near || Date.now() - problemAt < SAID_MS) ? view.problem : "");
   $("problem").hidden = !problem;
@@ -254,15 +260,45 @@ function appRow(name: string, state: Setup["t3"], connect: () => void, problem =
   return line;
 }
 
+/** The language whose voice is shown in the settings. */
+let voiceOf = "hi-IN";
+
+/** A list of voices, with buttons to go through them one by one. Each one says something when it is chosen. */
+function voiceRow(chosen: string): HTMLElement {
+  const list = make("select", "voices");
+  list.ariaLabel = "Voice";
+  for (const { title, voices } of voiceGroups(voiceOf)) {
+    const group = make("optgroup");
+    group.label = title;
+    const options = voices.map(({ speaker, name, style }) => new Option(`${name}, ${style}`, speaker));
+    if (title) group.append(...options), list.append(group);
+    else list.append(...options);
+  }
+  list.value = chosen;
+  const choose = () => app.send("set", "voice", list.value);
+  list.onchange = choose;
+  const step = (by: number, label: string, sign: string) => {
+    const go = button(sign, "step", () => {
+      list.selectedIndex = (list.selectedIndex + by + list.length) % list.length;
+      choose();
+    });
+    go.ariaLabel = go.title = label;
+    return go;
+  };
+  const line = make("div", "row voice");
+  line.append(step(-1, "Voice before", "‹"), list, step(1, "Next voice", "›"));
+  return line;
+}
+
 function drawSettings(now: Setup): Node[] {
   const listening = make("select");
   listening.append(new Option("all the time", "always"), new Option("with a key", "key"));
   listening.value = now.listening;
   listening.onchange = () => app.send("set", "listening", listening.value);
-  const voice = make("select");
-  voice.append(...now.voices.map(({ speaker, name }) => new Option(name, speaker)));
-  voice.value = now.voice;
-  voice.onchange = () => app.send("set", "voice", voice.value);
+  const language = make("select");
+  language.append(new Option("Hindi, English", "hi-IN"), ...LANGUAGES.filter(({ code }) => code !== "hi-IN" && code !== "en-IN").map(({ code, name }) => new Option(name, code)));
+  language.value = voiceOf;
+  language.onchange = () => ((voiceOf = language.value), draw());
   const key = make("input");
   key.value = now.talkKey;
   key.placeholder = "none";
@@ -275,7 +311,8 @@ function drawSettings(now: Setup): Node[] {
     row("Listen", listening, now.listening === "always" ? "Sound is sent to Sarvam only while someone is talking." : ""),
     row("Talk key", key, "", now.talkKeyProblem),
     row("Microphone key", micKey, "Turns listening all the time on and off.", now.micKeyProblem),
-    row("Voice", voice, "For Hindi and English."),
+    row("Voice for", language),
+    voiceRow(now.voices[voiceOf]!),
     row("Speak out loud", toggle(!now.muted, (on) => app.send("set", "muted", !on))),
     row("Keep a log on this computer", toggle(now.keepLog, (on) => app.send("set", "keepLog", on))),
     appRow("T3 Code", now.t3, () => app.send("connectT3"), now.t3Problem),

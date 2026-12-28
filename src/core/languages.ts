@@ -76,7 +76,7 @@ export interface Language {
   /** The code for listening and speaking. Listening in one of these also understands English. */
   code: string;
   name: string;
-  /** A Bulbul v4 Flash voice that suits it. */
+  /** A Bulbul v4 Flash voice that suits it. Used until the user chooses another one. */
   voice: string;
   /** Shows the writing model how to mix it with English. */
   example: string;
@@ -436,16 +436,6 @@ export const LANGUAGES: Language[] = [
     example: "The login page is done and all the tests pass.",
     lines: ENGLISH,
   },
-];
-
-/** Voices to choose from. They speak Hindi, English and a mix. The other languages have one voice each. */
-export const VOICES: { speaker: string; name: string }[] = [
-  { speaker: "simran_enhi_companion", name: "Simran" },
-  { speaker: "ishita_enhi_companion", name: "Ishita" },
-  { speaker: "sanchita_enhi_companion", name: "Sanchita" },
-  { speaker: "shalini_enhi_companion", name: "Shalini" },
-  { speaker: "shubh_enhi_companion", name: "Shubh" },
-  { speaker: "sunny_enhi_customer", name: "Sunny" },
 ];
 
 export function languageFor(code: string): Language {

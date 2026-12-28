@@ -13,9 +13,8 @@ export interface Setup {
   micOff: boolean;
   muted: boolean;
   keepLog: boolean;
-  /** The voice in use, and the ones to choose from. */
-  voice: string;
-  voices: { speaker: string; name: string }[];
+  /** The voice in use for each language. */
+  voices: Record<string, string>;
   /** The key to hold on Sway, and the shortcut elsewhere. */
   talkKey: string;
   /** Turns the open microphone on and off. */

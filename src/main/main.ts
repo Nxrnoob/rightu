@@ -9,7 +9,8 @@ import { controlPath, serveControl } from "../core/control.ts";
 import { Director } from "../core/director.ts";
 import { pickTerms, projectTerms } from "../core/keyterms.ts";
 import { Hearing } from "../core/hearing.ts";
-import { languageFor, VOICES } from "../core/languages.ts";
+import { LANGUAGES, languageFor } from "../core/languages.ts";
+import { languagesOf } from "../core/voices.ts";
 import { OpenMic } from "../core/openmic.ts";
 import { Rightu } from "../core/rightu.ts";
 import { problem, SarvamApi } from "../core/sarvam/api.ts";
@@ -166,6 +167,11 @@ function updateMic(): void {
 
 // --- Starting up ---
 
+/** The voice for each language. One that Sarvam doesn't have is left out. */
+function speakers(): Record<string, string> {
+  return Object.fromEntries(LANGUAGES.map(({ code, voice }) => [code, [config.voice, config.voices?.[code]].find((one) => one && languagesOf(one).includes(code)) ?? voice]));
+}
+
 function setup(): Setup {
   const up = (agent: "t3code" | "opencode") => rightu?.view.connections.find((connection) => connection.agent === agent)?.up;
   const t3Installed = existsSync(config.t3code.home) || t3Command(config.t3code.home) !== "t3";
@@ -178,8 +184,7 @@ function setup(): Setup {
     micOff,
     muted: config.muted,
     keepLog: config.keepLog,
-    voice: config.voice,
-    voices: VOICES,
+    voices: speakers(),
     talkKey: shown(process.env.SWAYSOCK ? config.holdKey : config.shortcut),
     micKey: shown(config.micKey),
     talkKeyProblem: typedWrong.talkKey ?? desktop?.problems.talk ?? "",
@@ -201,7 +206,7 @@ function begin(): void {
 
   const language = languageFor("hi-IN"); // Where it starts. It follows the user from there.
   const ears = new Hearing(key, language);
-  const voice = new Voice({ key, speaker: config.voice, language: language.code, pace: config.pace });
+  const voice = new Voice({ key, speaker: speakers()[language.code]!, language: language.code, pace: config.pace });
   const connectors: Connector[] = [];
   const token = t3Token();
   if (config.t3code.enabled && token) {
@@ -212,7 +217,7 @@ function begin(): void {
   const made = new Rightu({
     ears,
     voice,
-    speaker: config.voice,
+    speakers: speakers(),
     director: new Director(new SarvamApi(key), language),
     language,
     muted: config.muted,
@@ -511,7 +516,12 @@ function cliCommand(): string {
 function change(name: FromWidget["set"][0], value: string | boolean): void {
   if (name === "listening" && (value === "always" || value === "key")) config.listening = value;
   else if (name === "muted") (config.muted = Boolean(value)), rightu?.mute(config.muted);
-  else if (name === "voice" && VOICES.some(({ speaker }) => speaker === value)) (config.voice = String(value)), rightu?.useVoice(config.voice);
+  else if (name === "voice" && typeof value === "string" && languagesOf(value).length) {
+    const [code = ""] = languagesOf(value);
+    if (languagesOf(value).includes("hi-IN")) config.voice = value;
+    else config.voices = { ...config.voices, [code]: value };
+    rightu?.useVoice(value);
+  }
   else if (name === "keepLog") config.keepLog = Boolean(value);
   else if (name === "micOff") micOff = Boolean(value);
   else if ((name === "talkKey" || name === "micKey") && typeof value === "string") {

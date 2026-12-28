@@ -22,6 +22,8 @@ interface Line {
   text: string;
   /** Decides how numbers are read: "2" is "two" in English and "do" in Hindi. */
   language: string;
+  /** Only this sentence is spoken by another voice. */
+  speaker: string | undefined;
   audio: (mp3: Uint8Array, seconds: number) => void;
   /** Sound passed on so far, in frames. */
   given: number;
@@ -61,9 +63,9 @@ export class Voice {
   }
 
   /** Speaks one sentence. `audio` gets whole MP3 frames as they are made. Sentences are spoken in order. */
-  say(text: string, audio: (mp3: Uint8Array, seconds: number) => void, language = this.#options.language): Promise<void> {
+  say(text: string, audio: (mp3: Uint8Array, seconds: number) => void, language = this.#options.language, speaker?: string): Promise<void> {
     return new Promise((resolve, reject) => {
-      this.#lines.push({ text, language, audio, given: 0, skip: 0, again: false, resolve, reject });
+      this.#lines.push({ text, language, speaker, audio, given: 0, skip: 0, again: false, resolve, reject });
       if (this.#lines.length === 1) void this.#next();
     });
   }
@@ -93,7 +95,7 @@ export class Voice {
     try {
       const ws = await this.#connect();
       if (this.#lines[0] !== line) return;
-      this.#configure(ws, line.language);
+      this.#configure(ws, line.language, line.speaker);
       this.#rest = new Uint8Array();
       ws.send(JSON.stringify({ type: "text", data: { text: line.text } }));
       ws.send('{"type":"flush"}');
@@ -177,8 +179,8 @@ export class Voice {
   }
 
   /** The voice and the language can change between two sentences on the same connection. */
-  #configure(ws: WebSocket, language: string): void {
-    const { speaker, pace } = this.#options;
+  #configure(ws: WebSocket, language: string, speaker = this.#options.speaker): void {
+    const { pace } = this.#options;
     const data = { language_code: language, speaker, output_audio_codec: "mp3", output_audio_bitrate: "64k", speech_sample_rate: String(VOICE_RATE), min_buffer_size: 30, ...(pace && { pace }) };
     const config = JSON.stringify({ type: "config", data });
     if (config === this.#set) return;

@@ -5,12 +5,12 @@ import { alike, candidates, HOME, mentions, type Announcement, type Decision, ty
 import { Emitter } from "../src/core/emitter.ts";
 import { alikeSound, type Words } from "../src/core/hearing.ts";
 import { join } from "../src/core/sarvam/ears.ts";
-import { ENGLISH, styleOf, type Style } from "../src/core/languages.ts";
+import { ENGLISH, languageFor, styleOf, type Language, type Style } from "../src/core/languages.ts";
 import { Rightu, type Listening, type Speaking } from "../src/core/rightu.ts";
 import type { ChatMessage } from "../src/core/sarvam/api.ts";
 import type { AgentName, Answers, Connector, ConnectorEvents, Message, Project, Thread } from "../src/core/types.ts";
 
-const PACE = { gap: 5, progressHold: 40, progressEvery: 100, answer: 5, retry: 5, rest: 60 };
+const PACE = { sample: 5, gap: 5, progressHold: 40, progressEvery: 100, answer: 5, retry: 5, rest: 60 };
 const SHORT_PCM = Buffer.alloc(480); // 10 ms of 24 kHz mono 16-bit PCM
 
 interface Deferred<T> {
@@ -110,6 +110,7 @@ class FakeEars implements Listening {
   cancelCalls = 0;
   audioChunks = 0;
   terms: string[] = [];
+  nextLanguage: Language | undefined;
   nextText = "hello";
   partial: ((text: string) => void) | null = null;
   #current: Deferred<Words> | null = null;
@@ -145,7 +146,7 @@ class FakeEars implements Listening {
     }
     const current = this.#current;
     this.#current = null;
-    current?.resolve({ text: this.nextText, shown: this.nextText });
+    current?.resolve({ text: this.nextText, shown: this.nextText, ...(this.nextLanguage && { language: this.nextLanguage }) });
   }
 
   cancel(): void {
@@ -164,6 +165,8 @@ class FakeVoice implements Speaking {
   sayCalls: string[] = [];
   languages: (string | undefined)[] = [];
   speakers: string[] = [];
+  /** The voice asked for with each sentence, when it was not the usual one. */
+  only: (string | undefined)[] = [];
   hushCalls = 0;
   onSay: ((text: string, audio: (pcm: Buffer) => void) => Promise<void>) | null = null;
 
@@ -171,10 +174,11 @@ class FakeVoice implements Speaking {
     this.speakers.push(speaker);
   }
 
-  async say(text: string, give: (sound: Uint8Array, seconds: number) => void, language?: string): Promise<void> {
+  async say(text: string, give: (sound: Uint8Array, seconds: number) => void, language?: string, speaker?: string): Promise<void> {
     const audio = (pcm: Buffer) => give(pcm, pcm.length / 48_000);
     this.sayCalls.push(text);
     this.languages.push(language);
+    this.only.push(speaker);
     if (this.onSay) {
       await this.onSay(text, audio);
       return;
@@ -294,6 +298,7 @@ function makeDirector(): DirectorMethods & {
   titleCalls: string[];
   announceCalls: Announcement[];
   replyCalls: string[];
+  toldBefore: string;
   answerCalls: string[];
   knowsAnswer: boolean;
   parts: string[] | null;
@@ -315,6 +320,8 @@ function makeDirector(): DirectorMethods & {
     titleCalls: [] as string[],
     announceCalls: [] as Announcement[],
     replyCalls: [] as string[],
+    /** What was said before, as the model that answers was told. */
+    toldBefore: "",
     answerCalls: [] as string[],
     activeAnnouncements: 0,
     maxConcurrentAnnouncements: 0,
@@ -379,8 +386,9 @@ function makeDirector(): DirectorMethods & {
       director.answerCalls.push(text);
       yield "Here is what it said.";
     },
-    async *reply(text: string, _threads: Thread[], _focus: Thread | null, _history: ChatMessage[], _style: Style, _signal?: AbortSignal): AsyncGenerator<string> {
+    async *reply(text: string, _threads: Thread[], _focus: Thread | null, history: ChatMessage[], _style: Style, _signal?: AbortSignal): AsyncGenerator<string> {
       director.replyCalls.push(text);
+      director.toldBefore = JSON.stringify(history);
       if (director.onReply) {
         yield* director.onReply(text);
         return;
@@ -1741,9 +1749,62 @@ test("68. every sentence is spoken in its own language, so numbers are too", asy
 test("69. a new voice is used at once and can be heard", async () => {
   const { voice, rightu } = setup();
   rightu.useVoice("shubh_enhi_companion");
+  await waitFor(() => voice.sayCalls.length > 0, 1000, "the voice");
   await waitIdle(rightu);
   assert.deepEqual(voice.speakers, ["shubh_enhi_companion"]);
   assert.deepEqual(voice.sayCalls, ["This is how I sound now."]);
+});
+
+test("69b. going through voices does not wait for the one before, but news is not cut off", async () => {
+  const { voice, rightu } = setup();
+  voice.onSay = async (_text, audio) => audio(Buffer.alloc(48_000 * 5));
+  rightu.useVoice("shubh_enhi_companion");
+  await sleep(20);
+  assert.equal(rightu.view.state, "speaking");
+  rightu.useVoice("aparna_en_edtech");
+  await sleep(20);
+  assert.equal(voice.hushCalls, 1);
+  assert.deepEqual(voice.only, ["shubh_enhi_companion", "aparna_en_edtech"]);
+  await rightu.say("status");
+  const before = [voice.sayCalls.length, voice.hushCalls];
+  assert.equal(rightu.view.state, "speaking");
+  rightu.useVoice("sunny_en_social");
+  await sleep(20);
+  assert.deepEqual([voice.sayCalls.length, voice.hushCalls], before, "an answer was cut off by a voice");
+});
+
+test("69c. a voice for another language is heard in that language, and used when it is spoken", async () => {
+  const { voice, director, rightu, ears } = setup();
+  rightu.useVoice("vijay_ta_narration");
+  await waitFor(() => voice.sayCalls.length > 0, 1000, "the voice");
+  await waitIdle(rightu);
+  assert.deepEqual([voice.sayCalls.at(-1), voice.languages.at(-1), voice.only.at(-1)], ["இப்போ என் voice இப்படி இருக்கும்.", "ta-IN", "vijay_ta_narration"]);
+  assert.notEqual(voice.speakers.at(-1), "vijay_ta_narration", "Hindi and English keep their own voice");
+  director.nextDecision(makeDecision({ kind: "stop", addressed: 0.95 }));
+  ears.nextLanguage = languageFor("ta-IN");
+  await aloud(rightu, ears, "அதை நிறுத்து");
+  assert.equal(voice.speakers.at(-1), "vijay_ta_narration");
+  rightu.useVoice("no_such_voice");
+  assert.equal(voice.speakers.at(-1), "vijay_ta_narration");
+});
+
+test("69d. trying voices does not become part of the conversation, and rushing past them asks for one only", async () => {
+  const { voice, director, rightu } = setup();
+  await rightu.say("what is going on?");
+  await waitIdle(rightu);
+  voice.sayCalls = [], voice.languages = [], voice.only = [];
+  for (const speaker of ["shubh_en_ads", "sunny_en_social", "anand_hi_news"]) rightu.useVoice(speaker);
+  await waitFor(() => voice.sayCalls.length > 0, 1000, "the voice");
+  await waitIdle(rightu);
+  assert.deepEqual([voice.sayCalls, voice.languages, voice.only], [["अब मेरी आवाज़ ऐसी है।"], ["hi-IN"], ["anand_hi_news"]]);
+  rightu.useVoice("shubh_en_ads");
+  await waitFor(() => voice.sayCalls.length > 1, 1000, "the voice");
+  await waitIdle(rightu);
+  assert.deepEqual([voice.sayCalls[1], voice.languages[1]], ["This is how I sound now.", "en-IN"]);
+  await rightu.say("what is going on?");
+  assert.ok(director.toldBefore.includes("Here is the status."), "the last answer was forgotten");
+  assert.ok(!director.toldBefore.includes("This is how I sound"), "a sample was remembered");
+  assert.equal(director.understandCalls.at(-1)!.lastSpoken, "Here is the status.");
 });
 
 test("70. only names that sound like something said are offered to the writer", () => {
@@ -2117,7 +2178,7 @@ test("two of its own words, heard from the speakers, do not pause it", async () 
   const held: boolean[] = [];
   rightu.on("hold", (on) => held.push(on));
   voice.onSay = async (_text, audio) => audio(Buffer.alloc(48_000 * 2));
-  rightu.useVoice("x");
+  rightu.useVoice("shubh_enhi_companion");
   await waitFor(() => rightu.view.state === "speaking", 1000, "speaking");
   rightu.speechStart();
   ears.partial!(rightu.view.said.split(" ").slice(0, 2).join(" "));
@@ -2130,7 +2191,7 @@ test("two of its own words, heard from the speakers, do not pause it", async () 
 test("it counts as speaking for as long as the widget still plays", async () => {
   const { rightu, voice } = setup();
   voice.onSay = async (_text, audio) => audio(Buffer.alloc(4800)); // 0.1 s
-  rightu.useVoice("x");
+  rightu.useVoice("shubh_enhi_companion");
   await waitFor(() => rightu.view.state === "speaking", 1000, "speaking");
   rightu.playing(500, 0);
   await sleep(300);

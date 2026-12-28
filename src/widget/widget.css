@@ -103,6 +103,9 @@ code { display: block; max-height: 110px; overflow: auto; padding: 7px 9px; bord
 .row input[type="checkbox"]::before { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--white); transition: translate 0.15s; }
 .row input[type="checkbox"]:checked { background: var(--blue); }
 .row input[type="checkbox"]:checked::before { translate: 16px 0; }
+.voice { grid-template-columns: auto 1fr auto; gap: 6px; }
+.voice select { width: 100%; }
+.step { width: 30px; padding: 3px 0; border-radius: 10px; background: var(--raised); }
 .small { padding: 4px 14px; border-radius: 13px; background: var(--blue); }
 
 @keyframes arrive { from { opacity: 0; scale: 0.86; } }

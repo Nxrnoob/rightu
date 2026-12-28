@@ -9,6 +9,7 @@ import { findFolder } from "./folders.ts";
 import { addsMore, asksChoices, bringsBack, cantUndo, saysAllow, saysNo, spokenList, dangles, folderNamed, lets, meansHere, NAME, onlyAnEffort, opensThread, sameAgain, saysLevel, saysAlways, saysNew, saysYes, threadNamed, withoutName, namesBrand, sameThread, listed } from "./words.ts";
 import { Emitter } from "./emitter.ts";
 import type { Words } from "./hearing.ts";
+import { languagesOf } from "./voices.ts";
 import { ENGLISH, languageFor, styleOf, type Language, type MorePhrase, type Phrase, type Style } from "./languages.ts";
 import { romanize } from "./romanize.ts";
 import { SarvamError, type ChatMessage } from "./sarvam/api.ts";
@@ -75,7 +76,7 @@ export interface Listening {
   setTerms(terms: string[]): void;
 }
 export interface Speaking {
-  say(text: string, audio: (mp3: Uint8Array, seconds: number) => void, language?: string): Promise<void>;
+  say(text: string, audio: (mp3: Uint8Array, seconds: number) => void, language?: string, speaker?: string): Promise<void>;
   hush(): void;
   speakAs?(speaker: string, language: string): void;
 }
@@ -83,8 +84,8 @@ export interface Speaking {
 export interface RightuOptions {
   ears: Listening;
   voice: Speaking;
-  /** The voice the user chose for Hindi and English. */
-  speaker?: string;
+  /** The voices the user chose, by language. */
+  speakers?: Record<string, string>;
   director: Director;
   connectors: Connector[];
   /** Words to listen for in a project folder. */
@@ -108,6 +109,8 @@ export interface Pace {
   retry?: number;
   /** How long to wait for the rest of a sentence. */
   rest?: number;
+  /** How long a voice has to stay chosen before it is heard. */
+  sample?: number;
 }
 
 interface Asked {
@@ -235,6 +238,9 @@ export class Rightu extends Emitter<RightuEvents> {
   #lastProgress = 0;
 
   #speech: AbortController | null = null;
+  /** The last thing said was only to let the user hear a voice. */
+  #sampling = false;
+  #sampleTimer: NodeJS.Timeout | undefined;
   #playingUntil = 0;
   #turn: Turn | null = null;
   #terms: string[] = [];
@@ -279,7 +285,7 @@ export class Rightu extends Emitter<RightuEvents> {
     this.#muted = options.muted ?? false;
     this.#style = options.style ?? "english"; // until the user has said something
     this.#language = options.language ?? languageFor("hi-IN");
-    this.#pace = { gap: 500, progressHold: 4000, progressEvery: 30_000, answer: 12_000, retry: 2000, rest: REST_MS, ...options.pace };
+    this.#pace = { gap: 500, progressHold: 4000, progressEvery: 30_000, answer: 12_000, retry: 2000, rest: REST_MS, sample: 250, ...options.pace };
     for (const connector of options.connectors) this.#attach(connector);
   }
 
@@ -523,14 +529,29 @@ export class Rightu extends Emitter<RightuEvents> {
 
   /** Changes the voice, and lets the user hear it. */
   useVoice(speaker: string): void {
-    this.#o.speaker = speaker;
+    const codes = languagesOf(speaker);
+    if (!codes.length) return;
+    this.#o.speakers = { ...this.#o.speakers, ...Object.fromEntries(codes.map((code) => [code, speaker])) };
     this.#o.voice.speakAs?.(this.#speaker(), this.#language.code);
-    if (this.#state === "idle" && !this.#speaking()) this.#speak("newVoice").catch((error) => this.#fail(error));
+    // The next voice doesn't wait for the one before it to finish.
+    if (this.#sampling && this.#speaking()) this.#quiet();
+    // Going through them quickly, only the one that is stopped at is asked for.
+    clearTimeout(this.#sampleTimer);
+    this.#sampleTimer = setTimeout(() => this.#sample(speaker, codes[0]!), this.#pace.sample);
   }
 
-  /** The chosen voice speaks Hindi and English. The other languages have their own. */
+  /** Lets a voice be heard in the language it was made for, also when Rightu is speaking another one now. */
+  #sample(speaker: string, code: string): void {
+    if (this.#closed || this.#state !== "idle" || this.#speaking()) return;
+    const own = languageFor(code);
+    const english = speaker.includes("_en_") || (speaker.includes("_enhi_") && this.#style === "english");
+    const speech = this.#beginSpeech();
+    this.#sampling = true;
+    this.#speakAll([(english ? ENGLISH : own.lines).newVoice ?? ENGLISH.newVoice], speech, undefined, { language: english ? "en-IN" : own.code, speaker }).catch((error) => this.#fail(error));
+  }
+
   #speaker(): string {
-    return (["hi-IN", "en-IN"].includes(this.#language.code) && this.#o.speaker) || this.#language.voice;
+    return this.#o.speakers?.[this.#language.code] ?? this.#language.voice;
   }
 
   #follow(language: Language): void {
@@ -600,6 +621,7 @@ export class Rightu extends Emitter<RightuEvents> {
   close(): void {
     this.#closed = true;
     clearTimeout(this.#newsTimer);
+    clearTimeout(this.#sampleTimer);
     if (this.#half) clearTimeout(this.#half.timer);
     this.#news = [];
     this.#over = null;
@@ -664,7 +686,7 @@ export class Rightu extends Emitter<RightuEvents> {
       threads: this.#recent().map((thread) => this.#asSaid(thread)),
       projects: [{ id: homedir(), name: HOME, path: homedir() }, ...this.#projects().map(({ project }) => project).filter((project, i, all) => project.path !== homedir() && all.findIndex((other) => other.path === project.path) === i)],
       agents: APPS,
-      lastSpoken: this.#said || null,
+      lastSpoken: (this.#sampling ? this.#lastSaid() : this.#said) || null,
       ...(lastThread && { lastOrder: { text: this.#lastOrder!.text, thread: lastThread } }),
       ...(openMic && { openMic }),
     });
@@ -1680,11 +1702,12 @@ export class Rightu extends Emitter<RightuEvents> {
 
   #beginSpeech(): AbortController {
     this.#speech?.abort();
+    this.#sampling = false;
     this.#speech = new AbortController();
     return this.#speech;
   }
 
-  async #speakAll(sentences: Iterable<string> | AsyncIterable<string>, speech: AbortController, onHeard?: () => void): Promise<void> {
+  async #speakAll(sentences: Iterable<string> | AsyncIterable<string>, speech: AbortController, onHeard?: () => void, as?: { language: string; speaker: string }): Promise<void> {
     const lines: Promise<void>[] = [];
     let said = "";
     try {
@@ -1708,7 +1731,7 @@ export class Rightu extends Emitter<RightuEvents> {
           onHeard?.();
           onHeard = undefined;
         };
-        lines.push(this.#o.voice.say(sentence, play, this.#style === "english" ? "en-IN" : this.#language.code));
+        lines.push(this.#o.voice.say(sentence, play, as?.language ?? (this.#style === "english" ? "en-IN" : this.#language.code), as?.speaker));
         lines.at(-1)!.then(() => speech.signal.aborted || this.emit("lineEnd", line.id), () => {});
       }
       await Promise.all(lines);
@@ -1716,7 +1739,8 @@ export class Rightu extends Emitter<RightuEvents> {
       if (!speech.signal.aborted) throw error;
     } finally {
       if (said) {
-        this.#remember("assistant", said);
+        // A sample of a voice is not part of the conversation.
+        if (!as) this.#remember("assistant", said);
         this.#lines = [...this.#lines, said].slice(-60);
         this.#trace({ what: "said", text: said, cut: speech.signal.aborted });
       }

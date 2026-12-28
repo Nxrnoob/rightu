@@ -1,5 +1,14 @@
 # Changelog
 
+## 29 December 2026
+
+### Voices
+
+- All voices of Bulbul v4 Flash in the languages Rightu speaks: 191 for Hindi and English, 10 for Tamil, 14 for Telugu, 11 for Kannada, 3 for Bengali and 9 for Marathi. There were six.
+- Each language keeps its own voice. Hindi and English share one.
+- Two buttons in the settings go through the voices one by one. The one you stop at says a sentence in the language it was made for.
+- `test/live/voices.ts` lets every voice speak, listens back and saves the sound.
+
 ## 28 December 2026
 
 ### Models and providers

@@ -84,7 +84,7 @@ These sentences went through all of Rightu to both copies, one after the other:
 | Which model writes the best instructions? | 28 spoken requests | Gemma 4: 28. DeepSeek V4.1 Flash: 27. Sarvam 105B Conversations: 20. Gemma 4 is used |
 | | 14 spoken requests | Sarvam 105B: 8 |
 | Why are numbers read in Hindi? | One sentence with three language settings | The voice setting decides. Every sentence now has its own language |
-| Which voices work? | Six | All six |
+| Which voices work? | All 238 for the seven languages, those for Hindi and English with a line in each | All of them. 409 of 429 lines came back word for word. How they sound was not judged |
 | Can it be stopped from saying "full stop"? | Ten sentences with dots in them | It never said it. The cause is still unknown |
 
 ## Simulated developers

@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const home = mkdtempSync(join(tmpdir(), "rightu-bubbles-"));
-writeFileSync(join(home, "config.json"), JSON.stringify({ listening: "key", shortcut: null, micKey: null, keepLog: false, t3code: { enabled: false, home: join(home, "t3") }, opencode: { enabled: false } }));
+writeFileSync(join(home, "config.json"), JSON.stringify({ listening: "key", muted: true, shortcut: null, micKey: null, keepLog: false, t3code: { enabled: false, home: join(home, "t3") }, opencode: { enabled: false } }));
 writeFileSync(
   join(home, "hook.cjs"),
   `const electron = require("electron");
@@ -171,6 +171,30 @@ try {
     await play(0, 40, { ...line, id: 7 });
     await until("after it was hushed, it stays quiet", async () => (await sent("playing")).length === 4);
     await main('win().webContents.send("hush")');
+  });
+  await step("voices are chosen in the settings, one after the other, and for each language", async () => {
+    await view();
+    const click = async (selector) => (await mouse("mouseDown", await spot(selector)), await mouse("mouseUp", await spot(selector)));
+    const chosen = () => page("document.querySelector('.voices')?.value");
+    const saved = () => JSON.parse(readFileSync(join(home, "config.json"), "utf8"));
+    await mouse("mouseMove", await spot(".front"));
+    await click("#gear");
+    await until("there is no list of voices", async () => (await chosen()) === "simran_enhi_companion");
+    assert.equal(await page("document.querySelectorAll('.voices option').length"), 191);
+    const next = await page("(() => { const { options, selectedIndex } = document.querySelector('.voices'); return options[(selectedIndex + 1) % options.length].value; })()");
+    await click('[aria-label="Next voice"]');
+    await until("the next voice was not chosen", async () => (await chosen()) === next && saved().voice === next);
+    assert.equal(await page("document.activeElement.ariaLabel"), "Next voice", "the keyboard lost its place");
+    await click('[aria-label="Voice before"]');
+    await until("it did not go back", async () => (await chosen()) === "simran_enhi_companion" && saved().voice === "simran_enhi_companion");
+    await page("(() => { const list = [...document.querySelectorAll('#settings select')].find((one) => [...one.options].some(({ value }) => value === 'ta-IN')); list.value = 'ta-IN'; list.dispatchEvent(new Event('change')); })()");
+    await until("the Tamil voices are not there", async () => (await chosen()) === "nila_ta_customer");
+    await click('[aria-label="Next voice"]');
+    await until("the Tamil voice was not saved", async () => saved().voices["ta-IN"] === "senthil_ta_documentary" && saved().voice === "simran_enhi_companion");
+    const { width, scroll } = await page("({ width: document.querySelector('#settings').clientWidth, scroll: document.querySelector('#settings').scrollWidth })");
+    assert.ok(scroll <= width, "the settings are wider than their bubble");
+    if (process.env.PICTURE) writeFileSync(process.env.PICTURE, Buffer.from(await main("win().webContents.capturePage().then((image) => image.toPNG().toString('base64'))"), "base64"));
+    await click("#gear");
   });
   const cost = async () => {
     await main("electron.app.getAppMetrics().length");
