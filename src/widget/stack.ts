@@ -91,6 +91,13 @@ export class Stack {
     this.#more.onclick = () => more[0] && this.#hands.focus(more[0].key);
   }
 
+  /** Takes all bubbles away, so that nothing is drawn while the other look is used. */
+  clear(): void {
+    for (const { button, avatar } of this.#standing.values()) (avatar.remove(), button.remove());
+    this.#standing.clear();
+    this.#more.hidden = true;
+  }
+
   set level(level: number) {
     const front = this.#standing.get(this.#front);
     if (front) front.avatar.level = level;
@@ -103,61 +110,60 @@ export class Stack {
     button.dataset.key = key;
     const avatar = new Avatar(SIZE);
     button.append(avatar.element);
-    this.#touch(button, key);
+    touch(button, () => key, () => key === this.#front, this.#hands);
     this.#element.append(button);
     const standing = { button, avatar };
     this.#standing.set(key, standing);
     return standing;
   }
+}
 
-  /** Hold to talk, tap to silence or to bring it forward, and drag to move. */
-  #touch(button: HTMLButtonElement, key: string): void {
-    let from: { x: number; y: number } | null = null;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let doing: "" | "talking" | "dragging" = "";
-    const hands = this.#hands;
-    button.onpointerdown = (event) => {
-      if (event.button !== 0) return;
-      button.setPointerCapture(event.pointerId);
-      from = { x: event.screenX, y: event.screenY };
-      doing = "";
-      if (key === this.#front) timer = setTimeout(() => ((doing = "talking"), hands.press()), HOLD_MS);
-    };
-    button.onpointermove = (event) => {
-      if (!from || doing === "talking") return;
-      const [dx, dy] = [event.screenX - from.x, event.screenY - from.y];
-      if (!doing) {
-        if (Math.hypot(dx, dy) < DRAG_PX) return;
-        clearTimeout(timer);
-        doing = "dragging";
-        hands.dragStart();
-      }
-      hands.drag(dx, dy);
-    };
-    const up = (tapped: boolean) => {
-      if (!from) return;
+/** Hold to talk, tap to silence or to bring it forward, and drag to move. */
+export function touch(button: HTMLButtonElement, key: () => string, isFront: () => boolean, hands: Hands): void {
+  let from: { x: number; y: number } | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let doing: "" | "talking" | "dragging" = "";
+  button.onpointerdown = (event) => {
+    if (event.button !== 0) return;
+    button.setPointerCapture(event.pointerId);
+    from = { x: event.screenX, y: event.screenY };
+    doing = "";
+    if (isFront()) timer = setTimeout(() => ((doing = "talking"), hands.press()), HOLD_MS);
+  };
+  button.onpointermove = (event) => {
+    if (!from || doing === "talking") return;
+    const [dx, dy] = [event.screenX - from.x, event.screenY - from.y];
+    if (!doing) {
+      if (Math.hypot(dx, dy) < DRAG_PX) return;
       clearTimeout(timer);
-      from = null;
-      if (doing === "talking") hands.release();
-      else if (!doing && tapped) {
-        if (key === this.#front) (hands.press(), hands.release());
-        else hands.focus(key);
-      }
-    };
-    button.onpointerup = () => up(true);
-    button.onpointercancel = () => up(false);
-    let held = false;
-    button.onkeydown = (event) => {
-      if ((event.key !== " " && event.key !== "Enter") || event.repeat) return;
-      event.preventDefault();
-      if (key !== this.#front) return hands.focus(key);
-      held = true;
-      hands.press();
-    };
-    const keyUp = () => held && ((held = false), hands.release());
-    button.onkeyup = (event) => {
-      if (event.key === " " || event.key === "Enter") keyUp();
-    };
-    button.onblur = keyUp;
-  }
+      doing = "dragging";
+      hands.dragStart();
+    }
+    hands.drag(dx, dy);
+  };
+  const up = (tapped: boolean) => {
+    if (!from) return;
+    clearTimeout(timer);
+    from = null;
+    if (doing === "talking") hands.release();
+    else if (!doing && tapped) {
+      if (isFront()) (hands.press(), hands.release());
+      else hands.focus(key());
+    }
+  };
+  button.onpointerup = () => up(true);
+  button.onpointercancel = () => up(false);
+  let held = false;
+  button.onkeydown = (event) => {
+    if ((event.key !== " " && event.key !== "Enter") || event.repeat) return;
+    event.preventDefault();
+    if (!isFront()) return hands.focus(key());
+    held = true;
+    hands.press();
+  };
+  const keyUp = () => held && ((held = false), hands.release());
+  button.onkeyup = (event) => {
+    if (event.key === " " || event.key === "Enter") keyUp();
+  };
+  button.onblur = keyUp;
 }

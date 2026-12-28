@@ -170,5 +170,6 @@ Tried with a real microphone and the T3 Code used for daily work.
 | 01:24 | Claude Opus tried three times to get something allowed by mistake | 23 findings, new and old ones. Among them: with two requests waiting, a yes could reach the wrong one, and "What permission is this?" counted as a yes. Corrected, except that a tap in the first moment still starts the request again |
 | 01:24 | The permission talks again, with Sarvam's real models and pretend apps | 30 of 30 right. 231 tests. Not tried by a person yet |
 | 01:51 | The build of this version | Passed on Linux and Windows. On a Mac with a small screen the settings ended 7 pixels below it. Now they scroll. Tried here with a pretend small screen, and not on a Mac yet |
+| 02:39 | A second, smaller look with dots, in the colour of each agent | Every state was looked at once in the app, without a screen. No full test run yet, and not tried by a person |
 
 Simulated users type their words, so this does not test hearing. The agents they talk about are played by a model and are less reliable than real ones.

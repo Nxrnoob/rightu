@@ -2,6 +2,12 @@
 
 ## 29 December 2026
 
+### A small look
+
+- "Look" in the settings changes between the bubbles and dots. Dots is one small bar that opens for the words and moves with the voice.
+- The dots have the colour of the agent in front: Claude orange, Gemini blue, OpenCode white, other agents in T3 Code pink. They are green when no thread is in front.
+- The other threads are small marks beside them: a ring works, a full dot is done, a dot with a ring waits for you, and a dash failed or was stopped.
+
 ### Voices
 
 - All voices of Bulbul v4 Flash in the languages Rightu speaks: 191 for Hindi and English, 10 for Tamil, 14 for Telugu, 11 for Kannada, 3 for Bengali and 9 for Marathi. There were six.

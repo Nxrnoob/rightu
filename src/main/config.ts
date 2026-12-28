@@ -8,6 +8,8 @@ export interface Config {
   /** "always" keeps the microphone open. "key" listens only while the talk key is used. */
   listening: "always" | "key";
   muted: boolean;
+  /** "bubbles" have a face for every session. "dots" is one small bar. */
+  look: "bubbles" | "dots";
   /** Notes what was heard and done, on this computer only. */
   keepLog: boolean;
   pace: number;
@@ -30,6 +32,7 @@ export interface Config {
 const DEFAULTS: Config = {
   listening: "always",
   muted: false,
+  look: "bubbles",
   keepLog: true,
   pace: 1.05,
   voice: "simran_enhi_companion",

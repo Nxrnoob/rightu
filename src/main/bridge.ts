@@ -12,6 +12,7 @@ export interface Setup {
   /** The microphone was turned off for now. */
   micOff: boolean;
   muted: boolean;
+  look: "bubbles" | "dots";
   keepLog: boolean;
   /** The voice in use for each language. */
   voices: Record<string, string>;
@@ -74,7 +75,7 @@ export interface FromWidget {
   pasteKey: [];
   connectT3: [];
   connectOpenCode: [boolean];
-  set: [name: "listening" | "muted" | "voice" | "keepLog" | "talkKey" | "micKey" | "micOff", value: string | boolean];
+  set: [name: "listening" | "look" | "muted" | "voice" | "keepLog" | "talkKey" | "micKey" | "micOff", value: string | boolean];
 }
 
 export interface Bridge {

@@ -22,6 +22,7 @@ What it needs:
 
 ## Next
 
+- [ ] A first start that explains Rightu to somebody new, step by step
 - [x] Test with real voice recordings (`npm run record`)
 - [ ] Record the three that are missing: noise, a video, and talking over Rightu
 - [ ] Shorter answers to "how is everything going?" when there are many threads

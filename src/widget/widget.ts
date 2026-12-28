@@ -3,9 +3,10 @@ import type { Card, View } from "../core/rightu.ts";
 import { voiceGroups } from "../core/voices.ts";
 import type { Bridge, Setup } from "../main/bridge.ts";
 import type { Mood, Who } from "./avatar.ts";
+import { Dots } from "./dots.ts";
 import { charsSaid, Prompter } from "./prompter.ts";
 import { Mic, Speaker } from "./sound.ts";
-import { arrange, SELF, Stack, type Arranged, type Session } from "./stack.ts";
+import { arrange, SELF, Stack, type Arranged, type Hands, type Session } from "./stack.ts";
 
 declare global {
   interface Window {
@@ -49,13 +50,29 @@ for (const [name, prompter] of [["said", said], ["heard", heard]] as const) {
   line.append(prompter.element);
   $("talk").append(line);
 }
-const stack = new Stack($("stack"), {
+const hands: Hands = {
   press: () => app.send("press"),
   release: () => app.send("release"),
   focus: (key) => app.send("focus", key),
   dragStart: () => app.send("dragStart"),
   drag: (dx, dy) => app.send("drag", dx, dy),
-});
+};
+const stack = new Stack($("stack"), hands);
+const dots = new Dots($("dots"), hands);
+/** Which look is on screen now. */
+let look: Setup["look"] | null = null;
+
+/** Both looks show the same words. In the small one they are inside the bar. */
+function wear(next: Setup["look"]): void {
+  if (next === look) return;
+  look = next;
+  const small = next === "dots";
+  document.body.classList.toggle("tiny", small);
+  $("dots").hidden = !small;
+  $("stack").hidden = small;
+  if (small) (stack.clear(), dots.words.append($("talk")));
+  else $("about").after($("talk"));
+}
 
 // --- Drawing ---
 
@@ -108,7 +125,9 @@ function draw(): void {
   const front = (view?.state === "idle" && asking?.thread.key) || focused;
   const standing = arrange(view?.threads ?? [], front, Date.now());
   const who: Who = standing.front?.from ?? "rightu";
-  stack.show(standing, who, mood());
+  wear(setup?.look ?? "bubbles");
+  if (look === "dots") dots.show(standing, who, mood(), STATUS);
+  else stack.show(standing, who, mood());
 
   const { text, always } = headline();
   $("state").textContent = text;
@@ -148,7 +167,7 @@ function talk(): void {
   // Both at once: Rightu moves to the left, and the user's words come in on the right below it.
   $("talk").classList.toggle("both", showSaid && showHeard);
   $("talk").classList.toggle("words", showSaid || showHeard);
-  stack.level = speaker.playing ? speaker.level : view?.hearing ? mic.level : 0;
+  (look === "dots" ? dots : stack).level = speaker.playing ? speaker.level : view?.hearing ? mic.level : 0;
 }
 
 let frame = 0;
@@ -296,6 +315,10 @@ function voiceRow(chosen: string): HTMLElement {
 }
 
 function drawSettings(now: Setup): Node[] {
+  const looks = make("select");
+  looks.append(new Option("bubbles", "bubbles"), new Option("dots", "dots"));
+  looks.value = now.look;
+  looks.onchange = () => app.send("set", "look", looks.value);
   const listening = make("select");
   listening.append(new Option("all the time", "always"), new Option("with a key", "key"));
   listening.value = now.listening;
@@ -313,6 +336,7 @@ function drawSettings(now: Setup): Node[] {
   micKey.placeholder = "none";
   micKey.onchange = () => app.send("set", "micKey", micKey.value);
   return [
+    row("Look", looks),
     row("Listen", listening, now.listening === "always" ? "Sound is sent to Sarvam only while someone is talking." : ""),
     row("Talk key", key, "", now.talkKeyProblem),
     row("Microphone key", micKey, "Turns listening all the time on and off.", now.micKeyProblem),

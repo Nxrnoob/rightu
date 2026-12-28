@@ -183,6 +183,7 @@ function setup(): Setup {
     listening: config.listening,
     micOff,
     muted: config.muted,
+    look: config.look === "dots" ? "dots" : "bubbles",
     keepLog: config.keepLog,
     voices: speakers(),
     talkKey: shown(process.env.SWAYSOCK ? config.holdKey : config.shortcut),
@@ -522,6 +523,7 @@ function change(name: FromWidget["set"][0], value: string | boolean): void {
     else config.voices = { ...config.voices, [code]: value };
     rightu?.useVoice(value);
   }
+  else if (name === "look" && (value === "bubbles" || value === "dots")) config.look = value;
   else if (name === "keepLog") config.keepLog = Boolean(value);
   else if (name === "micOff") micOff = Boolean(value);
   else if ((name === "talkKey" || name === "micKey") && typeof value === "string") {
