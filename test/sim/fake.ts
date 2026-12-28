@@ -4,7 +4,7 @@ import { Emitter } from "../../src/core/emitter.ts";
 import { effortName, type Model, type Use } from "../../src/core/models.ts";
 import type { AgentName, Answers, Changes, Connector, ConnectorEvents, Message, Project, Thread, ThreadStatus } from "../../src/core/types.ts";
 
-const model = (id: string, name: string, efforts: string[]): Model => ({ id, name, provider: id.split("/")[0]!, efforts });
+const model = (id: string, name: string, efforts: string[]): Model => ({ id, name, provider: id.split("/").at(-2)!, efforts });
 const MODELS: Record<AgentName, Model[]> = {
   t3code: [model("claudeAgent/claude-opus-5-6", "Claude Opus 5.6", ["low", "medium", "high", "xhigh", "max"]), model("claudeAgent/claude-sonnet-5-6", "Claude Sonnet 5.6", ["low", "medium", "high"]), model("claudeAgent/claude-haiku-5-5", "Claude Haiku 5.5", []), model("opencode/opencode-go/deepseek-v4.1-flash", "DeepSeek V4.1 Flash 1214", ["low", "high", "max"]), model("opencode/opencode-go/deepseek-v4.1-flash-fast", "DeepSeek V4.1 Flash 1214 Fast", ["low", "high", "max"]), model("opencode/opencode/deepseek-v4.1-flash-free", "DeepSeek V4.1 Flash 1214 Free", ["low", "high", "max"]), model("opencode/hyper/deepseek-v4.1-flash-1017", "DeepSeek V4.1 Flash 1017", ["low", "high", "max"]), model("hyper/deepseek-v4.1-flash-1214", "DeepSeek V4.1 Flash 1214", ["low", "high", "max"]), model("hyper/deepseek-v4-flash", "DeepSeek V4 Flash", ["low", "high"]), model("antigravity/gemini-helium", "Gemini Helium", ["low", "medium", "high"])],
   opencode: [model("opencode/deepseek-v4.1-flash-free", "DeepSeek V4.1 Flash Free", ["low", "high", "max"]), model("opencode/glm-5.3", "GLM 5.3", ["high", "max"])],

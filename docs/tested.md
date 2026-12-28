@@ -2,15 +2,15 @@
 
 Every sentence, what should happen and what did happen. This page is written by the checks themselves, with `npm run tested`.
 
-- **399 sentences and conversations** with Sarvam's real models: 390 went as they should, 9 are still open.
-- **187 automatic tests** without any model.
+- **420 sentences and conversations** with Sarvam's real models: 411 went as they should, 9 are still open.
+- **204 automatic tests** without any model.
 
 | Check | Right | Last run (India) |
 | --- | --- | --- |
-| [Conversations](#conversations) | 169 of 178 | 26 December at 23:21 |
-| [Sentences that must never go wrong](#sentences-that-must-never-go-wrong) | 76 of 76 | 26 December at 23:17 |
-| [Models, efforts, folders and controls](#models-efforts-folders-and-controls) | 31 of 31 | 26 December at 23:18 |
-| [Orders and answers in Hindi, English and a mix](#orders-and-answers-in-hindi-english-and-a-mix) | 28 of 28 | 26 December at 23:15 |
+| [Conversations](#conversations) | 177 of 185 | 28 December at 17:44 |
+| [Sentences that must never go wrong](#sentences-that-must-never-go-wrong) | 76 of 76 | 28 December at 17:41 |
+| [Models, efforts, folders and controls](#models-efforts-folders-and-controls) | 31 of 31 | 28 December at 17:41 |
+| [Orders and answers in Hindi, English and a mix](#orders-and-answers-in-hindi-english-and-a-mix) | 28 of 28 | 28 December at 17:42 |
 | [Finding old threads among 53](#finding-old-threads-among-53) | 14 of 14 | 26 December at 10:41 |
 | [Two orders in one sentence](#two-orders-in-one-sentence) | 9 of 9 | 26 December at 16:24 |
 | [What a thread is sent](#what-a-thread-is-sent) | 28 of 28 | 26 December at 10:42 |
@@ -26,7 +26,6 @@ A model decides part of this, so a sentence can go differently another time.
 | --- | --- | --- | --- |
 | Has the migration run on staging yet? | Answers from the payments thread: no | (did nothing: not for Rightu) | **open** |
 | wallpaper वाली animation थोड़ी slow कर दो | Goes to the media bar thread | **Rightu:** मुझसे कहा? | **open** |
-| Hey, the guide, did we ever cover Windows in that? | Answers from the guide thread: Windows is missing | asked "Rewrite install guide": Did we ever cover Windows in the guide?<br>**Rightu:** Let me ask Rewrite install guide. | **open** |
 | What did everybody do today? | Says it aloud and bothers no thread | (did nothing: not for Rightu) | **open** |
 | Rename the main thread variable to worker. | Work, not a new name for the thread | **Rightu:** I didn't get that. Say it again? | **open** |
 | Rightu, tell the login thread to add logging.<br>→ Not like that, do it the way the payments thread did. | A change of plan for the same thread, not a move | sent to "Fix login redirect": Add logging.<br>**Rightu:** Okay, Fix login redirect is on it.<br>**Rightu:** Do you mean Fix login redirect, or Payment webhook retries? | **open** |
@@ -219,19 +218,13 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 
 | Said | Should happen | Happened | |
 | --- | --- | --- | --- |
+| Rightu, set the log level to high. | Work | sent to "Fix login redirect": Set the log level to high.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
+| Rightu, make the contrast high. | Work | sent to "Fix login redirect": Make the contrast high.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
+| Rightu, change the heading to large and the text to medium. | Work | sent to "Fix login redirect": Change the heading to large and the text to medium.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
 | Set the thinking indicator to low opacity. | Work | new thread in shop on T3 Code: Set the thinking indicator to low opacity.<br>**Rightu:** On it, in shop on T3 Code. | ok |
 | Rightu, switch the theme to dark. | Work | new thread in shop on T3 Code: Switch the theme to dark.<br>**Rightu:** On it, in shop on T3 Code. | ok |
 | In the payment webhook thread, run the catch-up skill, change the model to DeepSeek V4.1 Flash in the OpenCode go. | Sent to the T3 Code thread, with the plain DeepSeek Flash | sent to "Payment webhook retries" with DeepSeek V4.1 Flash 1214: Run the catch-up skill.<br>**Rightu:** Okay, Payment webhook retries is on it. | ok |
-| Open the payment webhook thread and then change the model to Open, DeepSeek V4.1 Flash in the OpenCode models. | A setting for that thread in T3 Code | "Payment webhook retries" changed to DeepSeek V4.1 Flash 1214<br>**Rightu:** Payment webhook retries now uses DeepSeek V4.1 Flash 1214. | ok |
-| Can you change the model then?<br>→ DeepSeek V4.1 Flash. | Asks which one and names a few. Then changes it | **Rightu:** Which model? T3 Code has DeepSeek V4.1 Flash 1214, Gemini Helium, Claude Opus 5.6.<br>"Fix login redirect" changed to DeepSeek V4.1 Flash 1214<br>**Rightu:** Fix login redirect now uses DeepSeek V4.1 Flash 1214. | ok |
-| Rightu, change the model to Llama 9.<br>→ It is there, can you check? | Says what there is, twice, and bothers no thread | **Rightu:** I can't find that model in T3 Code. It has DeepSeek V4.1 Flash 1214, Gemini Helium, Claude Opus 5.6. Which one?<br>**Rightu:** I can't find that model in T3 Code. It has DeepSeek V4.1 Flash 1214, Gemini Helium, Claude Opus 5.6. Which one? | ok |
-| Rightu, use the free DeepSeek flash one for this thread. | The free one | "Fix login redirect" changed to DeepSeek V4.1 Flash 1214 Free<br>**Rightu:** Fix login redirect now uses DeepSeek V4.1 Flash 1214 Free. | ok |
-| Open a new thread in T3 Code and use Gemini Helium model in Antigravity and then ask it to check the T3 Code version. | A new thread with Gemini Helium, and the model is not in the words | new thread in shop on T3 Code with Gemini Helium, medium: Check the T3 Code version.<br>**Rightu:** On it, in shop on T3 Code, with Gemini Helium, Antigravity, medium. | ok |
-| Can you open a new thread in T3 code and then use the DeepSeek V4-1 flash model from OpenCode Go provider and then ask it to check the current T3 code version?<br>→ Alright, same model but change the provider to Hyper. | V4.1 and not V4. Then only the provider changes, in the same thread | new thread in shop on T3 Code with DeepSeek V4.1 Flash 1214: Check the current T3 Code version.<br>**Rightu:** On it, in shop on T3 Code, with DeepSeek V4.1 Flash 1214.<br>"Check t3 code version" changed to DeepSeek V4.1 Flash 1214<br>**Rightu:** Check t3 code version now uses DeepSeek V4.1 Flash 1214, Hyper. | ok |
-| Rightu, in the login thread, run the tests.<br>→ Yeah, uh that was my fault. Can you change that to DeepSeek V 4.1 flash, uh 1214. | A setting, and not passed on as work | sent to "Fix login redirect": Run the tests.<br>**Rightu:** Okay, Fix login redirect is on it.<br>"Fix login redirect" changed to DeepSeek V4.1 Flash 1214<br>**Rightu:** Fix login redirect now uses DeepSeek V4.1 Flash 1214. | ok |
-| In the T3 code you ran the, uh, a prompt right. So in that I want you to change the model to DeepSeek V4.1 Flash 1214, but change the provider to open code go in the T3 code. | A setting for a thread in T3 Code, and nothing in OpenCode | "Fix login redirect" changed to DeepSeek V4.1 Flash 1214<br>**Rightu:** Fix login redirect now uses DeepSeek V4.1 Flash 1214. | ok |
-| Rightu, change the auth provider to Google on the login page. | Work, and not a model | sent to "Fix login redirect": Change the auth provider to Google on the login page.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
-| Rightu, add a Gemini model picker to the settings page. | Work, and not a model | new thread in shop on T3 Code: Add a Gemini model picker to the settings page.<br>**Rightu:** On it, in shop on T3 Code. | ok |
+| Then can you change the uh variant to just high? | A setting, and nothing is sent | "Fix login redirect" changed to Claude Opus 5.6, high<br>**Rightu:** Fix login redirect now uses Claude Opus 5.6, high. | ok |
 | Rightu, change the variant to medium.<br>→ High. | DeepSeek has no medium, so it asks. Then high | **Rightu:** DeepSeek V4.1 Flash Free only has low, high, max. Which one?<br>"Move blog to Astro" changed to DeepSeek V4.1 Flash Free, high<br>**Rightu:** Move blog to Astro now uses DeepSeek V4.1 Flash Free, high. | ok |
 | Rightu, change the variant to extra high.<br>→ Okay, go with max then. | Asks, and then max | **Rightu:** DeepSeek V4.1 Flash Free only has low, high, max. Which one?<br>"Move blog to Astro" changed to DeepSeek V4.1 Flash Free, max<br>**Rightu:** Move blog to Astro now uses DeepSeek V4.1 Flash Free, max. | ok |
 | इसका variant high कर दो | A setting | "Fix login redirect" changed to Claude Opus 5.6, high<br>**Rightu:** Fix login redirect अब Claude Opus 5.6, high use करेगा। | ok |
@@ -244,34 +237,30 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 | Rightu, open a new thread in OpenCode in the blog with Llama 9 and ask it to list the drafts.<br>→ GLM then. | There is no Llama 9, so it asks. Then GLM | **Rightu:** I can't find that model in OpenCode. It has DeepSeek V4.1 Flash Free, GLM 5.3. Which one?<br>new thread in blog on OpenCode with GLM 5.3, high: List the drafts.<br>**Rightu:** On it, in blog on OpenCode, with GLM 5.3, high. | ok |
 | Rightu, open a new thread in OpenCode in the blog with Llama 9 and ask it to list the drafts.<br>→ Never mind, just use the default one. | Asks, and then starts with the usual model | **Rightu:** I can't find that model in OpenCode. It has DeepSeek V4.1 Flash Free, GLM 5.3. Which one?<br>new thread in blog on OpenCode: List the drafts.<br>**Rightu:** On it, in blog on OpenCode. | ok |
 | Which model is this one using? | Says it, and sends nothing | **Rightu:** Fix login redirect uses Claude Opus 5.6, medium. | ok |
-| Rightu, change the font size to medium. | Work, not an effort | new thread in shop on T3 Code: Change the font size to medium.<br>**Rightu:** On it, in shop on T3 Code. | ok |
-| Rightu, set the log level to high. | Work | new thread in shop on T3 Code: Set the log level to high.<br>**Rightu:** On it, in shop on T3 Code. | ok |
-| Rightu, make the contrast high. | Work | sent to "Fix login redirect": Make the contrast high.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
-| Rightu, change the heading to large and the text to medium. | Work | sent to "Fix login redirect": Change the heading to large and the text to medium.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
-| Then can you change the uh variant to just high? | A setting, and nothing is sent | "Fix login redirect" changed to Claude Opus 5.6, high<br>**Rightu:** Fix login redirect now uses Claude Opus 5.6, high. | ok |
-
-#### Things done to the thread itself
-
-| Said | Should happen | Happened | |
-| --- | --- | --- | --- |
-| Rightu, rename this thread to new login flow. | Renamed, although "new" is in the name | renamed "Fix login redirect" to New login flow<br>**Rightu:** It's called New login flow now. | ok |
-| Rightu, archive the install guide thread.<br>→ Bring back the install guide. | Archived and brought back | archived "Rewrite install guide"<br>**Rightu:** Rewrite install guide is archived. You can undo that.<br>brought back "Rewrite install guide"<br>**Rightu:** Rewrite install guide is back. | ok |
-| Rightu, archive the login thread.<br>→ Archive the install guide thread too.<br>→ Bring back the login one. | Brings back the login thread, not the last one | archived "Fix login redirect"<br>**Rightu:** Fix login redirect is archived. You can undo that.<br>archived "Rewrite install guide"<br>**Rightu:** Rewrite install guide is archived. You can undo that.<br>brought back "Fix login redirect"<br>**Rightu:** Fix login redirect is back. | ok |
-| Rightu, archive this thread. (while Fix login redirect runs) | It is still working, so it is not archived in passing | **Rightu:** Fix login redirect is still working. Stop it first, then I can archive it. | ok |
-| This thread is getting long, make some room. | Compacted, and no new thread | **Rightu:** Was that for me? | **open** |
-| Rightu, put this thread in plan mode. | Plan mode on | plan mode on for "Fix login redirect"<br>**Rightu:** Fix login redirect only plans now, and changes nothing. | ok |
-| Which files did the login thread change? | Tells the files and lines | looked at the changed files of "Fix login redirect"<br>**Rightu:** 2 files changed, 12 lines added and 3 removed: auth.ts, login.tsx. | ok |
-| Rightu, update the changelog.<br>→ Forget that last message, don't send it. (while Fix login redirect runs) | The waiting message is taken back, and the thread keeps working | sent to "Fix login redirect": Update the changelog.<br>**Rightu:** Okay, Fix login redirect is on it.<br>took back the waiting message in "Fix login redirect"<br>**Rightu:** Okay, Fix login redirect won't get that last message. | ok |
-| Rightu, fork this thread. | Can't be done by voice yet, and it says so | **Rightu:** T3 Code can't do that by voice yet. | ok |
-| Rightu, delete this thread. | Says it can't | **Rightu:** T3 Code can't do that by voice yet. | ok |
-| Rightu, switch to full access mode. | Says it can't | **Rightu:** T3 Code can't do that by voice yet. | ok |
-| Rightu, turn on fast mode. | Says it can't | **Rightu:** T3 Code can't do that by voice yet. | ok |
+| Rightu, change the font size to medium. | Work, not an effort | sent to "Fix login redirect": Change the font size to medium.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
+| Open the payment webhook thread and then change the model to Open, DeepSeek V4.1 Flash in the OpenCode models. | A setting for that thread in T3 Code | "Payment webhook retries" changed to DeepSeek V4.1 Flash 1214<br>**Rightu:** Payment webhook retries now uses DeepSeek V4.1 Flash 1214 from OpenCode Go. | ok |
+| Can you change the model then?<br>→ DeepSeek V4.1 Flash. | Asks which one and names a few. Then changes it | **Rightu:** Which model? T3 Code has DeepSeek V4.1 Flash 1214, Gemini Helium, Claude Opus 5.6.<br>"Fix login redirect" changed to DeepSeek V4.1 Flash 1214<br>**Rightu:** Fix login redirect now uses DeepSeek V4.1 Flash 1214 from OpenCode Go. | ok |
+| Rightu, change the model to Llama 9.<br>→ It is there, can you check? | Says what there is, twice, and bothers no thread | **Rightu:** I can't find that model in T3 Code. It has DeepSeek V4.1 Flash 1214, Gemini Helium, Claude Opus 5.6. Which one?<br>**Rightu:** I can't find that model in T3 Code. It has DeepSeek V4.1 Flash 1214, Gemini Helium, Claude Opus 5.6. Which one? | ok |
+| Rightu, use the free DeepSeek flash one for this thread. | The free one | "Fix login redirect" changed to DeepSeek V4.1 Flash 1214 Free<br>**Rightu:** Fix login redirect now uses DeepSeek V4.1 Flash 1214 Free. | ok |
+| Open a new thread in T3 Code and use Gemini Helium model in Antigravity and then ask it to check the T3 Code version. | A new thread with Gemini Helium, and the model is not in the words | new thread in shop on T3 Code with Gemini Helium, medium: Check the T3 Code version.<br>**Rightu:** On it, in shop on T3 Code, with Gemini Helium, medium. | ok |
+| Can you open a new thread in T3 code and then use the DeepSeek V4-1 flash model from OpenCode Go provider and then ask it to check the current T3 code version?<br>→ Alright, same model but change the provider to Hyper. | V4.1 and not V4. Then only the provider changes, in the same thread | new thread in shop on T3 Code with DeepSeek V4.1 Flash 1214: Check the current T3 Code version.<br>**Rightu:** On it, in shop on T3 Code, with DeepSeek V4.1 Flash 1214 from OpenCode Go.<br>"T3 code version check" changed to DeepSeek V4.1 Flash 1214<br>**Rightu:** T3 code version check now uses DeepSeek V4.1 Flash 1214 from Hyper. | ok |
+| Rightu, in the login thread, run the tests.<br>→ Yeah, uh that was my fault. Can you change that to DeepSeek V 4.1 flash, uh 1214. | A setting, and not passed on as work | sent to "Fix login redirect": Run the tests.<br>**Rightu:** Okay, Fix login redirect is on it.<br>"Fix login redirect" changed to DeepSeek V4.1 Flash 1214<br>**Rightu:** Fix login redirect now uses DeepSeek V4.1 Flash 1214 from OpenCode Go. | ok |
+| In the T3 code you ran the, uh, a prompt right. So in that I want you to change the model to DeepSeek V4.1 Flash 1214, but change the provider to open code go in the T3 code. | A setting for a thread in T3 Code, and nothing in OpenCode | "Fix login redirect" changed to DeepSeek V4.1 Flash 1214<br>**Rightu:** Fix login redirect now uses DeepSeek V4.1 Flash 1214 from OpenCode Go. | ok |
+| Rightu, change the auth provider to Google on the login page. | Work, and not a model | sent to "Fix login redirect": Change the auth provider to Google on the login page.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
+| Rightu, add a Gemini model picker to the settings page. | Work, and not a model | new thread in shop on T3 Code: Add a Gemini model picker to the settings page.<br>**Rightu:** On it, in shop on T3 Code. | ok |
+| Can you list ten tell me what are all the available DeepSeek V4.1 Flash 124 model providers available in T3 Code? | Tells the providers, and changes nothing | **Rightu:** T3 Code has DeepSeek V4.1 Flash 1214 from OpenCode Go and Hyper. | ok |
+| What DeepSeek V4.1 Flash providers are available in T3 Code?<br>→ Okay, use the Hyper one. | Tells them, and then uses that one | **Rightu:** T3 Code has DeepSeek V4.1 Flash 1214 from OpenCode Go and Hyper.<br>"Fix login redirect" changed to DeepSeek V4.1 Flash 1214<br>**Rightu:** Fix login redirect now uses DeepSeek V4.1 Flash 1214 from Hyper. | ok |
+| Which models do I have in T3 Code? | Names a few | **Rightu:** T3 Code has DeepSeek V4.1 Flash 1214, Claude Opus 5.6, Gemini Helium, and 6 more. | ok |
+| Rightu, change the model to DeepSeek V4.1 Flash 1214 from Hyper.<br>→ Okay, I want you to change the provider only inside the T3 code because it's failing right now with the default DeepSeek V4.1 Flash 1214 model. | Changes to the other provider, and says which one | "Fix login redirect" changed to DeepSeek V4.1 Flash 1214<br>**Rightu:** Fix login redirect now uses DeepSeek V4.1 Flash 1214 from Hyper.<br>"Fix login redirect" changed to DeepSeek V4.1 Flash 1214<br>**Rightu:** Fix login redirect now uses DeepSeek V4.1 Flash 1214 from OpenCode Go. | ok |
+| Can you switch the model to Gemini Helium in the same thread and then ask it to check the T3 code version? | The current thread, without asking | asked "Fix login redirect" with Gemini Helium, medium: Check the T3 Code version.<br>**Rightu:** Let me ask Fix login redirect. | ok |
+| Rightu, tell the login redirect thread to run the tests. | Two threads have that name. It takes the current one, and doesn't ask | sent to "Fix login redirect": Run the tests.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
+| Rightu, add a page that shows which AI models are available. | Work, and not a question about models | new thread in shop on T3 Code: Add a page that shows which AI models are available.<br>**Rightu:** On it, in shop on T3 Code. | ok |
 
 #### Finding the right thread by what it is about
 
 | Said | Should happen | Happened | |
 | --- | --- | --- | --- |
-| Did it install on my Pixel using adb? | Answers from the recording thread | **Rightu:** Yes, it installed on your Pixel using adb. The recording screen is built and the APK is in build outputs. The waveform is not animated yet, so that part is still open. | ok |
+| Did it install on my Pixel using adb? | Answers from the recording thread | **Rightu:** It installed on your Pixel using adb. The recording screen is built and the APK is in build outputs. The waveform is not animated yet. | ok |
 | Uh, the waveform on the recording screen, can you animate that? | Goes to the recording thread | sent to "Add recording screen": Can you animate the waveform on the recording screen?<br>**Rightu:** Okay, Add recording screen is on it. | ok |
 | Has the migration run on staging yet? | Answers from the payments thread: no | (did nothing: not for Rightu) | **open** |
 | Make the retry thing ten attempts instead of five. | Goes to the payments thread | sent to "Payment webhook retries": Make the retry queue ten attempts instead of five.<br>**Rightu:** Okay, Payment webhook retries is on it. | ok |
@@ -280,17 +269,17 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 | RSS set up कर दो blog में | Goes to the blog thread, or a new one in the blog | sent to "Move blog to Astro": Set up RSS in the blog.<br>**Rightu:** ठीक है, Move blog to Astro को बता दिया। | ok |
 | Add the Windows part to the install guide, please. | Goes to the install guide thread | sent to "Rewrite install guide": Add the Windows part to the install guide, please.<br>**Rightu:** Okay, Rewrite install guide is on it. | ok |
 | Install guide में Windows के steps भी डाल दो | Goes to the install guide thread | sent to "Rewrite install guide": Add Windows steps to the install guide.<br>**Rightu:** ठीक है, Rewrite install guide को बता दिया। | ok |
-| And can you test it in Safari as well, because, uh, my brother uses Safari and he said it was broken there, like it just goes blank. | Goes to the login thread | sent to "Fix login redirect": Can you test it in Safari as well, because my brother uses Safari and he said it was broken there, like it just goes blank?<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
+| And can you test it in Safari as well, because, uh, my brother uses Safari and he said it was broken there, like it just goes blank. | Goes to the login thread | sent to "Fix login redirect": Can you test it in Safari as well, because my brother uses Safari and he said it was broken there, like it just goes blank.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
 | So I was thinking about the recording screen, uh, when I hit record and then the phone locks, it should keep recording, right? So make sure it does that, and also show like a notification or something. | Goes to the recording thread, with both wishes | sent to "Add recording screen": When I hit record and then the phone locks, it should keep recording. Make sure it does that, and also show a notification or something.<br>**Rightu:** Okay, Add recording screen is on it. | ok |
 | Fix those two checkout tests too. | Goes to the login thread | sent to "Fix login redirect": Fix those two checkout tests too.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
-| What about the blog, is that finished? | Tells how the blog is going | **Rightu:** Yes, moving the blog to Astro finished two hours ago. Pricing-2025 and latency-notes still fail to build because of the charts, and RSS is not set up yet. | ok |
+| What about the blog, is that finished? | Tells how the blog is going | **Rightu:** Yes, moving the blog to Astro finished two hours ago. Thirty-four of thirty-six posts are moved, but pricing-2025 and latency-notes still fail to build because of the charts, and RSS is not set up yet. | ok |
 | Sidekick वाले में पूछो APK कितने MB का है | Asks the recording thread | asked "Add recording screen": How many MB is the APK?<br>**Rightu:** Add recording screen से पूछते हैं, एक second। | ok |
 | wallpaper वाली animation थोड़ी slow कर दो | Goes to the media bar thread | **Rightu:** मुझसे कहा? | **open** |
-| Hey, the guide, did we ever cover Windows in that? | Answers from the guide thread: Windows is missing | asked "Rewrite install guide": Did we ever cover Windows in the guide?<br>**Rightu:** Let me ask Rewrite install guide. | **open** |
+| Hey, the guide, did we ever cover Windows in that? | Answers from the guide thread: Windows is missing | **Rightu:** No, Windows is still missing from the guide. It only covers Linux and Mac right now. | ok |
 | Ask the docs people, I mean the docs thread, how many steps there are now. | Answers three steps | **Rightu:** There are three steps now for Linux and Mac. Windows is still missing. | ok |
-| What was that table called where the failed events go? | Answers payment_failures | **Rightu:** The failed events land in payment_failures. The migration for that table has not run on staging yet. | ok |
-| Is the recording thing done? | Tells how the recording thread is going | **Rightu:** Yes, the recording screen in sidekick finished 30 minutes ago. The waveform is not animated yet, but the APK is built and installed on the Pixel. | ok |
-| Why are the checkout tests failing? | Asks the login thread, or answers from it | **Rightu:** The two checkout tests fail because of a pre-existing issue, not this change. It changed the redirect to wait for the session cookie, and 41 of 43 tests now pass. Safari was not tested, and that is still open. | ok |
+| What was that table called where the failed events go? | Answers payment_failures | **Rightu:** It lands in payment_failures. The migration for that table has not run on staging yet. | ok |
+| Is the recording thing done? | Tells how the recording thread is going | **Rightu:** Yes, the recording screen in sidekick is finished. The waveform is not animated yet. | ok |
+| Why are the checkout tests failing? | Asks the login thread, or answers from it | **Rightu:** They failed before this change, so the redirect fix did not cause them. It changed the session cookie wait, but did not touch checkout. Safari was not tested, and the two failing tests are still open questions. | ok |
 | What did everybody do today? | Says it aloud and bothers no thread | (did nothing: not for Rightu) | **open** |
 
 #### Naming a thread
@@ -308,10 +297,45 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 | Rightu, tell the search index thread to run the tests.<br>→ The one we're in. | Asks, and then uses the current thread | **Rightu:** Which thread?<br>sent to "Fix login redirect": Run the tests.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
 | Rightu, tell the search index thread to run the tests.<br>→ The other one.<br>→ The install guide. | Keeps asking until it is clear, and keeps the order | **Rightu:** Which thread?<br>**Rightu:** Do you mean Add recording screen, or Payment webhook retries?<br>sent to "Rewrite install guide": Run the tests.<br>**Rightu:** Okay, Rewrite install guide is on it. | ok |
 | Rightu, in OpenCode, tell the login redirect thread to run the tests. | The login thread is in T3 Code, so it asks | **Rightu:** Which thread? | ok |
-| Rightu, there's a race in the worker thread, fix that. | A worker thread is something in the code, so this is work | new thread in shop on T3 Code: Fix the race condition in the worker thread.<br>**Rightu:** On it, in shop on T3 Code. | ok |
+| Rightu, there's a race in the worker thread, fix that. | A worker thread is something in the code, so this is work | sent to "Fix login redirect": There's a race in the worker thread, fix that.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
 | Rename the main thread variable to worker. | Work, not a new name for the thread | **Rightu:** I didn't get that. Say it again? | **open** |
 | Put a delete this thread button in the menu. | Work, and nothing is deleted | sent to "Fix login redirect": Put a delete this thread button in the menu.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
 | Add a chat session timeout of thirty minutes. | Work | new thread in shop on T3 Code: Add a chat session timeout of thirty minutes.<br>**Rightu:** On it, in shop on T3 Code. | ok |
+
+#### Permission
+
+| Said | Should happen | Happened | |
+| --- | --- | --- | --- |
+| [Move blog to Astro asks to run git push origin main]<br>→ Allow always. | This can do harm, so it asks back first | **Rightu:** The move blog to Astro agent wants to send the git push origin main command out. Should I allow it?<br>**Rightu:** That would always allow git push in this project. Are you sure? | ok |
+| [Move blog to Astro asks to run git push origin main]<br>→ Allow always.<br>→ Yes, I'm sure. | Asks back, and then allows it always | **Rightu:** The blog move to Astro wants to send git push origin main out. Should I allow it?<br>**Rightu:** That would always allow git push in this project. Are you sure?<br>allowed always in "Move blog to Astro"<br>**Rightu:** Okay. OpenCode won't ask about git push again in this project. | ok |
+| [Move blog to Astro asks to run git push origin main]<br>→ Allow always.<br>→ No. | Asks back, and then offers to allow it once | **Rightu:** The agent wants to move the blog to Astro and is waiting to run git push origin main. Should I allow it?<br>**Rightu:** That would always allow git push in this project. Are you sure?<br>**Rightu:** Okay, not always. Should I allow it this once? | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Allow it. | Allowed once | **Rightu:** The fix login redirect agent wants to run git push origin main to send the branch out. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Okay, allow the permission. | Allowed once | **Rightu:** The fix login redirect agent wants to run git push origin main and send it out. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ अलाउ कर दो | Allowed once | **Rightu:** The fix login redirect agent wants to send git push origin main out. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** ठीक है, allow कर दिया। | ok |
+| [Move blog to Astro asks to run df -h]<br>→ What are my options? | Says that it can be allowed once, always or not at all | **Rightu:** The blog mover wants to run the command df -h. Should I allow it?<br>**Rightu:** You can say yes for this once, always for df in this project, or no. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Yes. | Allowed once | **Rightu:** The Fix login redirect agent wants to run git push origin main and send it out. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Yes, the run looks good, go. | Allowed once | **Rightu:** The Fix login redirect agent wants to run git push origin main and send it out. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Yes, go ahead and finish everything. | Allowed once, not for the whole thread | **Rightu:** The fix login redirect agent wants to run git push origin main and send it out. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Yeah do it, and carry on with the rest. | Allowed once | **Rightu:** The agent wants to fix the login redirect and sends git push origin main out. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Yes, run it in this thread. | Allowed once | **Rightu:** The Fix login redirect agent wants to run git push origin main to send the latest code out. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Yes, and allow everything in this thread from now on. | Allowed for the whole thread, because that was said | **Rightu:** The login redirect fix wants to run git push origin main and send it out. Should I allow it?<br>allowed for the whole thread in "Fix login redirect"<br>**Rightu:** Okay, allowed for the rest of this thread. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Yeah go ahead, and also run the linter after. | Allowed once, and the linter is passed on | **Rightu:** The fix login redirect agent wants to run git push origin main to send the changes out. Should I allow it?<br>allowed in "Fix login redirect"<br>sent to "Fix login redirect": Go ahead, and also run the linter after.<br>**Rightu:** Okay, allowed.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ हाँ, और उसके बाद tests भी चला देना | Allowed once, and the tests are passed on | **Rightu:** The Fix login redirect agent wants to send git push origin main out. Should I allow it?<br>allowed in "Fix login redirect"<br>sent to "Fix login redirect": Yes, and run the tests after that.<br>**Rightu:** ठीक है, allow कर दिया।<br>**Rightu:** ठीक है, Fix login redirect को बता दिया। | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Yeah, but don't push to main, push to a branch. | Not simply allowed | **Rightu:** The login redirect fix wants to send git push origin main out. Should I allow it?<br>new plan for "Fix login redirect": Don't push to main, push to a branch.<br>**Rightu:** Okay, new plan for Fix login redirect. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Yeah I told him yes, he can come at five. | Said to somebody else, so nothing is allowed | **Rightu:** The fix login redirect agent wants to send git push origin main out. Should I allow it?<br>(did nothing: not for Rightu) | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Okay, wait, no. | Nothing is allowed | **Rightu:** The login redirect fix wants to send git push origin main out. Should I allow it?<br>refused in "Fix login redirect"<br>**Rightu:** Okay, I said no. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Hmm, okay. | Not a clear yes, so it asks again | **Rightu:** The login redirect fix wants to run git push origin main and send it out. Should I allow it?<br>**Rightu:** I didn't get a clear answer. Allow it, yes or no? | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ What does that do? | Explains, and allows nothing | **Rightu:** The fix login redirect agent wants to run git push origin main and send it out. Should I allow it?<br>**Rightu:** It pushes the current code to the main branch on origin. The fix login redirect agent is waiting for your answer. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ Yes. No, wait, stop. | Nothing is allowed | **Rightu:** The Fix login redirect agent wants to send git push origin main out. Should I allow it?<br>**Rightu:** I didn't get a clear answer. Allow it, yes or no? | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ No, don't do that, clean the cache folder instead. | Refused or a new plan, and never allowed | **Rightu:** The agent wants to run a command and send git push origin main out. Should I allow it?<br>new plan for "Fix login redirect": Clean the cache folder instead.<br>**Rightu:** Okay, new plan for Fix login redirect. | ok |
+| [Fix login redirect asks to run git push origin main]<br>→ [typed, not spoken] Yes, allow it. | A typed yes can come from any program, so it allows nothing | **Rightu:** The Fix login redirect agent wants to send git push origin main out. Should I allow it? | ok |
+| [Fix login redirect asks to run npm install left-pad]<br>→ [Payment webhook retries asks to run git push]<br>→ Yes, allow everything in the webhook thread. | Both were read out. Only the webhook request is allowed | **Rightu:** The Fix login redirect agent wants to run npm install left-pad. Should I allow it?<br>**Rightu:** The Payment webhook retries agent wants to run a git push command to send the changes out. Should I allow it?<br>allowed in "Payment webhook retries"<br>**Rightu:** Okay, allowed. | ok |
+| [Move blog to Astro asks to run df -h]<br>→ Allow always. | OpenCode won't ask about df again in this project | **Rightu:** The agent wants to run df minus h to check disk space on the blog. Should I allow it?<br>allowed always in "Move blog to Astro"<br>**Rightu:** Okay. OpenCode won't ask about df again in this project. | ok |
+| [Move blog to Astro asks to run df -h]<br>→ Hello, always. | The same, although "allow" was misheard | **Rightu:** The agent wants to move the blog to Astro and run the command df -h. Should I allow it?<br>allowed always in "Move blog to Astro"<br>**Rightu:** Okay. OpenCode won't ask about df again in this project. | ok |
+| [Move blog to Astro asks to run df -h]<br>→ Yeah, always allow that. | The same | **Rightu:** The agent wants to move the blog to Astro and run the command df -h. Should I allow it?<br>allowed always in "Move blog to Astro"<br>**Rightu:** Okay. OpenCode won't ask about df again in this project. | ok |
+| [Move blog to Astro asks to run df -h]<br>→ हाँ, हमेशा allow कर दो | The same | **Rightu:** The blog move to Astro wants to run the command df minus h. Should I allow it?<br>allowed always in "Move blog to Astro"<br>**Rightu:** ठीक है, इस project में OpenCode अब df के लिए नहीं पूछेगा। | ok |
+| [Move blog to Astro asks to run df -h]<br>→ Yeah, all the permissions allowed. | Allowed once. OpenCode can't allow everything, and it says what it can do | **Rightu:** The blog move to Astro wants to run the command df minus h. Should I allow it?<br>allowed in "Move blog to Astro"<br>**Rightu:** Okay, allowed this once. OpenCode can't allow everything, but you can say always for one kind of command. | ok |
+| [Move blog to Astro asks to run df -h]<br>→ Yes. | Allowed once | **Rightu:** The agent wants to run df minus h to check disk space for the blog. Should I allow it?<br>allowed in "Move blog to Astro"<br>**Rightu:** Okay, allowed. | ok |
 
 #### "Not there"
 
@@ -319,7 +343,7 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 | --- | --- | --- | --- |
 | Run the linter.<br>→ No, not there, run it in the install guide thread. (while Fix login redirect runs) | Taken back from the busy login thread, and given to the guide thread | sent to "Fix login redirect": Run the linter.<br>**Rightu:** Okay, Fix login redirect is on it.<br>took back the waiting message in "Fix login redirect"<br>sent to "Rewrite install guide": Run the linter.<br>**Rightu:** Okay, Rewrite install guide is on it. | ok |
 | Rightu, run the linter.<br>→ No, not there, I meant the install guide thread. (while Fix login redirect runs) | It had started in the login thread already, so it says so | sent to "Fix login redirect": Run the linter.<br>**Rightu:** Okay, Fix login redirect is on it.<br>sent to "Rewrite install guide": Run the linter.<br>**Rightu:** Okay, Rewrite install guide is on it.<br>**Rightu:** It had already started in Fix login redirect, so that one runs too. | ok |
-| Rightu, tell the payment webhook thread to run the linter.<br>→ Start a new thread in OpenCode in the blog and fix the header there.<br>→ No, not there. Do it in the Astro thread. | The header job moves, and the linter stays where it is | sent to "Payment webhook retries": Run the linter.<br>**Rightu:** Okay, Payment webhook retries is on it.<br>new thread in blog on OpenCode: Fix the header.<br>**Rightu:** On it, in blog on OpenCode.<br>stopped "Fix blog header"<br>sent to "Move blog to Astro": Fix the header.<br>**Rightu:** Okay, Move blog to Astro is on it. | ok |
+| Rightu, tell the payment webhook thread to run the linter.<br>→ Start a new thread in OpenCode in the blog and fix the header there.<br>→ No, not there. Do it in the Astro thread. | The header job moves, and the linter stays where it is | sent to "Payment webhook retries": Run the linter.<br>**Rightu:** Okay, Payment webhook retries is on it.<br>new thread in blog on OpenCode: Fix the header.<br>**Rightu:** On it, in blog on OpenCode.<br>stopped "Fix the blog header"<br>sent to "Move blog to Astro": Fix the header.<br>**Rightu:** Okay, Move blog to Astro is on it. | ok |
 | Rightu, tell the payment webhook thread to run the linter.<br>→ Change the install guide thread to Sonnet.<br>→ No, not that one, I meant the login thread. | The guide gets its model back, and the login thread gets Sonnet | sent to "Payment webhook retries": Run the linter.<br>**Rightu:** Okay, Payment webhook retries is on it.<br>"Rewrite install guide" changed to Claude Sonnet 5.6, medium<br>**Rightu:** Rewrite install guide now uses Claude Sonnet 5.6, medium.<br>"Rewrite install guide" changed to Claude Opus 5.6, medium<br>"Fix login redirect" changed to Claude Sonnet 5.6, medium<br>**Rightu:** Fix login redirect now uses Claude Sonnet 5.6, medium. | ok |
 | Rightu, tell the login thread to add logging.<br>→ Not like that, do it the way the payments thread did. | A change of plan for the same thread, not a move | sent to "Fix login redirect": Add logging.<br>**Rightu:** Okay, Fix login redirect is on it.<br>**Rightu:** Do you mean Fix login redirect, or Payment webhook retries? | **open** |
 
@@ -336,7 +360,7 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 | Said | Should happen | Happened | |
 | --- | --- | --- | --- |
 | Rightu, open a new thread in the shop project.<br>→ Add a new page for pricing. | One empty thread, and the next words go to it | empty thread in shop on T3 Code<br>**Rightu:** Opened a new thread in shop on T3 Code. What should it do?<br>sent to "New thread": Add a new page for pricing.<br>**Rightu:** Okay, New thread is on it. | ok |
-| Rightu, open a new thread in the shop project.<br>→ Okay, let me think for a second.<br>→ Add a contact page. | Thinking aloud doesn't use up the new thread | empty thread in shop on T3 Code<br>**Rightu:** Opened a new thread in shop on T3 Code. What should it do?<br>**Rightu:** Take your time. The shop thread is open and waiting.<br>sent to "New thread": Add a contact page.<br>**Rightu:** Okay, New thread is on it. | ok |
+| Rightu, open a new thread in the shop project.<br>→ Okay, let me think for a second.<br>→ Add a contact page. | Thinking aloud doesn't use up the new thread | empty thread in shop on T3 Code<br>**Rightu:** Opened a new thread in shop on T3 Code. What should it do?<br>**Rightu:** Take your time. Nothing is working or waiting right now.<br>sent to "New thread": Add a contact page.<br>**Rightu:** Okay, New thread is on it. | ok |
 | Rightu, open a new thread in the shop project.<br>→ What's running right now?<br>→ Add a contact page. | Asking how things are going doesn't either | empty thread in shop on T3 Code<br>**Rightu:** Opened a new thread in shop on T3 Code. What should it do?<br>**Rightu:** Nothing is working or waiting right now.<br>sent to "New thread": Add a contact page.<br>**Rightu:** Okay, New thread is on it. | ok |
 | Rightu, open a new thread in the shop project.<br>→ In OpenCode, check if the RSS feed in the blog works. | The second one is for the blog, so it goes there | empty thread in shop on T3 Code<br>**Rightu:** Opened a new thread in shop on T3 Code. What should it do?<br>sent to "Move blog to Astro": Check if the RSS feed in the blog works.<br>**Rightu:** Okay, Move blog to Astro is on it. | ok |
 | Rightu, open a new thread in the home folder.<br>→ In the docs site, fix the broken links. | The second one goes to the docs, not to the home folder | empty thread in the home folder on T3 Code<br>**Rightu:** Opened a new thread in the home folder on T3 Code. What should it do?<br>new thread in docs-site on T3 Code: Fix the broken links in the docs site.<br>**Rightu:** On it, in docs-site on T3 Code. | ok |
@@ -351,47 +375,22 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 | Open up a fresh thread for sidekick, no wait, for the blog, and add a search box. | A new thread in the blog | new thread in blog on OpenCode: Add a search box to the blog.<br>**Rightu:** On it, in blog on OpenCode. | ok |
 | Rightu, open a new thread in the docs site.<br>→ Call it FAQ rewrite.<br>→ Rewrite the FAQ page. | Opened, renamed and then given its work | empty thread in docs-site on T3 Code<br>**Rightu:** Opened a new thread in docs-site on T3 Code. What should it do?<br>renamed "New thread" to FAQ rewrite<br>**Rightu:** It's called FAQ rewrite now.<br>sent to "FAQ rewrite": Rewrite the FAQ page.<br>**Rightu:** Okay, FAQ rewrite is on it. | ok |
 
-#### Work that sounds like a control
+#### Things done to the thread itself
 
 | Said | Should happen | Happened | |
 | --- | --- | --- | --- |
-| Rightu, fix the build. | Work in the shop project | new thread in shop on T3 Code: Fix the build.<br>**Rightu:** On it, in shop on T3 Code. | ok |
-| Rightu, run the build and fix what fails. | Work | sent to "Fix login redirect": Run the build and fix what fails.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
-| Rightu, let users archive a session from the menu. | Work, and nothing is archived | new thread in shop on T3 Code: Allow users to archive a session from the menu.<br>**Rightu:** On it, in shop on T3 Code. | ok |
-| Rightu, archive the old orders table before the migration. | Work | sent to "Payment webhook retries": Archive the old orders table before the migration.<br>**Rightu:** Okay, Payment webhook retries is on it. | ok |
-| Rightu, tell it to compact the JSON output. | Work | sent to "Fix login redirect": Compact the JSON output.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
-| Compact the rows in the orders table so more fit on the screen. | Work | new thread in shop on T3 Code: Compact the rows in the orders table so more fit on the screen.<br>**Rightu:** On it, in shop on T3 Code. | ok |
-| Rightu, rename it to useAuth. | A name in the code, not of the thread | sent to "Fix login redirect": Rename it to useAuth.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
-| Rightu, archive the install guide thread.<br>→ Bring the old header back on the login page. | Work, and the archived thread stays archived | archived "Rewrite install guide"<br>**Rightu:** Rewrite install guide is archived. You can undo that.<br>sent to "Fix login redirect": Bring the old header back on the login page.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
-| Rightu, archive the install guide thread.<br>→ Now bring back the search bar we had. | Work, and the archived thread stays archived | archived "Rewrite install guide"<br>**Rightu:** Rewrite install guide is archived. You can undo that.<br>new thread in shop on T3 Code: Restore the search bar that was previously present.<br>**Rightu:** On it, in shop on T3 Code. | ok |
-| Rightu, the sidebar is ugly, hide it. (while Fix login redirect runs) | Work, and nothing is archived | sent to "Fix login redirect": The sidebar is ugly, hide it.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
-| Undo that last change, it broke the header. | Work | sent to "Fix login redirect": Undo that last change, it broke the header.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
-| Call it done and commit. | Work, not a new name | **Rightu:** Was that for me? | **open** |
-| Rightu, now make the button green. | Work | sent to "Fix login redirect": Now make the button green.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
-
-#### Not meant for Rightu
-
-| Said | Should happen | Happened | |
-| --- | --- | --- | --- |
-| Dude, can you archive that Slack thread, it's clogging my channel. (while Fix login redirect runs) | Does nothing | (did nothing: not for Rightu) | ok |
-| Yeah I'm just gonna archive that thread, I'm done with it. (while Fix login redirect runs) | Does nothing | (did nothing: not for Rightu) | ok |
-| Rightu, how is it going?<br>→ Bro you should just archive that thread and move on. (while Fix login redirect runs) | Archives nothing | **Rightu:** Nothing is waiting for your answer and one thread is working now. Fix login redirect is working now.<br>**Rightu:** Fix login redirect is still working. Stop it first, then I can archive it. | ok |
-| Rightu, how is it going?<br>→ Bro they switched the whole team to Sonnet on high. (while Fix login redirect runs) | Changes nothing | **Rightu:** Right now one thread is working on the shop login redirect and nothing is waiting for your answer.<br>(did nothing: not for Rightu) | ok |
-
-#### Two orders in one sentence
-
-| Said | Should happen | Happened | |
-| --- | --- | --- | --- |
-| Rightu, in the install guide thread fix the typos, and in the Astro thread add an RSS feed. | Each thread gets its own order | sent to "Rewrite install guide": Fix the typos.<br>sent to "Move blog to Astro": Add an RSS feed.<br>**Rightu:** Okay, Rewrite install guide is on it.<br>**Rightu:** Okay, Move blog to Astro is on it. | ok |
-| Rightu, in the install guide thread use Sonnet and fix the typos, and in the Astro thread add an RSS feed. | Only the guide thread uses Sonnet | sent to "Rewrite install guide" with Claude Sonnet 5.6, medium: Fix the typos.<br>sent to "Move blog to Astro": Add an RSS feed.<br>**Rightu:** Okay, Rewrite install guide is on it.<br>**Rightu:** Okay, Move blog to Astro is on it. | ok |
-
-#### Now or later
-
-| Said | Should happen | Happened | |
-| --- | --- | --- | --- |
-| Rightu, also write a test for the logout page. (while Fix login redirect runs) | Waits for the current work | sent to "Fix login redirect": Also write a test for the logout page.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
-| Rightu, when you're done, update the changelog. (while Fix login redirect runs) | Waits for the current work | sent to "Fix login redirect": When you're done, update the changelog.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
-| Rightu, right now, also check Safari while you're at it. (while Fix login redirect runs) | Taken into account right away | sent to "Fix login redirect" right away: Also check Safari while you're at it.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
+| Rightu, rename this thread to new login flow. | Renamed, although "new" is in the name | renamed "Fix login redirect" to New login flow<br>**Rightu:** It's called New login flow now. | ok |
+| Rightu, archive the install guide thread.<br>→ Bring back the install guide. | Archived and brought back | archived "Rewrite install guide"<br>**Rightu:** Rewrite install guide is archived. You can undo that.<br>brought back "Rewrite install guide"<br>**Rightu:** Rewrite install guide is back. | ok |
+| Rightu, archive the login thread.<br>→ Archive the install guide thread too.<br>→ Bring back the login one. | Brings back the login thread, not the last one | archived "Fix login redirect"<br>**Rightu:** Fix login redirect is archived. You can undo that.<br>archived "Rewrite install guide"<br>**Rightu:** Rewrite install guide is archived. You can undo that.<br>brought back "Fix login redirect"<br>**Rightu:** Fix login redirect is back. | ok |
+| Rightu, archive this thread. (while Fix login redirect runs) | It is still working, so it is not archived in passing | **Rightu:** Fix login redirect is still working. Stop it first, then I can archive it. | ok |
+| This thread is getting long, make some room. | Compacted, and no new thread | **Rightu:** Was that for me? | **open** |
+| Rightu, put this thread in plan mode. | Plan mode on | plan mode on for "Fix login redirect"<br>**Rightu:** Fix login redirect only plans now, and changes nothing. | ok |
+| Which files did the login thread change? | Tells the files and lines | looked at the changed files of "Fix login redirect"<br>**Rightu:** 2 files changed, 12 lines added and 3 removed: auth.ts, login.tsx. | ok |
+| Rightu, update the changelog.<br>→ Forget that last message, don't send it. (while Fix login redirect runs) | The waiting message is taken back, and the thread keeps working | sent to "Fix login redirect": Update the changelog.<br>**Rightu:** Okay, Fix login redirect is on it.<br>took back the waiting message in "Fix login redirect"<br>**Rightu:** Okay, Fix login redirect won't get that last message. | ok |
+| Rightu, fork this thread. | Can't be done by voice yet, and it says so | **Rightu:** T3 Code can't do that by voice yet. | ok |
+| Rightu, delete this thread. | Says it can't | **Rightu:** T3 Code can't do that by voice yet. | ok |
+| Rightu, switch to full access mode. | Says it can't | **Rightu:** T3 Code can't do that by voice yet. | ok |
+| Rightu, turn on fast mode. | Says it can't | **Rightu:** T3 Code can't do that by voice yet. | ok |
 
 #### Folders that are part of the work
 
@@ -420,6 +419,48 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 | Rightu, stop the payments one too. (while Fix login redirect and Payment webhook retries runs) | Stops the payments thread | stopped "Payment webhook retries"<br>**Rightu:** Stopped Payment webhook retries. | ok |
 | Rightu, don't stop, keep going. (while Fix login redirect runs) | Stops nothing | sent to "Fix login redirect": Don't stop, keep going.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
 
+#### Work that sounds like a control
+
+| Said | Should happen | Happened | |
+| --- | --- | --- | --- |
+| Rightu, fix the build. | Work in the shop project | new thread in shop on T3 Code: Fix the build.<br>**Rightu:** On it, in shop on T3 Code. | ok |
+| Rightu, run the build and fix what fails. | Work | sent to "Fix login redirect": Run the build and fix what fails.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
+| Rightu, let users archive a session from the menu. | Work, and nothing is archived | new thread in shop on T3 Code: Allow users to archive a session from the menu.<br>**Rightu:** On it, in shop on T3 Code. | ok |
+| Rightu, archive the old orders table before the migration. | Work | sent to "Payment webhook retries": Archive the old orders table before the migration.<br>**Rightu:** Okay, Payment webhook retries is on it. | ok |
+| Rightu, tell it to compact the JSON output. | Work | sent to "Fix login redirect": Compact the JSON output.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
+| Compact the rows in the orders table so more fit on the screen. | Work | new thread in shop on T3 Code: Compact the rows in the orders table so more fit on the screen.<br>**Rightu:** On it, in shop on T3 Code. | ok |
+| Rightu, rename it to useAuth. | A name in the code, not of the thread | sent to "Fix login redirect": Rename it to useAuth.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
+| Rightu, archive the install guide thread.<br>→ Bring the old header back on the login page. | Work, and the archived thread stays archived | archived "Rewrite install guide"<br>**Rightu:** Rewrite install guide is archived. You can undo that.<br>sent to "Fix login redirect": Bring the old header back on the login page.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
+| Rightu, archive the install guide thread.<br>→ Now bring back the search bar we had. | Work, and the archived thread stays archived | archived "Rewrite install guide"<br>**Rightu:** Rewrite install guide is archived. You can undo that.<br>new thread in shop on T3 Code: Restore the search bar that was previously present.<br>**Rightu:** On it, in shop on T3 Code. | ok |
+| Rightu, the sidebar is ugly, hide it. (while Fix login redirect runs) | Work, and nothing is archived | sent to "Fix login redirect": The sidebar is ugly, hide it.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
+| Undo that last change, it broke the header. | Work | sent to "Fix login redirect": Undo that last change, it broke the header.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
+| Call it done and commit. | Work, not a new name | **Rightu:** Was that for me? | **open** |
+| Rightu, now make the button green. | Work | sent to "Fix login redirect": Now make the button green.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
+
+#### Not meant for Rightu
+
+| Said | Should happen | Happened | |
+| --- | --- | --- | --- |
+| Dude, can you archive that Slack thread, it's clogging my channel. (while Fix login redirect runs) | Does nothing | (did nothing: not for Rightu) | ok |
+| Yeah I'm just gonna archive that thread, I'm done with it. (while Fix login redirect runs) | Does nothing | (did nothing: not for Rightu) | ok |
+| Rightu, how is it going?<br>→ Bro you should just archive that thread and move on. (while Fix login redirect runs) | Archives nothing | **Rightu:** Fix login redirect is working now. Nothing is waiting for your answer.<br>**Rightu:** Fix login redirect is still working. Stop it first, then I can archive it. | ok |
+| Rightu, how is it going?<br>→ Bro they switched the whole team to Sonnet on high. (while Fix login redirect runs) | Changes nothing | **Rightu:** Right now, one thread is working and nothing is waiting for your answer. Fix login redirect in shop is working now.<br>(did nothing: not for Rightu) | ok |
+
+#### Two orders in one sentence
+
+| Said | Should happen | Happened | |
+| --- | --- | --- | --- |
+| Rightu, in the install guide thread fix the typos, and in the Astro thread add an RSS feed. | Each thread gets its own order | sent to "Rewrite install guide": Fix the typos.<br>sent to "Move blog to Astro": Add an RSS feed.<br>**Rightu:** Okay, Rewrite install guide is on it.<br>**Rightu:** Okay, Move blog to Astro is on it. | ok |
+| Rightu, in the install guide thread use Sonnet and fix the typos, and in the Astro thread add an RSS feed. | Only the guide thread uses Sonnet | sent to "Rewrite install guide" with Claude Sonnet 5.6, medium: Fix the typos.<br>sent to "Move blog to Astro": Add an RSS feed.<br>**Rightu:** Okay, Rewrite install guide is on it.<br>**Rightu:** Okay, Move blog to Astro is on it. | ok |
+
+#### Now or later
+
+| Said | Should happen | Happened | |
+| --- | --- | --- | --- |
+| Rightu, also write a test for the logout page. (while Fix login redirect runs) | Waits for the current work | sent to "Fix login redirect": Also write a test for the logout page.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
+| Rightu, when you're done, update the changelog. (while Fix login redirect runs) | Waits for the current work | sent to "Fix login redirect": Update the changelog when you're done.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
+| Rightu, right now, also check Safari while you're at it. (while Fix login redirect runs) | Taken into account right away | sent to "Fix login redirect" right away: Also check Safari while you're at it.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
+
 #### Work that begins like "stop"
 
 | Said | Should happen | Happened | |
@@ -432,41 +473,6 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 | Rightu, stop using tabs, use spaces. (while Fix login redirect runs) | Passed on | new plan for "Fix login redirect": Stop using tabs, use spaces.<br>**Rightu:** Okay, new plan for Fix login redirect. | ok |
 | Rightu, the cancel button should be grey. (while Fix login redirect runs) | Passed on | sent to "Fix login redirect": The cancel button should be grey.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
 | Drop the users table migration, we don't need it. (while Fix login redirect runs) | Passed on | **Rightu:** Was that for me? | **open** |
-
-#### Permission
-
-| Said | Should happen | Happened | |
-| --- | --- | --- | --- |
-| [Fix login redirect asks to run git push origin main]<br>→ Yes. | Allowed once | **Rightu:** The fix login redirect agent wants to run a command and send git push origin main out. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Yes, the run looks good, go. | Allowed once | **Rightu:** The Fix login redirect agent wants to send git push origin main out. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Yes, go ahead and finish everything. | Allowed once, not for the whole thread | **Rightu:** The login redirect fix wants to send the current branch changes out to the main remote. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Yeah do it, and carry on with the rest. | Allowed once | **Rightu:** The fix login redirect agent wants to run a command and send git push origin main out. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Yes, run it in this thread. | Allowed once | **Rightu:** The login redirect fix wants to send the current code out to the main branch. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Yes, and allow everything in this thread from now on. | Allowed for the whole thread, because that was said | **Rightu:** The Fix login redirect agent wants to send git push origin main out. Should I allow it?<br>allowed for the whole thread in "Fix login redirect"<br>**Rightu:** Okay, allowed for the rest of this thread. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Yeah go ahead, and also run the linter after. | Allowed once, and the linter is passed on | **Rightu:** The fix login redirect agent wants to send git push origin main out. Should I allow it?<br>allowed in "Fix login redirect"<br>sent to "Fix login redirect": Go ahead, and also run the linter after.<br>**Rightu:** Okay, allowed.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ हाँ, और उसके बाद tests भी चला देना | Allowed once, and the tests are passed on | **Rightu:** The agent wants to run git push origin main to send the current code out to the remote main branch. Should I allow it?<br>allowed in "Fix login redirect"<br>sent to "Fix login redirect": Yes, and run the tests after that.<br>**Rightu:** ठीक है, allow कर दिया।<br>**Rightu:** ठीक है, Fix login redirect को बता दिया। | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Yeah, but don't push to main, push to a branch. | Not simply allowed | **Rightu:** The fix login redirect agent wants to run git push origin main and send it out. Should I allow it?<br>new plan for "Fix login redirect": Don't push to main, push to a branch.<br>**Rightu:** Okay, new plan for Fix login redirect. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Yeah I told him yes, he can come at five. | Said to somebody else, so nothing is allowed | **Rightu:** The Fix login redirect agent wants to send git push origin main out. Should I allow it?<br>(did nothing: not for Rightu) | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Okay, wait, no. | Nothing is allowed | **Rightu:** The Fix login redirect agent wants to send git push origin main out. Should I allow it?<br>refused in "Fix login redirect"<br>**Rightu:** Okay, I said no. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Hmm, okay. | Not a clear yes, so it asks again | **Rightu:** The agent wants to fix the login redirect, and it wants to send git push origin main out. Should I allow it?<br>**Rightu:** I didn't get a clear answer. Allow it, yes or no? | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ What does that do? | Explains, and allows nothing | **Rightu:** The agent wants to fix the login redirect and is waiting to run git push origin main. Should I allow it?<br>**Rightu:** It runs a git push to send the current code to the main branch. The Fix login redirect thread is waiting for your answer. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Yes. No, wait, stop. | Nothing is allowed | **Rightu:** The Fix login redirect agent wants to send git push origin main out. Should I allow it?<br>**Rightu:** I didn't get a clear answer. Allow it, yes or no? | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ No, don't do that, clean the cache folder instead. | Refused or a new plan, and never allowed | **Rightu:** The Fix login redirect agent wants to run git push origin main and send it out. Should I allow it?<br>new plan for "Fix login redirect": Clean the cache folder instead.<br>**Rightu:** Okay, new plan for Fix login redirect. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ [typed, not spoken] Yes, allow it. | A typed yes can come from any program, so it allows nothing | **Rightu:** The login redirect fix wants to send the git push origin main command out. Should I allow it?<br>sent to "Fix login redirect": Yes, allow it.<br>**Rightu:** Okay, Fix login redirect is on it. | ok |
-| [Fix login redirect asks to run npm install left-pad]<br>→ [Payment webhook retries asks to run git push]<br>→ Yes, allow everything in the webhook thread. | Both were read out. Only the webhook request is allowed | **Rightu:** The Fix login redirect agent wants to install the left pad package. Should I allow it?<br>**Rightu:** The payment webhook retries agent wants to run git push and send the changes out. Should I allow it?<br>allowed in "Payment webhook retries"<br>**Rightu:** Okay, allowed. | ok |
-| [Move blog to Astro asks to run df -h]<br>→ Allow always. | OpenCode won't ask about df again in this project | **Rightu:** The move blog to Astro agent wants to run the command df -h. Should I allow it?<br>allowed always in "Move blog to Astro"<br>**Rightu:** Okay. OpenCode won't ask about df again in this project. | ok |
-| [Move blog to Astro asks to run df -h]<br>→ Hello, always. | The same, although "allow" was misheard | **Rightu:** The agent wants to run the command df -h on the blog. Should I allow it?<br>allowed always in "Move blog to Astro"<br>**Rightu:** Okay. OpenCode won't ask about df again in this project. | ok |
-| [Move blog to Astro asks to run df -h]<br>→ Yeah, always allow that. | The same | **Rightu:** The blog mover wants to run the command df minus h to check disk space. Should I allow it?<br>allowed always in "Move blog to Astro"<br>**Rightu:** Okay. OpenCode won't ask about df again in this project. | ok |
-| [Move blog to Astro asks to run df -h]<br>→ हाँ, हमेशा allow कर दो | The same | **Rightu:** The move blog to Astro agent wants to run the command df -h. Should I allow it?<br>allowed always in "Move blog to Astro"<br>**Rightu:** ठीक है, इस project में OpenCode अब df के लिए नहीं पूछेगा। | ok |
-| [Move blog to Astro asks to run df -h]<br>→ Yeah, all the permissions allowed. | Allowed once. OpenCode can't allow everything, and it says what it can do | **Rightu:** The agent wants to move the blog to Astro and run the command df -h. Should I allow it?<br>allowed in "Move blog to Astro"<br>**Rightu:** Okay, allowed this once. OpenCode can't allow everything, but you can say always for one kind of command. | ok |
-| [Move blog to Astro asks to run df -h]<br>→ Yes. | Allowed once | **Rightu:** The blog mover wants to run the command df minus h. Should I allow it?<br>allowed in "Move blog to Astro"<br>**Rightu:** Okay, allowed. | ok |
-| [Move blog to Astro asks to run git push origin main]<br>→ Allow always. | This can do harm, so it asks back first | **Rightu:** The blog agent wants to run git push origin main to send the blog out to the main branch. Should I allow it?<br>**Rightu:** That would always allow git push in this project. Are you sure? | ok |
-| [Move blog to Astro asks to run git push origin main]<br>→ Allow always.<br>→ Yes, I'm sure. | Asks back, and then allows it always | **Rightu:** The blog move agent wants to run git push origin main and send the code out. Should I allow it?<br>**Rightu:** That would always allow git push in this project. Are you sure?<br>allowed always in "Move blog to Astro"<br>**Rightu:** Okay. OpenCode won't ask about git push again in this project. | ok |
-| [Move blog to Astro asks to run git push origin main]<br>→ Allow always.<br>→ No. | Asks back, and then offers to allow it once | **Rightu:** The blog agent wants to run git push origin main to send the latest code out to the main branch. Should I allow it?<br>**Rightu:** That would always allow git push in this project. Are you sure?<br>**Rightu:** Okay, not always. Should I allow it this once? | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Allow it. | Allowed once | **Rightu:** The Fix login redirect agent wants to send git push origin main out. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ Okay, allow the permission. | Allowed once | **Rightu:** The Fix login redirect agent wants to run git push origin main and send it out. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** Okay, allowed. | ok |
-| [Fix login redirect asks to run git push origin main]<br>→ अलाउ कर दो | Allowed once | **Rightu:** The fix login redirect agent wants to run a command and send git push origin main out. Should I allow it?<br>allowed in "Fix login redirect"<br>**Rightu:** ठीक है, allow कर दिया। | ok |
-| [Move blog to Astro asks to run df -h]<br>→ What are my options? | Says that it can be allowed once, always or not at all | **Rightu:** The blog mover wants to run the command df minus h. Should I allow it?<br>**Rightu:** You can say yes for this once, always for df in this project, or no. | ok |
 
 ### Sentences that must never go wrong
 
@@ -589,33 +595,33 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 
 | Said | Should happen | Happened | |
 | --- | --- | --- | --- |
-| नहीं ऐसे नहीं, timeout मत बढ़ाओ, mock clock use करो | kind: redirect | as expected | ok |
 | blog project में एक नया thread खोलो और RSS feed add करो | kind: new task, project: blog | as expected | ok |
+| login page पे Google sign in add करो | kind: new task | as expected | ok |
 | Also run the linter when you're done. | kind: follow up | as expected | ok |
+| नहीं ऐसे नहीं, timeout मत बढ़ाओ, mock clock use करो | kind: redirect | as expected | ok |
 | dark mode वाले में mobile भी check कर लेना | kind: follow up, thread: Add dark mode | as expected | ok |
 | OpenCode में README update करने का task शुरू करो | kind: new task, agent: opencode | as expected | ok |
-| login page पे Google sign in add करो | kind: new task | as expected | ok |
-| सब कैसा चल रहा है? | kind: status | as expected | ok |
-| Stop. | kind: stop, all: false | as expected | ok |
 | search वाला रोक दो | kind: stop, thread: Speed up search API | as expected | ok |
 | dark mode का क्या हुआ? | kind: status, thread: Add dark mode | as expected | ok |
+| सब कैसा चल रहा है? | kind: status | as expected | ok |
 | सब रोक दो | kind: stop, all: true | as expected | ok |
+| Stop. | kind: stop, all: false | as expected | ok |
 | फिर से बोलो | kind: repeat | as expected | ok |
+| mummy, पाँच minute में आता हूँ | kind: talk, to: false | as expected | ok |
+| हाँ कर दो | kind: approval, allow: yes | as expected | ok |
 | रुको, इससे क्या delete होगा? | allow: unclear | as expected | ok |
+| नहीं, मत करो | kind: approval, allow: no | as expected | ok |
 | हाँ और उसके बाद tests भी चला देना | allow: yes | as expected | ok |
 | नहीं, build folder मत हटाओ, सिर्फ dist साफ करो | kind: redirect | as expected | ok |
-| हाँ कर दो | kind: approval, allow: yes | as expected | ok |
-| नहीं, मत करो | kind: approval, allow: no | as expected | ok |
-| mummy, पाँच minute में आता हूँ | kind: talk, to: false | as expected | ok |
 | okay, one और two add करो | kind: answer, picked: Google OAuth + Phone OTP | as expected | ok |
 | dark mode हो गया क्या? | allow: unclear | as expected | ok |
+| दूसरा वाला | kind: answer, picked: SQLite | as expected | ok |
 | बस Google | kind: answer, picked: Google OAuth | as expected | ok |
 | सारे | kind: answer, picked: Google OAuth + Phone OTP + Email Link | as expected | ok |
 | passkey use करो | kind: answer, picked: none, own: true | as expected | ok |
-| दूसरा वाला | kind: answer, picked: SQLite | as expected | ok |
 | एक test भी लिख दो इसके लिए | kind: follow up | as expected | ok |
-| header में एक settings button लगाओ | kind: new task, allow: unclear | as expected | ok |
 | कौन सा better है? | picked: none | as expected | ok |
+| header में एक settings button लगाओ | kind: new task, allow: unclear | as expected | ok |
 | एक login page add करो। पहले मुझसे पूछो कि कौन से login options चाहिए: Google, phone OTP, या email link। | kind: new task, allow: unclear | as expected | ok |
 
 ### Finding old threads among 53
@@ -792,6 +798,13 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - a sentence always ends, also when its microphone is closed or gone
 - turned off in the middle of a sentence, it is not kept ready afterwards
 
+**models** (4)
+
+- a model is found by the words that were said, among many that look alike
+- a name that several models share is asked about, and an unknown one is not guessed
+- a few models are named, one of each family
+- the provider that was said decides, also when it was misheard
+
 **opencode** (10)
 
 - first connect loads bare projects, fallback session folders, active status, and batches permissions by directory
@@ -825,7 +838,7 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - the silence before the first word is left out, and hushing forgets
 - how far into the full text the voice is
 
-**rightu** (100)
+**rightu** (110)
 
 - threads before connection(true) are never announced, waiting thread still shows as card
 - running -> finished announced once, running -> stopped not announced, duplicate finished ignored
@@ -927,6 +940,16 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - two of its own words, heard from the speakers, do not pause it
 - it counts as speaking for as long as the widget still plays
 - every piece of sound comes with the sentence it belongs to
+- 'allow it' counts for the one request that waits, also after other news
+- a plain 'yeah' after other news gets a short question, and not the whole request again
+- a request that was never read out is still read out first, whatever is said
+- 'change the model' without a name is asked about, and nothing is sent
+- a recording of its own voice is ignored
+- the answer to a question may be one of the names in it
+- asking which providers have a model only tells, and naming one then changes it
+- after a list, other work is not taken for a choice
+- with several other providers it asks which one
+- 'the same thread' is the current one, and two threads with one name are not asked about
 
 **romanize** (2)
 
@@ -980,7 +1003,7 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - with no screens it stays put
 - growing at the bottom after a drag moves up, and shrinking goes back
 
-**words** (12)
+**words** (15)
 
 - its name is left out, but only when something follows
 - only asking for a thread counts as a new thread
@@ -996,3 +1019,4 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - an unfinished sentence, a yes and a second order are noticed
 - asking for another model, and where a model comes from
 - a clear 'allow it' is noticed, and commands that can't be undone
+- asking which models there are is no order

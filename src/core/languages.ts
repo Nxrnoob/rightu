@@ -59,6 +59,11 @@ export type MorePhrase =
   | "notAlways"
   | "whichModel"
   | "modelsThere"
+  | "whichProvider"
+  | "oneProvider"
+  | "fromProviders"
+  | "someModels"
+  | "allModels"
   | "allowShort"
   | "choices"
   | "choicesAlways"
@@ -133,6 +138,11 @@ export const ENGLISH: Lines = {
   notAlways: "Okay, not always. Should I allow it this once?",
   whichModel: "Which model? {app} has {models}.",
   modelsThere: "I can't find that model in {app}. It has {models}. Which one?",
+  whichProvider: "{model} also comes from {providers}. Which one?",
+  oneProvider: "{model} only comes from {providers} in {app}.",
+  fromProviders: "{app} has {model} from {providers}.",
+  someModels: "{app} has {models}, and {count} more.",
+  allModels: "{app} has {models}.",
   allowShort: "Allow {thread} to go on? Yes or no.",
   choices: "You can say yes or no.",
   choicesAlways: "You can say yes for this once, always for {covers} in this project, or no.",
@@ -201,6 +211,11 @@ export const LANGUAGES: Language[] = [
       notAlways: "ठीक है, हमेशा नहीं। इस बार allow करूँ?",
       whichModel: "कौन सा model? {app} में {models} हैं।",
       modelsThere: "{app} में वो model नहीं मिला। वहाँ {models} हैं। कौन सा?",
+      whichProvider: "{model} {providers} से भी मिलता है। कौन सा?",
+      oneProvider: "{app} में {model} सिर्फ़ {providers} से मिलता है।",
+      fromProviders: "{app} में {model} {providers} से मिलता है।",
+      someModels: "{app} में {models} हैं, और {count} और।",
+      allModels: "{app} में {models} हैं।",
       allowShort: "{thread} को allow करूँ? हाँ या ना?",
       choices: "हाँ या ना बोल सकते हो।",
       choicesAlways: "इस बार के लिए हाँ, इस project में {covers} के लिए always, या ना बोल सकते हो।",

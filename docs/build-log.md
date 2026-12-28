@@ -150,4 +150,12 @@ Tried with a real microphone and the T3 Code used for daily work.
 | 23:08 | Seventh try by a person | "Use Gemini Helium in Antigravity" started with the model used before. "From OpenCode Go" and "change the provider" were not followed |
 | 23:20 | The provider that was said decides where a model comes from | The five sentences of that try were tested on the real list of models, and all found the right one. 178 simulated talks, 147 tests |
 
+## 28 December 2026: one version
+
+| Time | What | Result |
+| --- | --- | --- |
+| 13:03 | Eighth try by a person, with the new look | "Change that thread to the OpenCode Go provider" and "in the same thread" were not understood. The new look didn't have the model fixes of 26 December yet |
+| 17:36 | The new look and the model fixes are one version now | All tests of both pass together |
+| 17:45 | Listing models and providers, changing only the provider, "the same thread", and two threads with one name | The sentences of that try work with Sarvam's real models and pretend apps. 185 simulated talks, 204 tests |
+
 Simulated users type their words, so this does not test hearing. The agents they talk about are played by a model and are less reliable than real ones.

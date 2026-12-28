@@ -4,9 +4,9 @@ import { harmlessAlways } from "./safe.ts";
 import { homedir } from "node:os";
 import { basename } from "node:path";
 import { HOME, mentions, type Announcement, type Control, type Decision, type Director, type Heard } from "./director.ts";
-import { effortName, examples, type Use, providerName } from "./models.ts";
+import { effortName, examples, type Use, providerName, chooseModel, doubles, likelyModels, providerSaid, type Model } from "./models.ts";
 import { findFolder } from "./folders.ts";
-import { addsMore, asksChoices, bringsBack, cantUndo, saysAllow, saysNo, spokenList, dangles, folderNamed, lets, meansHere, NAME, onlyAnEffort, opensThread, sameAgain, saysLevel, saysAlways, saysNew, saysYes, threadNamed, withoutName } from "./words.ts";
+import { addsMore, asksChoices, bringsBack, cantUndo, saysAllow, saysNo, spokenList, dangles, folderNamed, lets, meansHere, NAME, onlyAnEffort, opensThread, sameAgain, saysLevel, saysAlways, saysNew, saysYes, threadNamed, withoutName, namesBrand, sameThread, listed } from "./words.ts";
 import { Emitter } from "./emitter.ts";
 import type { Words } from "./hearing.ts";
 import { ENGLISH, languageFor, styleOf, type Language, type MorePhrase, type Phrase, type Style } from "./languages.ts";
@@ -192,7 +192,7 @@ function contentOf({ pending, lastError, lastReply, status }: Thread): string {
 /** Single words that are enough to cut in with. */
 const CUT_IN = /^\W*(?:stop|wait|no|yes|okay|ruko|bas|haan|nahi|chup|रुको|बस|हाँ|नहीं|चुप)(?![\p{L}\p{M}])/iu;
 
-type Unfinished = { kind: "new_task" | "stop" | "question" | "order" | "opened" | "model"; text: string; at: number; decision?: Heeded; key?: string; model?: string };
+type Unfinished = { kind: "new_task" | "stop" | "question" | "order" | "opened" | "model" | "provider"; text: string; at: number; decision?: Heeded; key?: string; model?: string; /** The same model from several providers, and whether the user was asked to choose. */ rows?: Model[]; asked?: boolean };
 
 interface Half {
   text: string;
@@ -203,7 +203,7 @@ interface Half {
 }
 
 /** A decision, with the words that named the model if those were said in another sentence. */
-type Heeded = Decision & { /** Given again to another thread. */ moved?: boolean; modelText?: string; /** Found, but asked for with an effort it does not have. */ modelId?: string };
+type Heeded = Decision & { /** Given again to another thread. */ moved?: boolean; modelText?: string; /** Found, but asked for with an effort it does not have. */ modelId?: string; /** Chosen from the providers that were just named. */ chosen?: Model };
 
 export class Rightu extends Emitter<RightuEvents> {
   #o: RightuOptions;
@@ -675,6 +675,13 @@ export class Rightu extends Emitter<RightuEvents> {
     // "Ask it to…" is about the thread they are in. A model sometimes picks another one from the list.
     const here = this.#focused();
     if (here && decision.thread && decision.thread.key !== here.key && !decision.specific && !mentions(text, this.#asSaid(decision.thread), WORK_KINDS.has(decision.kind))) decision.thread = null;
+    const twin = (one: Thread, other: Thread) => one.agent === other.agent && one.title === other.title;
+    if (here && sameThread(text) && (!decision.thread || twin(decision.thread, here))) (decision.thread = here), (decision.specific = false);
+    // Asking which of two threads with the same name is meant can't be answered. It is the current one, or else the latest.
+    const [first, second] = decision.maybe;
+    if (!decision.thread && decision.specific && first && second && twin(first, second) && mentions(text, { ...first, projectName: "", lastReply: null })) {
+      decision.thread = here && twin(here, first) ? here : first.updatedAt >= second.updatedAt ? first : second;
+    } else if (here && decision.thread && !decision.project && twin(decision.thread, here)) decision.thread = here;
     // "In OpenCode, tell the login thread…" is not about a login thread in another app.
     if (decision.thread && decision.agent && decision.thread.agent !== decision.agent) {
       decision.thread = null;
@@ -813,6 +820,15 @@ export class Rightu extends Emitter<RightuEvents> {
       }
       // Thinking aloud or asking how things are going doesn't use up the opened thread.
       if (opened && (["talk", "status", "more", "repeat"].includes(decision.kind) || (!elsewhere && !decision.task))) this.#unfinished = { ...earlier, at: Date.now() };
+      if (earlier.kind === "provider" && earlier.decision && earlier.rows && countWords(text) <= 10 && !["stop", "approval"].includes(decision.kind)) {
+        const from = providerSaid(text, earlier.rows);
+        const chosen = earlier.rows.find((row) => row.provider === from);
+        if (chosen) return this.#act(earlier.text, { ...earlier.decision, chosen }, asked, history, stops);
+        if (earlier.asked && countWords(text) <= 4 && !decision.thread && WORK_KINDS.has(decision.kind)) {
+          this.#unfinished = { ...earlier, at: Date.now() };
+          return this.#speakText(this.#lastSaid() ?? this.#line("notSure"));
+        }
+      }
       if (earlier.kind === "model" && earlier.decision && lets(text) && !decision.model && text.length < 60) {
         return this.#act(earlier.text, { ...earlier.decision, model: false }, asked, history, stops);
       }
@@ -893,6 +909,7 @@ export class Rightu extends Emitter<RightuEvents> {
     const keepOpened = () => {
       if (earlier?.kind === "opened" && !this.#unfinished) this.#unfinished = { ...earlier, at: Date.now() };
     };
+    if (decision.lists) return this.#tellModels(text, decision).finally(keepOpened);
     if (decision.model && !decision.task && !saysNew(text) && MODEL_KINDS.has(decision.kind)) return this.#changeModel(text, decision).finally(keepOpened);
     if (this.#archived.length && bringsBack(text) && (decision.control === "unarchive" || /thread|session/i.test(text) || this.#archived.some((thread) => mentions(text, { ...thread, projectName: "", lastReply: null }))) && !(decision.task && countWords(text) > 7)) return this.#control(text, "unarchive", decision);
     if (decision.control && !saysNew(text) && decision.kind !== "answer" && decision.kind !== "repeat" && (decision.kind !== "approval" || decision.allow === "unclear")) return this.#control(text, decision.control, decision).finally(keepOpened);
@@ -1054,11 +1071,19 @@ export class Rightu extends Emitter<RightuEvents> {
     };
     if (!connector.models || !connector.useModel) return stuck("noModel");
     const { list, now, usual } = await connector.models(threadId, projectId);
-    const { named, model: found, effort, between, from } = await this.#o.director.pick(said, list, now, usual, [...this.#threads.values()].some((one) => one.id === threadId && one.status === "failed"));
+    const { named, model: found, effort, between, providers } = decision.chosen ? { named: true, model: decision.chosen, effort: null, between: undefined, providers: undefined } : await this.#o.director.pick(said, list, now, usual, [...this.#threads.values()].some((one) => one.id === threadId && one.status === "failed"));
     // The provider in use may be the one that doesn't work, so the others are named first.
     const models = examples(list, list.find((one) => one.id === now?.model)?.provider, usual);
     const model = found ?? (named ? null : list.find((one) => one.id === (decision.modelId ?? now?.model)));
     this.#trace({ what: "picked a model", said, named, model: model?.id ?? null, effort });
+    if (!model && providers) {
+      const other = providers[0] ?? list.find((one) => one.id === now?.model);
+      if (!other) return stuck("noModel");
+      const from = listed((providers.length ? providers : [other]).map((one) => providerName(one.provider)));
+      await this.#speakText(this.#fill(providers.length ? "whichProvider" : "oneProvider", { app: connector.label, model: other.name, providers: from }));
+      if (providers.length) this.#unfinished = { kind: "provider", text, at: Date.now(), decision, rows: providers, asked: true };
+      return null;
+    }
     if (!model && between && between.length > 1) {
       this.#unfinished = { kind: "model", text, at: Date.now(), decision };
       await this.#speakText(this.#line("whichOf").replace("{a}", between[0]!.name).replace("{b}", between[1]!.name));
@@ -1073,7 +1098,52 @@ export class Rightu extends Emitter<RightuEvents> {
     // The effort in use stays if the new model has it too. Otherwise that model's own usual one is used.
     const chosen = effort ?? now?.effort;
     const has = chosen && model.efforts.includes(chosen) ? chosen : undefined;
-    return { use: { model: model.id, ...(has && { effort: has }) }, label: [model.name, ...(from ? [providerName(from)] : []), ...(has ? [effortName(has)] : [])].join(", ") };
+    return { use: { model: model.id, ...(has && { effort: has }) }, label: this.#modelLabel(model, list, has) };
+  }
+
+  /** With the provider, when the same model comes from several. Otherwise nobody knows which one is used. */
+  #modelLabel(model: Model, list: Model[], effort?: string): string {
+    const from = doubles(model, list).length > 1 ? providerName(model.provider) : "";
+    const name = !from ? model.name : this.#style === "english" ? `${model.name} from ${from}` : `${model.name}, ${from}`;
+    return effort ? `${name}, ${effortName(effort)}` : name;
+  }
+
+  /** "What DeepSeek models are there?" Only tells, and changes nothing. */
+  async #tellModels(text: string, decision: Heeded): Promise<void> {
+    const focus = this.#focused();
+    const thread = decision.thread ?? (focus && (!decision.agent || focus.agent === decision.agent) ? focus : null);
+    const connector = this.#connector(decision.agent ?? thread?.agent ?? this.#o.defaultAgent ?? "t3code");
+    const app = connector.label;
+    const { list, now, usual = [] } = (await connector.models?.(thread?.id ?? null, thread?.projectId ?? connector.projects()[0]?.id ?? "")) ?? { list: [], now: null };
+    if (!list.length) return this.#speakText(this.#fill("noModel", { app }));
+    const from = providerSaid(text, list);
+    const there = from ? list.filter((one) => one.provider === from) : list;
+    this.#trace({ what: "told the models", app, from: from ?? null, count: there.length });
+    const some = (models: Model[]) => {
+      const names = [...new Set(models.map((one) => one.name))];
+      const told = examples(models, undefined, from ? [] : usual).split(", ");
+      const left = names.filter((name) => !told.includes(name)).length;
+      const place = from ? providerName(from) : app;
+      return left ? this.#fill("someModels", { app: place, models: told.join(", "), count: String(left) }) : this.#fill("allModels", { app: place, models: listed(told) });
+    };
+    if (namesBrand(text)) {
+      const likely = likelyModels(text, there, usual);
+      const { model, between } = chooseModel(text, likely);
+      // Several kinds of one brand: name those, and not the whole list.
+      if (!model) return this.#speakText(between.length || likely.length ? some(likely) : this.#fill("noModel", { app }));
+      const rows = doubles(model, list);
+      const current = list.find((one) => one.id === now?.model);
+      if (thread && rows.length > 1) {
+        this.#unfinished = { kind: "provider", text: `Change the model to ${model.name}`, at: Date.now(), decision: { ...decision, kind: "follow_up", lists: false, model: true, task: false, thread, specific: true }, rows };
+      }
+      const uses = thread && current && rows.some((one) => one.id === current.id) ? ` ${this.#fill("uses", { thread: shortTitle(thread.title), model: this.#modelLabel(current, list) })}` : "";
+      return this.#speakText(this.#fill("fromProviders", { app, model: model.name, providers: listed(rows.map((one) => providerName(one.provider))) }) + uses);
+    }
+    if (/providers?/i.test(text) && !from) {
+      const providers = [...new Set([...usual, ...list.map((one) => one.provider)])].filter((one) => list.some((model) => model.provider === one));
+      return this.#speakText(this.#fill("fromProviders", { app, model: `${list.length} models`, providers: listed(providers.slice(0, 6).map(providerName)) }));
+    }
+    return this.#speakText(some(there));
   }
 
   /** Changes or tells the model of a thread. */
@@ -1090,9 +1160,10 @@ export class Rightu extends Emitter<RightuEvents> {
     const title = shortTitle(thread.title);
     if (decision.kind === "question" || decision.kind === "status") {
       const { list, now } = (await connector.models?.(thread.id, thread.projectId)) ?? { list: [], now: null };
-      const name = list.find((one) => one.id === now?.model)?.name ?? now?.model.split("/").at(-1);
+      const used = list.find((one) => one.id === now?.model);
+      const name = used ? this.#modelLabel(used, list, now?.effort) : now?.model.split("/").at(-1);
       if (!name) return this.#speakText(this.#fill("noModel", { app: connector.label }));
-      return this.#speakText(this.#fill("uses", { thread: title, model: now?.effort ? `${name}, ${effortName(now.effort)}` : name }));
+      return this.#speakText(this.#fill("uses", { thread: title, model: name }));
     }
     const picked = await this.#pickModel(text, decision, connector, thread.id, thread.projectId);
     if (!picked) return;

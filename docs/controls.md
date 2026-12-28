@@ -10,6 +10,7 @@ Checked against T3 Code 0.1.17 and OpenCode 2.6.6 on 26 December 2026.
 | "Open a new thread in the home folder" | yes. A new folder is added as a project | yes |
 | "…with Sonnet on high" | yes | yes |
 | "Change the effort to low", "Which model is it using?" | yes | yes |
+| "Change the provider to OpenCode Go", "Which DeepSeek providers are there?" | yes | yes |
 | "Tell the payments thread to…" | yes | yes |
 | "Right now" or "when you're done" for a busy thread | yes | yes |
 | "No, not there. In the login thread" | yes | yes |

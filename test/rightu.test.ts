@@ -2244,3 +2244,73 @@ test("102. the answer to a question may be one of the names in it", async () => 
   await aloud(rightu, ears, "DeepSeek V4.1 Flash");
   assert.deepEqual(calls, [["useModel", "a", { model: "go/flash", effort: "low" }]]);
 });
+
+const SAME = [
+  { id: "opencode/hyper/flash-1214", name: "DeepSeek V4.1 Flash 1214", provider: "hyper", efforts: [] },
+  { id: "opencode/opencode-go/flash", name: "DeepSeek V4.1 Flash 1214", provider: "opencode-go", efforts: [] },
+  { id: "opencode/openrouter/flash", name: "DeepSeek V4.1 Flash 1214", provider: "openrouter", efforts: [] },
+  { id: "claudeAgent/opus", name: "Claude Opus 5.6", provider: "claudeAgent", efforts: [] },
+];
+function failing(list = SAME) {
+  const parts = setup();
+  const calls = able(parts.connector);
+  Object.assign(parts.connector, { models: async () => ({ list, now: { model: list[0]!.id }, usual: ["hyper", "opencode-go"] }) });
+  const old = makeThread({ id: "old", title: "Check t3 code version", status: "failed", updatedAt: Date.now() - 900_000 });
+  const now = makeThread({ id: "now", title: "Check t3 code version", status: "failed", updatedAt: Date.now() });
+  parts.connector.emitThread(old);
+  parts.connector.emitThread(now);
+  parts.rightu.focus(now.key);
+  return { ...parts, calls, old, now };
+}
+
+test("103. asking which providers have a model only tells, and naming one then changes it", async () => {
+  const { rightu, ears, director, connector, calls } = failing();
+  director.nextDecision(makeDecision({ kind: "question", model: true, lists: true, task: false, addressed: 0.95 }));
+  await aloud(rightu, ears, "what DeepSeek V4.1 Flash providers are available in T3 Code");
+  assert.deepEqual(calls, []);
+  assert.equal(connector.callsFor("send").length, 0);
+  assert.equal(rightu.view.said, "T3 Code has DeepSeek V4.1 Flash 1214 from Hyper, OpenCode Go and OpenRouter. Check t3 code version uses DeepSeek V4.1 Flash 1214 from Hyper.");
+  director.nextDecision(makeDecision({ kind: "follow_up", task: true, addressed: 0.95 }));
+  await aloud(rightu, ears, "use the OpenCode Go one");
+  assert.deepEqual(calls, [["useModel", "now", { model: "opencode/opencode-go/flash" }]]);
+  assert.equal(rightu.view.said, "Check t3 code version now uses DeepSeek V4.1 Flash 1214 from OpenCode Go.");
+});
+
+test("104. after a list, other work is not taken for a choice", async () => {
+  const { rightu, ears, director, connector, calls } = failing();
+  director.nextDecision(makeDecision({ kind: "question", model: true, lists: true, task: false, addressed: 0.95 }));
+  await aloud(rightu, ears, "what DeepSeek V4.1 Flash providers are available");
+  director.nextDecision(makeDecision({ kind: "follow_up", task: true, addressed: 0.95 }));
+  await aloud(rightu, ears, "thanks, run the tests");
+  assert.deepEqual(calls, []);
+  assert.equal(connector.callsFor("send").length, 1);
+});
+
+test("105. with several other providers it asks which one", async () => {
+  const { rightu, ears, director, calls, connector } = failing();
+  director.picked = { named: true, model: null, effort: null, providers: [SAME[1]!, SAME[2]!] };
+  director.nextDecision(makeDecision({ kind: "follow_up", model: true, task: false, addressed: 0.95 }));
+  await aloud(rightu, ears, "change the provider");
+  assert.equal(rightu.view.said, "DeepSeek V4.1 Flash 1214 also comes from OpenCode Go and OpenRouter. Which one?");
+  director.nextDecision(makeDecision({ kind: "talk", task: true, addressed: 0.95 }));
+  await aloud(rightu, ears, "OpenCode Go");
+  assert.deepEqual(calls, [["useModel", "now", { model: "opencode/opencode-go/flash" }]]);
+  assert.equal(connector.callsFor("send").length, 0);
+});
+
+test("106. 'the same thread' is the current one, and two threads with one name are not asked about", async () => {
+  const { rightu, ears, director, connector, old, now } = failing();
+  const send = async (text: string, more: Partial<Decision>) => {
+    director.nextDecision(makeDecision({ kind: "follow_up", task: true, specific: true, maybe: [old, now], addressed: 0.95, ...more }));
+    await aloud(rightu, ears, text);
+    return connector.callsFor("send").at(-1)?.args[0];
+  };
+  assert.equal(await send("in the same thread, check the T3 Code version", {}), "now");
+  assert.equal(await send("tell the check T3 Code version thread to go on", {}), "now");
+  assert.equal(await send("tell the check T3 Code version thread to go on", { thread: old }), "now");
+  assert.equal(connector.callsFor("send").length, 3);
+  const docs = makeThread({ id: "docs", title: "Install guide", status: "finished" });
+  connector.emitThread(docs);
+  rightu.focus(docs.key);
+  assert.equal(await send("tell the check T3 Code version thread to go on", {}), "now", "elsewhere, it is the latest");
+});

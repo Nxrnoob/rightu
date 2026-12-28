@@ -26,6 +26,8 @@ interface Talk {
   focus?: string;
   /** What waits in the other thread has started already. */
   started?: boolean;
+  /** There is an older thread with the same name. */
+  twin?: boolean;
   /** Nobody has talked to Rightu for a while. */
   cold?: boolean;
 }
@@ -212,6 +214,13 @@ models(["Rightu, in the login thread, run the tests.", "Yeah, uh that was my fau
 models("In the T3 code you ran the, uh, a prompt right. So in that I want you to change the model to DeepSeek V4.1 Flash 1214, but change the provider to open code go in the T3 code.", "A setting for a thread in T3 Code, and nothing in OpenCode", /changed to DeepSeek V4.1 Flash 1214(?! F)|RIGHTU [^\n]*\?/, new RegExp(`sent to|new thread|"${B}" changed`), { focus: B });
 models("Rightu, change the auth provider to Google on the login page.", "Work, and not a model", /(?:sent to|new thread)[^\n]*provider/i, /changed to/);
 models("Rightu, add a Gemini model picker to the settings page.", "Work, and not a model", /(?:sent to|new thread)[^\n]*picker/i, /changed to|with Gemini/);
+models("Can you list ten tell me what are all the available DeepSeek V4.1 Flash 124 model providers available in T3 Code?", "Tells the providers, and changes nothing", /RIGHTU T3 Code has DeepSeek V4.1 Flash 1214 from [^\n]*OpenCode Go/, /changed to|sent to|asked "/);
+models(["What DeepSeek V4.1 Flash providers are available in T3 Code?", "Okay, use the Hyper one."], "Tells them, and then uses that one", [/from [^\n]*Hyper/, new RegExp(`"${L}" changed to DeepSeek V4.1 Flash 1214`), /RIGHTU [^\n]*from Hyper/], SENT);
+models("Which models do I have in T3 Code?", "Names a few", /RIGHTU T3 Code has [^\n]*(?:Claude|DeepSeek)/, /changed to|sent to|asked "/);
+models(["Rightu, change the model to DeepSeek V4.1 Flash 1214 from Hyper.", "Okay, I want you to change the provider only inside the T3 code because it's failing right now with the default DeepSeek V4.1 Flash 1214 model."], "Changes to the other provider, and says which one", [/RIGHTU [^\n]*from OpenCode Go/], SENT);
+models("Can you switch the model to Gemini Helium in the same thread and then ask it to check the T3 code version?", "The current thread, without asking", new RegExp(`(?:sent to|asked) "${L}" with Gemini Helium[^\n]*version`, "i"), /RIGHTU Which|new thread/, { twin: true });
+models("Rightu, tell the login redirect thread to run the tests.", "Two threads have that name. It takes the current one, and doesn't ask", sent(L, "test"), /RIGHTU (?:Which|Do you mean)/, { twin: true });
+models("Rightu, add a page that shows which AI models are available.", "Work, and not a question about models", /(?:sent to|new thread)[^\n]*(?:page|models)/i, /RIGHTU T3 Code has|changed to/);
 
 const control = group("Things done to the thread itself");
 control("Rightu, rename this thread to new login flow.", "Renamed, although \"new\" is in the name", new RegExp(`renamed "${L}" to New login flow`, "i"), SENT);
@@ -263,6 +272,7 @@ async function run(talk: Talk): Promise<Row> {
   const t3 = new FakeApp("t3code", ["shop", "docs-site", "sidekick"], [
     { project: "shop", title: L, minutes: 5, status: status(L), reply: "The redirect waits for the session cookie now. 41 of 43 tests pass. The two that fail are checkout tests, and they failed before this change. Safari was not tested." },
     { project: "shop", title: P, minutes: 60, status: status(P), reply: "Added a retry queue with five attempts in retry.ts. Failed events land in payment_failures. The migration has not run on staging." },
+    ...(talk.twin ? [{ project: "shop", title: L, minutes: 900, reply: "" }] : []),
     { project: "docs-site", title: G, minutes: 200, reply: "The install guide has three steps now, for Linux and Mac. Windows is missing." },
     { project: "sidekick", title: R, minutes: 30, reply: "The recording screen is built and the APK is in build/outputs. I installed it on the Pixel over adb. The waveform is not animated yet." },
   ]);

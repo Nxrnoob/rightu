@@ -88,11 +88,15 @@ export function providerSaid(text: string, models: Model[]): string | undefined 
   return providers.find(({ name }) => name.length > 7 && heard.some((other) => other.length === name.length && off(name, other) <= 2))?.id;
 }
 
-/** The same model from another provider. */
-export function sameFrom(model: Model, provider: string, models: Model[]): Model | null {
+/** The same model from every provider that has it, this one included. */
+export function doubles(model: Model, models: Model[]): Model[] {
   const name = pieces(model.name).join(" ");
-  return models.find((one) => one.provider === provider && pieces(one.name).join(" ") === name) ?? null;
+  const same = models.filter((one) => pieces(one.name).join(" ") === name);
+  return same.filter((one, i) => same.findIndex((other) => other.provider === one.provider) === i);
 }
+
+/** The same model from another provider. */
+export const sameFrom = (model: Model, provider: string, models: Model[]): Model | null => doubles(model, models).find((one) => one.provider === provider) ?? null;
 
 /**
  * The model somebody means, or the ones it lies between. "DeepSeek V4.1 Flash" is the plain one and

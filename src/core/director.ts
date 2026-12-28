@@ -2,8 +2,8 @@
 // It only decides and writes. Rightu (rightu.ts) does the acting.
 import { ENGLISH, languageFor, type Language, type Style } from "./languages.ts";
 import { romanize } from "./romanize.ts";
-import { aboutEffort, allowsAll, appIsForModel, asksSomething, carriesWork, changesModel, laterNew, JUST_WHERE, namesBrand, namesCode, namesControl, onlyAnEffort, onlySets, saysNew, saysNow, stopsSomethingElse, threadNamed, undoes, unsupported, withoutOpening, toThePoint, usesModel } from "./words.ts";
-import { chooseModel, likelyModels, off, providerSaid, sameFrom, type Model, type Use } from "./models.ts";
+import { aboutEffort, allowsAll, appIsForModel, asksSomething, carriesWork, changesModel, laterNew, JUST_WHERE, namesBrand, namesCode, namesControl, onlyAnEffort, onlySets, saysNew, saysNow, stopsSomethingElse, threadNamed, undoes, unsupported, withoutOpening, toThePoint, usesModel, asksModels, changesProvider } from "./words.ts";
+import { chooseModel, doubles, likelyModels, off, providerSaid, sameFrom, type Model, type Use } from "./models.ts";
 import type { ChatMessage, PrismAnswer, PrismQuestion, SarvamApi } from "./sarvam/api.ts";
 import type { AgentName, Message, Pending, Project, Question, Thread } from "./types.ts";
 
@@ -44,6 +44,8 @@ export interface Decision {
   task: boolean;
   /** They talk about which model a thread uses, or how hard it thinks. */
   model: boolean;
+  /** They only ask which models or providers there are. */
+  lists?: boolean;
   /** Something to do to the thread itself, such as archiving it. */
   control: Control | null;
   /** A working agent should take this into account right away, and not after its current work. */
@@ -300,11 +302,12 @@ export class Director {
     let thread = named("thread", threads);
     // "Can you change the model then?" is no work for the agent, which can't do that.
     const point = toThePoint(heard.text);
-    const changeOnly = changesModel(point) && !carriesWork(point) && withoutOpening(point).trim().split(/\s+/).length <= (/\bprovider\b/i.test(point) ? 26 : 14) && !/\b(?:model picker|data ?model|models? (?:file|class|folder|page|list|selector|dropdown|field))\b/i.test(heard.text) && chance("own_software") < 0.7;
+    const lists = asksModels(heard.text) && chance("own_software") < 0.5;
+    const changeOnly = !lists && changesModel(point) && !carriesWork(point) && withoutOpening(point).trim().split(/\s+/).length <= (/\bprovider\b/i.test(point) ? 26 : 14) && !/\b(?:model picker|data ?model|models? (?:file|class|folder|page|list|selector|dropdown|field))\b/i.test(heard.text) && chance("own_software") < 0.7;
     const onlyEffort = onlyAnEffort(heard.text, [thread?.title ?? "", ...heard.projects.map((project) => project.name)]);
-    const model = onlyEffort || (((chance("names_model") > 0.5 && (namesBrand(heard.text) || /model/i.test(heard.text) || !onlySets(heard.text))) || (chance("sets_effort") > 0.5 && (aboutEffort(heard.text) || namesBrand(heard.text)))) && chance("own_software") < 0.5) || (onlySets(point) && namesBrand(point) && chance("own_software") < 0.6) || (usesModel(heard.text) && chance("own_software") < 0.5) || changeOnly;
+    const model = lists || onlyEffort || (((chance("names_model") > 0.5 && (namesBrand(heard.text) || /model/i.test(heard.text) || !onlySets(heard.text))) || (chance("sets_effort") > 0.5 && (aboutEffort(heard.text) || namesBrand(heard.text)))) && chance("own_software") < 0.5) || (onlySets(point) && namesBrand(point) && chance("own_software") < 0.6) || (usesModel(heard.text) && chance("own_software") < 0.5) || changeOnly;
     const work = about.startsWith("work") && chance("work") > 0.25;
-    const task = onlyEffort || changeOnly ? false : carriesWork(heard.text) || (model ? work && !onlySets(point) : about !== "open" || chance("work") > 0.5 || asksSomething(heard.text));
+    const task = lists || onlyEffort || changeOnly ? false : carriesWork(heard.text) || (model ? work && !onlySets(point) : about !== "open" || chance("work") > 0.5 || asksSomething(heard.text));
     // A thread that was named but is not there. A model tends to take the current one instead.
     const unknown = !thread && threadNamed(heard.text);
     const isProject = unknown && heard.projects.some((project) => romanize(project.name).toLowerCase().includes(unknown) || unknown.includes(romanize(project.name).toLowerCase()));
@@ -326,6 +329,7 @@ export class Director {
     const settles = model && !task;
     // "In T3 Code, change the model": a thread in the other app only has a name that sounds like it.
     if (settles && thread && agent && agent.p > 0.6 && agent.id !== "none" && thread.agent !== agent.id) thread = null;
+    if (lists) kind = { id: "question", p: 1 };
     if (changeOnly && focus && kind?.id === "new_task" && !/\bnew (?:thread|session|chat)\b/i.test(heard.text)) kind = { id: "follow_up", p: kind.p };
     const yes = chance("yes");
     const no = chance("no");
@@ -336,6 +340,7 @@ export class Director {
       specific: chance("specific") > 0.7 || Boolean(unknown && !isProject),
       task: task || elseStops,
       model,
+      ...(lists && { lists }),
       control: unsupported(heard.text) && chance("own_software") < 0.6 ? "other" : elseStops || (control?.id === "rename" && namesCode(heard.text)) ? null : control && control.id !== "none" && control.p > 0.5 && namesControl(control.id as Control, heard.text) && (chance("own_thread") > 0.5 || (control.id === "plan" && /plan mode/i.test(heard.text)) || control.id === "forget" || control.id === "changes") ? (control.id as Control) : null,
       now: chance("now") > 0.6 && saysNow(heard.text),
       forThread: chance("for_thread") > 0.7 && allowsAll(heard.text),
@@ -501,10 +506,16 @@ export class Director {
   }
 
   /** Which model and effort the user said. `named` without a `model` means it isn't in the list. */
-  async pick(text: string, models: Model[], now: Use | null, usual: string[] = [], failing = false): Promise<{ named: boolean; model: Model | null; effort: string | null; between?: Model[]; from?: string }> {
+  async pick(text: string, models: Model[], now: Use | null, usual: string[] = [], failing = false): Promise<{ named: boolean; model: Model | null; effort: string | null; between?: Model[]; from?: string; /** The same model from several providers, and they did not say which. */ providers?: Model[] }> {
     const current = models.find((model) => model.id === now?.model) ?? null;
     const from = providerSaid(text, models);
     if (from && current && !namesBrand(text) && /\bsame model\b|\bprovider\b/i.test(text)) return { named: true, model: sameFrom(current, from, models), effort: null, from };
+    // "Change the provider", and not to which one. Only the others can be meant.
+    if (!from && current && changesProvider(text)) {
+      const wanted = namesBrand(text) ? (chooseModel(text, likelyModels(text, models, [current.provider, ...usual])).model ?? current) : current;
+      const others = doubles(wanted, models).filter((one) => one.provider !== current.provider);
+      return { named: true, model: others.length === 1 ? others[0]! : null, effort: null, providers: others };
+    }
     // A provider that just failed is no reason to use it again.
     const order = failing ? usual.filter((one) => one !== current?.provider) : [...new Set([current?.provider, ...usual].filter((one) => one !== undefined))];
     const there = from ? likelyModels(text, models.filter((model) => model.provider === from), order) : [];

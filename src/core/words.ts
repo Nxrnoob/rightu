@@ -161,6 +161,22 @@ export const opensThread = (text: string): boolean => saysNew(text) || folderNam
 
 /** "Can you change the model then?", without saying to which one. */
 export const changesModel = (text: string): boolean => /\b(?:change|switch|pick|choose|try|use|set)\b[^.]{0,24}\bmodels?\b|\b(?:another|different|other|new) model\b|\bmodel\s+(?:बदल|badal|change)|\bsame model\b[^.]*\bprovider\b|\b(?:change|switch|use)\b[^.]{0,24}\bprovider\b[^.]{0,12}\b(?:open ?code|hyper|antigravity|claude|codex|openrouter|anthropic)/iu.test(text);
+/** "Change the provider", without saying to which one. */
+export const changesProvider = (text: string): boolean => /\b(?:change|switch|try|use)\b[^.]{0,24}\bproviders?\b|\b(?:another|different|other) provider\b/i.test(text);
+/** "What DeepSeek models are available in T3 Code?" Only asks what there is, and changes nothing. */
+export function asksModels(text: string): boolean {
+  if (/(?:कौन|kaun)[\s-]?(?:सा|से|सी|sa|se|si)/iu.test(text) && /models?|providers?|मॉडल|प्रोवाइडर/iu.test(text) && /available|हैं|मिल|hain|mil/iu.test(text)) return true;
+  const point = toThePoint(text).replace(/^(?:in|on) (?:the )?(?:t3|open) ?code,?\s*/i, "").replace(/^(?:(?:can|could|would) you|please|just|also)\s+/i, "");
+  if (!/^(?:list|tell me|show me|give me|say|which|what|how many|is|are|do|does|any)\b/i.test(point) || changesModel(point)) return false;
+  const there = /\bavailable\b|\b(?:are|is) there\b|\b(?:do|does|can) (?:i|we|t3|open ?code)\b[^.?]{0,24}\b(?:have|use|pick|choose|offer|switch)\b|^(?:list|show me|give me)\b/i.test(point);
+  return there && (/\b(?:models?|providers?)\b/i.test(point) || (namesBrand(point) && /\bavailable\b/i.test(point)));
+}
+/** "In the same thread": the one they are in, whatever else the sentence sounds like. */
+export function sameThread(text: string): boolean {
+  const rest = text.replace(/\b(?:the |that |this )?(?:same|this|current) (?:thread|session|chat)\b|(?:इसी|उसी|isi|usi) (?:thread|session|chat|थ्रेड)/giu, " ");
+  // "In the docs thread, and then in the same thread…" is about the docs.
+  return rest !== text && !threadNamed(rest);
+}
 /** "Use the Gemini Helium model in Antigravity and ask it to…" */
 export const usesModel = (text: string): boolean => namesBrand(text) && /\b(?:use|using|with|on)\b[^.]{0,50}\bmodel\b/i.test(text);
 /** Without what comes before the order itself: "Yeah, that was my fault. Can you change that to…" */
@@ -193,3 +209,6 @@ export function spokenList(names: string[]): string {
   const plain = names.filter((name) => /\p{L}/u.test(name));
   return plain.length > 4 ? `${plain.slice(0, 3).join(", ")} and ${plain.length - 3} more commands` : plain.join(", ");
 }
+
+/** "Hyper, Codex and Claude". */
+export const listed = (names: string[]): string => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? ""));

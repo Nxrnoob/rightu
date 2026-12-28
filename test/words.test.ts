@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { appIsForModel, cantUndo, changesModel, saysAllow, spokenList, dangles, laterNew, saysYes, aboutEffort, unsupported, meansHere, sameAgain, stopsSomethingElse, addsMore, allowsAll, carriesWork, folderNamed, namesControl, onlyAnEffort, onlySets, saysNew, saysNow, threadNamed, withoutName } from "../src/core/words.ts";
+import { appIsForModel, cantUndo, changesModel, saysAllow, spokenList, dangles, laterNew, saysYes, aboutEffort, unsupported, meansHere, sameAgain, stopsSomethingElse, addsMore, allowsAll, carriesWork, folderNamed, namesControl, onlyAnEffort, onlySets, saysNew, saysNow, threadNamed, withoutName, asksModels, changesProvider, listed, sameThread } from "../src/core/words.ts";
 
 const each = (check: (text: string) => boolean, yes: string[], no: string[]) => {
   for (const text of yes) assert.equal(check(text), true, text);
@@ -92,4 +92,12 @@ test("a clear 'allow it' is noticed, and commands that can't be undone", () => {
   each(cantUndo, ["rm -rf build", "git push origin main", "npm install zod", "sudo ls", "echo hi > a.txt"], ["df -h", "upower -e 2>/dev/null, grep -i bat", "cat a.txt", "ls -la"]);
   assert.equal(spokenList(["[", "echo", "cat", "command", "upower", "grep", "head", "xargs"]), "echo, cat, command and 4 more commands");
   assert.equal(spokenList(["df", "lsblk"]), "df, lsblk");
+});
+
+test("asking which models there are is no order", () => {
+  each(asksModels, ["Can you list ten tell me what are all the available DeepSeek V4.1 Flash 124 model providers available in T3 Code?", "Which models are available?", "In T3 Code, what models do I have?", "List the models.", "Is DeepSeek available in T3 Code?", "कौन से models available हैं?"],
+    ["Change the model to whatever is available.", "Can you use the DeepSeek model for this and tell me the T3 Code version?", "Add a page that shows what models are available.", "Which model is this one using?", "What did the login thread do?", "Fix the list of models on the settings page."]);
+  each(changesProvider, ["I want you to change the provider only inside the T3 code", "try another provider"], ["which providers are there", "change the model to Sonnet"]);
+  each(sameThread, ["switch the model in the same thread and then ask it to check the version", "do it in this thread", "इसी thread में करो"], ["in the docs thread, fix it, and in the same thread run the tests", "open a new thread", "fix the thread pool"]);
+  assert.equal(listed(["Hyper", "Codex", "Claude"]), "Hyper, Codex and Claude");
 });

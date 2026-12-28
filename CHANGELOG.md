@@ -1,5 +1,15 @@
 # Changelog
 
+## 28 December 2026
+
+### Models and providers
+
+- "Which DeepSeek providers are there in T3 Code?" is answered, and changes nothing. "Use the Hyper one" after that picks it.
+- "Change the provider" goes to the other provider that has the same model. With several, Rightu asks which one.
+- When a model comes from several providers, Rightu says which one it uses.
+- "In the same thread" is the current thread.
+- With two threads of the same name, Rightu takes the current one, or else the latest. It used to ask "Which thread?" again and again.
+
 ## 27 December 2026
 
 ### New look

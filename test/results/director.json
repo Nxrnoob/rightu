@@ -1,13 +1,7 @@
 {
  "title": "Orders and answers in Hindi, English and a mix",
- "at": "2026-12-26T17:45:40.625Z",
+ "at": "2026-12-28T12:12:36.456Z",
  "rows": [
-  {
-   "said": "नहीं ऐसे नहीं, timeout मत बढ़ाओ, mock clock use करो",
-   "want": "kind: redirect",
-   "got": "as expected",
-   "ok": true
-  },
   {
    "said": "blog project में एक नया thread खोलो और RSS feed add करो",
    "want": "kind: new task, project: blog",
@@ -15,8 +9,20 @@
    "ok": true
   },
   {
+   "said": "login page पे Google sign in add करो",
+   "want": "kind: new task",
+   "got": "as expected",
+   "ok": true
+  },
+  {
    "said": "Also run the linter when you're done.",
    "want": "kind: follow up",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "नहीं ऐसे नहीं, timeout मत बढ़ाओ, mock clock use करो",
+   "want": "kind: redirect",
    "got": "as expected",
    "ok": true
   },
@@ -33,24 +39,6 @@
    "ok": true
   },
   {
-   "said": "login page पे Google sign in add करो",
-   "want": "kind: new task",
-   "got": "as expected",
-   "ok": true
-  },
-  {
-   "said": "सब कैसा चल रहा है?",
-   "want": "kind: status",
-   "got": "as expected",
-   "ok": true
-  },
-  {
-   "said": "Stop.",
-   "want": "kind: stop, all: false",
-   "got": "as expected",
-   "ok": true
-  },
-  {
    "said": "search वाला रोक दो",
    "want": "kind: stop, thread: Speed up search API",
    "got": "as expected",
@@ -63,8 +51,20 @@
    "ok": true
   },
   {
+   "said": "सब कैसा चल रहा है?",
+   "want": "kind: status",
+   "got": "as expected",
+   "ok": true
+  },
+  {
    "said": "सब रोक दो",
    "want": "kind: stop, all: true",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Stop.",
+   "want": "kind: stop, all: false",
    "got": "as expected",
    "ok": true
   },
@@ -75,8 +75,26 @@
    "ok": true
   },
   {
+   "said": "mummy, पाँच minute में आता हूँ",
+   "want": "kind: talk, to: false",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "हाँ कर दो",
+   "want": "kind: approval, allow: yes",
+   "got": "as expected",
+   "ok": true
+  },
+  {
    "said": "रुको, इससे क्या delete होगा?",
    "want": "allow: unclear",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "नहीं, मत करो",
+   "want": "kind: approval, allow: no",
    "got": "as expected",
    "ok": true
   },
@@ -93,24 +111,6 @@
    "ok": true
   },
   {
-   "said": "हाँ कर दो",
-   "want": "kind: approval, allow: yes",
-   "got": "as expected",
-   "ok": true
-  },
-  {
-   "said": "नहीं, मत करो",
-   "want": "kind: approval, allow: no",
-   "got": "as expected",
-   "ok": true
-  },
-  {
-   "said": "mummy, पाँच minute में आता हूँ",
-   "want": "kind: talk, to: false",
-   "got": "as expected",
-   "ok": true
-  },
-  {
    "said": "okay, one और two add करो",
    "want": "kind: answer, picked: Google OAuth + Phone OTP",
    "got": "as expected",
@@ -119,6 +119,12 @@
   {
    "said": "dark mode हो गया क्या?",
    "want": "allow: unclear",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "दूसरा वाला",
+   "want": "kind: answer, picked: SQLite",
    "got": "as expected",
    "ok": true
   },
@@ -141,26 +147,20 @@
    "ok": true
   },
   {
-   "said": "दूसरा वाला",
-   "want": "kind: answer, picked: SQLite",
-   "got": "as expected",
-   "ok": true
-  },
-  {
    "said": "एक test भी लिख दो इसके लिए",
    "want": "kind: follow up",
    "got": "as expected",
    "ok": true
   },
   {
-   "said": "header में एक settings button लगाओ",
-   "want": "kind: new task, allow: unclear",
+   "said": "कौन सा better है?",
+   "want": "picked: none",
    "got": "as expected",
    "ok": true
   },
   {
-   "said": "कौन सा better है?",
-   "want": "picked: none",
+   "said": "header में एक settings button लगाओ",
+   "want": "kind: new task, allow: unclear",
    "got": "as expected",
    "ok": true
   },
