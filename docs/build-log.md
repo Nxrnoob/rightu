@@ -157,5 +157,6 @@ Tried with a real microphone and the T3 Code used for daily work.
 | 13:03 | Eighth try by a person, with the new look | "Change that thread to the OpenCode Go provider" and "in the same thread" were not understood. The new look didn't have the model fixes of 26 December yet |
 | 17:36 | The new look and the model fixes are one version now | All tests of both pass together |
 | 17:45 | Listing models and providers, changing only the provider, "the same thread", and two threads with one name | The sentences of that try work with Sarvam's real models and pretend apps. 185 simulated talks, 204 tests |
+| 18:55 | The build of this version | Passed on Linux and Mac. On Windows one test failed, because it made a file called t3 where the app looks for t3.exe. The test is corrected, the app is unchanged |
 
 Simulated users type their words, so this does not test hearing. The agents they talk about are played by a model and are less reliable than real ones.

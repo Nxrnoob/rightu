@@ -29,7 +29,7 @@ async function withEnv<T>(changes: Record<string, string | undefined>, fn: () =>
 async function ownT3(home: string, script: string): Promise<string> {
   const bin = join(home, "bin");
   await mkdir(bin, { recursive: true });
-  const file = join(bin, "t3");
+  const file = join(bin, unix ? "t3" : "t3.exe");
   await writeFile(file, `#!/bin/sh\n${script}`);
   await chmod(file, 0o755);
   return file;
