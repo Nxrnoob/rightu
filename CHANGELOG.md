@@ -9,6 +9,13 @@
 - Two buttons in the settings go through the voices one by one. The one you stop at says a sentence in the language it was made for.
 - `test/live/voices.ts` lets every voice speak, listens back and saves the sound.
 
+### Permissions
+
+- "Yes", "no" and "allow it" count once a request has been read out for a bit more than a second, also with the talk key. Until now the key made Rightu read it out again from the start.
+- For something that can't be undone, cutting in gets one short question.
+- From then on, a tap on the key stops the reading, and the request stays on the screen. After talk about something else there is a short reminder.
+- A question such as "What permission is this?" or a remark such as "It always asks this" no longer counts as a yes. With two requests waiting and a name that is not known, Rightu asks which one is meant. "Just this once" after "Are you sure?" allows it once. With the open microphone, neither does "Should I allow it?" in its own voice. A "yeah, sure" that may be for somebody else is asked about first.
+
 ## 28 December 2026
 
 ### Models and providers

@@ -166,5 +166,8 @@ Tried with a real microphone and the T3 Code used for daily work.
 | 00:15 | A person found that none of the six voices sounds good | Sarvam has 261 voices for this model, and 238 of them speak a language that Rightu speaks |
 | 00:23 | Every one of the 238 said a line and was listened to again, those for Hindi and English in both | All work. 409 of 429 lines came back word for word, and the other 20 with one word written differently. Usually the first sound comes after 0.17 seconds |
 | 00:23 | All of them can be chosen in the settings, for each language | Tried with the mouse in the real app. A second check found that Rightu remembered the samples as part of the conversation, which is corrected. 211 tests |
+| 00:50 | A person cut in on a permission with "allow it", and it was read out again | With the talk key, Rightu forgot what it had just been reading. Now the answer counts after 1.2 seconds of reading. Things that can't be undone get one short question |
+| 01:24 | Claude Opus tried three times to get something allowed by mistake | 23 findings, new and old ones. Among them: with two requests waiting, a yes could reach the wrong one, and "What permission is this?" counted as a yes. Corrected, except that a tap in the first moment still starts the request again |
+| 01:24 | The permission talks again, with Sarvam's real models and pretend apps | 30 of 30 right. 231 tests. Not tried by a person yet |
 
 Simulated users type their words, so this does not test hearing. The agents they talk about are played by a model and are less reliable than real ones.

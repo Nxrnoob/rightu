@@ -180,7 +180,7 @@ export function voiceGroups(code: string): { title: string; voices: VoiceChoice[
   const of = (tag: Tag) => voices.filter((voice) => voice.tag === tag && !picked.includes(voice));
   if (!picked.length) return [{ title: "", voices }];
   return [
-    { title: "Sarvam's picks", voices: picked },
+    { title: "Best picks", voices: picked },
     { title: "Hindi and English mixed", voices: of("enhi") },
     { title: "English", voices: of("en") },
     { title: "Hindi", voices: of("hi") },

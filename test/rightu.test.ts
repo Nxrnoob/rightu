@@ -2265,6 +2265,380 @@ test("99. a request that was never read out is still read out first, whatever is
   assert.equal(connector.callsFor("approve").length, 0);
 });
 
+/** A request that is being read out, long enough to be cut off. Speaking it takes 4 s. */
+async function beingRead(detail = "npm test", also: Thread[] = [], always?: { scope: "thread" | "project"; covers: string[] }) {
+  const parts = setup();
+  parts.voice.onSay = async (_text, audio) => audio(lasting(4000));
+  parts.connector.emitThread(makeThread({ id: "a", title: "Storage", status: "waiting", pending: { kind: "approval", id: "p1", title: "Run a command", detail, ...(always && { always }) } }));
+  await waitFor(() => parts.rightu.view.state === "speaking", 2000, "reading");
+  for (const thread of also) parts.connector.emitThread(thread);
+  const approved = () => parts.connector.callsFor("approve").map(({ args }) => args);
+  return { ...parts, approved };
+}
+
+test("99b. a yes, no or 'allow it' with the key counts while the request is still being read out", async () => {
+  await Promise.all(([["yes", "yes", false], ["Allow it.", "yes", false], ["பண்ணு பண்ணு", "yes", false], ["no", "no", false], ["yes", "yes", true]] as const).map(async ([text, allow, thread]) => {
+    const { rightu, ears, director, approved } = await beingRead("npm test", thread ? [waiting("b", "p2")] : []);
+    await sleep(1300);
+    director.nextDecision(makeDecision({ kind: "approval", allow }));
+    await holdAndRelease(rightu, ears, text);
+    assert.deepEqual(approved(), [["a", "p1", allow === "yes"]], text);
+    assert.equal(director.announceCalls.filter((event) => event.thread.id === "a").length, 1, `${text}: it was read out again`);
+    rightu.close();
+  }));
+});
+
+test("99c. cutting in with a yes to something that can't be undone gets one short question", async () => {
+  const { rightu, ears, director, approved } = await beingRead("git push --force");
+  await sleep(1300);
+  director.nextDecision(makeDecision({ kind: "approval", allow: "yes" }));
+  await holdAndRelease(rightu, ears, "allow it");
+  assert.deepEqual(approved(), []);
+  assert.equal(rightu.view.said, "Allow Storage to go on? Yes or no.");
+  assert.equal(director.announceCalls.length, 1);
+  await sleep(2500);
+  director.nextDecision(makeDecision({ kind: "approval", allow: "yes" }));
+  await holdAndRelease(rightu, ears, "yes");
+  assert.deepEqual(approved(), [["a", "p1", true]]);
+  rightu.close();
+});
+
+test("99d. a request that was cut off is not read out again: a tap keeps it quiet, other talk gets a short reminder", async () => {
+  const tapped = await beingRead();
+  await sleep(1300);
+  tapped.rightu.press();
+  await tapped.rightu.release();
+  await sleep(200);
+  assert.deepEqual([tapped.voice.sayCalls.length, tapped.rightu.view.card?.pending.id], [1, "p1"]);
+  tapped.rightu.close();
+
+  const { rightu, ears, director, voice } = await beingRead();
+  await sleep(1300);
+  voice.onSay = async (_text, audio) => audio(lasting(50));
+  director.nextDecision(makeDecision({ kind: "status" }));
+  await holdAndRelease(rightu, ears, "what are the others doing?");
+  await waitFor(() => voice.sayCalls.at(-1) === "Allow Storage to go on? Yes or no.", 2000, "the reminder");
+  assert.equal(director.announceCalls.length, 1);
+  rightu.close();
+});
+
+test("99e. a yes in the first moment of a request does not count, it may be meant for the one before", async () => {
+  const { rightu, ears, director, approved } = await beingRead();
+  await sleep(100);
+  director.nextDecision(makeDecision({ kind: "approval", allow: "yes" }));
+  await holdAndRelease(rightu, ears, "yes");
+  assert.deepEqual(approved(), []);
+  rightu.close();
+});
+
+const YES = { kind: "approval", allow: "yes" } as const;
+const asking = (id: string, pendingId: string, detail: string, title = "Storage") => makeThread({ id, title, status: "waiting", pending: { kind: "approval", id: pendingId, title: "Run a command", detail } });
+
+test("99f. cutting in never allows another request than the one that is meant", async () => {
+  await Promise.all([
+    (async () => {
+      const payments = asking("b", "p2", "npm test", "Payments");
+      const { rightu, ears, director, approved } = await beingRead("npm test", [payments]);
+      await sleep(1300);
+      director.nextDecision(makeDecision({ ...YES, thread: payments, specific: true }));
+      await holdAndRelease(rightu, ears, "allow the payments one");
+      assert.deepEqual(approved(), [], "Storage was allowed, but Payments was meant");
+      assert.equal(director.announceCalls.at(-1)?.thread.id, "b");
+      rightu.close();
+    })(),
+    (async () => {
+      const { rightu, ears, director, connector, approved } = await beingRead("git push --force");
+      await sleep(1300);
+      director.onUnderstand = async () => (connector.emitThread(asking("a", "p2", "rm -rf /data")), makeDecision(YES));
+      await holdAndRelease(rightu, ears, "yes");
+      const last = director.announceCalls.at(-1);
+      assert.equal(last?.type === "approval" && last.detail, "rm -rf /data", "a new request was only asked about in short");
+      assert.deepEqual(approved(), []);
+      rightu.close();
+    })(),
+  ]);
+});
+
+test("99g. a question, talk in the room, or its own voice does not allow anything", async () => {
+  const room = async (text: string, decision: Partial<Decision>, key: boolean, wait = 1300) => {
+    const parts = await beingRead();
+    await sleep(wait);
+    parts.director.nextDecision(makeDecision(decision));
+    await (key ? holdAndRelease(parts.rightu, parts.ears, text) : aloud(parts.rightu, parts.ears, text).catch(() => {}));
+    assert.deepEqual(parts.approved(), [], text);
+    parts.rightu.close();
+  };
+  await Promise.all([
+    ...["What permission is this?", "Why does it need permission?", "Is this allowed by the sandbox?", "இது என்ன permission?"].map((text) => room(text, { kind: "question", allow: "unclear" }, true)),
+    room("What permission is this?", { kind: "question", allow: "unclear" }, true, 2800),
+    room("yeah sure", { kind: "talk", allow: "unclear", addressed: 0.45 }, false),
+    (async () => {
+      const { rightu, ears, director, voice, connector } = setup();
+      voice.onSay = async (_text, audio) => audio(lasting(300));
+      director.onAnnounce = async function* () { yield "It wants to run the tests."; yield "Should I allow it?"; };
+      connector.emitThread(asking("a", "p1", "npm test"));
+      await waitFor(() => rightu.view.state === "speaking", 2000, "reading");
+      await waitIdle(rightu);
+      director.nextDecision(makeDecision({ ...YES, addressed: 0.9 }));
+      await aloud(rightu, ears, "Should I allow it?");
+      assert.equal(connector.callsFor("approve").length, 0, "it answered itself");
+      rightu.close();
+    })(),
+  ]);
+});
+
+test("99h. silence while the sound is late does not count as heard", async () => {
+  const { rightu, ears, director, voice, connector } = setup();
+  voice.onSay = async (_text, audio) => (audio(lasting(150)), await sleep(2500));
+  connector.emitThread(asking("a", "p1", "npm test"));
+  await sleep(1500);
+  director.nextDecision(makeDecision(YES));
+  await holdAndRelease(rightu, ears, "yes");
+  assert.equal(connector.callsFor("approve").length, 0);
+  rightu.close();
+});
+
+test("99i. 'always' needs its own yes, and is forgotten when that does not come", async () => {
+  const start = async () => {
+    const parts = await beingRead("npm test", [], { scope: "project", covers: ["npm"] });
+    await sleep(1300);
+    parts.voice.onSay = async (_text, audio) => audio(lasting(1500));
+    parts.director.nextDecision(makeDecision({ ...YES, forThread: true }));
+    await holdAndRelease(parts.rightu, parts.ears, "always allow it");
+    assert.deepEqual(parts.approved(), []);
+    return parts;
+  };
+  await Promise.all([
+    (async () => {
+      const { rightu, ears, director, approved } = await start();
+      await sleep(1300);
+      director.nextDecision(makeDecision(YES));
+      await holdAndRelease(rightu, ears, "yes");
+      assert.deepEqual(approved(), [["a", "p1", true, true]]);
+      assert.equal(director.announceCalls.length, 1, "it was read out again");
+      rightu.close();
+    })(),
+    (async () => {
+      const { rightu, ears, director, voice, approved } = await start();
+      await sleep(400);
+      director.nextDecision(makeDecision({ kind: "status" }));
+      await holdAndRelease(rightu, ears, "what are the others doing?");
+      await waitFor(() => voice.sayCalls.at(-1) === "Allow Storage to go on? Yes or no.", 4000, "the reminder");
+      await sleep(1300);
+      director.nextDecision(makeDecision(YES));
+      await holdAndRelease(rightu, ears, "yes");
+      assert.equal(approved().length, 1);
+      assert.ok(!approved()[0]![3], "it was allowed for good");
+      rightu.close();
+    })(),
+  ]);
+});
+
+test("99j. the thread's next request is still read out, and a short question is never followed by the long one", async () => {
+  await Promise.all([
+    (async () => {
+      const { rightu, ears, director, voice, connector } = await beingRead();
+      await sleep(1300);
+      connector.handlers.approve = async () => connector.emitThread(asking("a", "p2", "ls"));
+      voice.onSay = async (_text, audio) => audio(lasting(50));
+      director.nextDecision(makeDecision(YES));
+      await holdAndRelease(rightu, ears, "yes");
+      await waitFor(() => director.announceCalls.length === 2, 3000, "the next request");
+      rightu.close();
+    })(),
+    (async () => {
+      const { rightu, ears, director, approved } = await beingRead("git push --force");
+      await sleep(1300);
+      for (const wait of [500, 1300]) {
+        director.nextDecision(makeDecision(YES));
+        await holdAndRelease(rightu, ears, "yes");
+        assert.equal(rightu.view.said, "Allow Storage to go on? Yes or no.");
+        await sleep(wait);
+      }
+      director.nextDecision(makeDecision(YES));
+      await holdAndRelease(rightu, ears, "yes");
+      assert.deepEqual(approved(), [["a", "p1", true]]);
+      assert.equal(director.announceCalls.length, 1);
+      rightu.close();
+    })(),
+    (async () => {
+      const { rightu, ears, director, voice } = await beingRead();
+      await sleep(1300);
+      director.nextDecision(makeDecision({ kind: "status" }));
+      await holdAndRelease(rightu, ears, "what are the others doing?");
+      await sleep(300);
+      voice.onSay = async (_text, audio) => audio(lasting(50));
+      rightu.press();
+      await rightu.release(); // quiets the answer, and not the reminder that waits
+      await waitFor(() => voice.sayCalls.at(-1) === "Allow Storage to go on? Yes or no.", 2000, "the reminder");
+      rightu.close();
+    })(),
+  ]);
+});
+
+test("99k. a request that waited while somebody talked was not heard", async () => {
+  await Promise.all([true, false].map(async (stillHeld) => {
+    const { rightu, ears, director, voice, connector } = setup();
+    voice.onSay = async (_text, audio) => audio(lasting(4000));
+    director.onAnnounce = async function* () { await sleep(300); yield "It wants to delete everything."; };
+    connector.emitThread(asking("a", "p1", "rm -rf /data"));
+    await sleep(100);
+    rightu.speechStart();
+    ears.partial!("hello there my friend");
+    await sleep(500);
+    if (!stillHeld) {
+      ears.nextText = "hello there my friend";
+      director.nextDecision(makeDecision({ kind: "talk", addressed: 0.1 }));
+      await rightu.speechEnd();
+      await sleep(50);
+    }
+    director.nextDecision(makeDecision(YES));
+    await holdAndRelease(rightu, ears, "yes");
+    assert.equal(connector.callsFor("approve").length, 0);
+    rightu.close();
+  }));
+});
+
+test("99l. words about a permission are not a yes, and a name that is not known is asked about", async () => {
+  await Promise.all([
+    ...([["Repeat the permission", "repeat"], ["Explain this permission", "question"], ["Yeh kya permission hai", "question"], ["Sorry, which permission?", "talk"]] as const).flatMap(([text, kind]) => [1300, 2800].map(async (wait) => {
+      const { rightu, ears, director, approved } = await beingRead();
+      await sleep(wait);
+      director.nextDecision(makeDecision({ kind, allow: "unclear" }));
+      await holdAndRelease(rightu, ears, text);
+      assert.deepEqual(approved(), [], text);
+      rightu.close();
+    })),
+    ...[1300, 2800].map(async (wait) => {
+      const { rightu, ears, director, approved } = await beingRead("npm test", [asking("b", "p2", "npm test", "Payments")]);
+      await sleep(wait);
+      director.nextDecision(makeDecision({ ...YES, specific: true }));
+      await holdAndRelease(rightu, ears, "allow the paymince one");
+      assert.deepEqual(approved(), []);
+      assert.match(rightu.view.said, /Storage.*Payments|Payments.*Storage/);
+      rightu.close();
+    }),
+  ]);
+});
+
+test("99m. after 'are you sure', 'once' is once, and a quick answer does not bring back the long text", async () => {
+  await Promise.all(([["just allow it this once", "yes", 2800], ["yes", "yes", 500], ["no", "no", 500]] as const).map(async ([text, allow, wait]) => {
+    const { rightu, ears, director, approved } = await beingRead("npm test", [], { scope: "project", covers: ["npm"] });
+    await sleep(1300);
+    director.nextDecision(makeDecision({ ...YES, forThread: true }));
+    await holdAndRelease(rightu, ears, "always allow it");
+    const sure = rightu.view.said;
+    await sleep(wait);
+    director.nextDecision(makeDecision({ kind: "approval", allow }));
+    await holdAndRelease(rightu, ears, text);
+    assert.equal(director.announceCalls.length, 1, "it was read out again");
+    if (wait > 1000) assert.deepEqual(approved(), [["a", "p1", true]]);
+    else {
+      assert.deepEqual(approved(), []);
+      if (allow === "yes") assert.equal(rightu.view.said, sure);
+      else assert.notEqual(rightu.view.said, sure);
+    }
+    rightu.close();
+  }));
+});
+
+test("99n. the Allow button in the middle of a request only says that it is allowed", async () => {
+  const { rightu, voice, connector } = await beingRead();
+  await sleep(1300);
+  voice.onSay = async (_text, audio) => audio(lasting(100));
+  connector.handlers.approve = async () => (await sleep(300), connector.emitThread(makeThread({ id: "a", title: "Storage" })));
+  await rightu.approve("t3code:a", "p1", true);
+  await sleep(100);
+  assert.deepEqual(voice.sayCalls.slice(1), [ENGLISH.approved]);
+  rightu.close();
+});
+
+test("99o. news goes on after somebody talked while the sound was arriving", async () => {
+  const { rightu, ears, director, voice, connector } = setup();
+  voice.onSay = async (_text, audio) => (audio(lasting(400)), await sleep(500), audio(lasting(200)));
+  connector.emitThread(asking("a", "p1", "npm test"));
+  await waitFor(() => rightu.view.state === "speaking", 2000, "reading");
+  await sleep(200);
+  rightu.speechStart();
+  ears.partial!("hello there my friend");
+  await sleep(700);
+  ears.nextText = "hello there my friend";
+  director.nextDecision(makeDecision({ kind: "talk", addressed: 0.1 }));
+  await rightu.speechEnd();
+  await sleep(600);
+  connector.emitThread(asking("b", "p2", "ls", "Payments"));
+  await waitFor(() => director.announceCalls.length === 2, 2500, "the next request");
+  rightu.close();
+});
+
+test("99p. its own question in Hindi is not a yes, and the user's answer is", async () => {
+  await Promise.all([[languageFor("hi-IN").lines.allowIt, 0], ["Allow करो", 1]].map(async ([text, times]) => {
+    const { rightu, ears, director, voice, connector } = setup({ style: "local" });
+    voice.onSay = async (_text, audio) => audio(lasting(300));
+    director.onAnnounce = async function* () { yield "ये tests run करना चाहता है।"; yield languageFor("hi-IN").lines.allowIt; };
+    connector.emitThread(asking("a", "p1", "npm test"));
+    await waitFor(() => rightu.view.state === "speaking", 2000, "reading");
+    await waitIdle(rightu);
+    director.nextDecision(makeDecision({ ...YES, addressed: 0.9 }));
+    await aloud(rightu, ears, String(text));
+    assert.equal(connector.callsFor("approve").length, times, String(text));
+    rightu.close();
+  }));
+});
+
+test("99q. a remark with 'allow' or 'always' in it is not a yes", async () => {
+  await Promise.all(["You always interrupt me", "It always asks this", "Allow me to think", "I'll allow it later", "Let me check before I allow it"].flatMap((text) => [1300, 2800].map(async (wait) => {
+    const { rightu, ears, director, approved } = await beingRead();
+    await sleep(wait);
+    director.nextDecision(makeDecision({ kind: "talk", allow: "unclear" }));
+    await holdAndRelease(rightu, ears, text);
+    assert.deepEqual(approved(), [], text);
+    rightu.close();
+  })));
+});
+
+test("99r. 'yes' to 'do you mean this one or that one' allows neither", async () => {
+  const { rightu, ears, director, voice, approved } = await beingRead("npm test", [asking("b", "p2", "npm test", "Payments")]);
+  await sleep(2800);
+  voice.onSay = async (_text, audio) => audio(lasting(100));
+  for (const [text, more] of [["allow the paymince one", { specific: true }], ["yes", {}]] as const) {
+    director.nextDecision(makeDecision({ ...YES, ...more }));
+    await holdAndRelease(rightu, ears, text);
+  }
+  assert.deepEqual(approved(), []);
+  rightu.close();
+});
+
+test("99s. the Allow button for a request that is gone does not lose the next one", async () => {
+  const { rightu, director, voice, connector } = await beingRead();
+  await sleep(1300);
+  voice.onSay = async (_text, audio) => audio(lasting(50));
+  connector.emitThread(asking("a", "p2", "ls"));
+  await rightu.approve("t3code:a", "p1", true);
+  assert.equal(connector.callsFor("approve").length, 0);
+  await waitFor(() => director.announceCalls.length === 2, 3000, "the next request");
+  rightu.close();
+});
+
+test("99t. once cut off, a request is never read out in full again", async () => {
+  const after = async (first: (parts: Awaited<ReturnType<typeof beingRead>>) => Promise<unknown>) => {
+    const parts = await beingRead("git push --force", [], { scope: "project", covers: ["git push"] });
+    await sleep(1300);
+    await first(parts);
+    await sleep(100);
+    parts.director.nextDecision(makeDecision(YES));
+    await holdAndRelease(parts.rightu, parts.ears, "yes");
+    assert.equal(parts.director.announceCalls.length, 1);
+    assert.deepEqual(parts.approved(), []);
+    assert.equal(parts.rightu.view.said, "Allow Storage to go on? Yes or no.");
+    parts.rightu.close();
+  };
+  await Promise.all([
+    after(async ({ rightu }) => (rightu.press(), rightu.release())),
+    after(({ rightu, ears }) => holdAndRelease(rightu, ears, "")),
+  ]);
+});
+
 test("100. 'change the model' without a name is asked about, and nothing is sent", async () => {
   const { connector, director, rightu, ears } = setup();
   able(connector);

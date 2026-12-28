@@ -198,8 +198,31 @@ export function appIsForModel(text: string): boolean {
 }
 
 /** Really says to allow it, and not just "yeah". Also the ways speech recognition writes it. */
-export const saysAllow = (text: string): boolean => word("allow\\w*|permit|approve|accept|grant|permissions?|always|अलाउ|एलाउ|अलाऊ|आलोट|आलाउ|हमेशा").test(text);
+export const saysAllow = (text: string): boolean => word("allow\\w*|permit|approve|accept|grant\\w*|always|अलाउ|एलाउ|अलाऊ|आलोट|आलाउ|हमेशा").test(text);
 export const saysNo = (text: string): boolean => word("no|nope|not|don't|do not|never|stop|cancel|wait|नहीं|नही|मत|ना|रुको|nahi|mat|வேண்டாம்").test(text);
+
+/** "What permission is this?" wants an answer, and is not a yes. "Can you allow it" is one. */
+export const asksWhat = (text: string): boolean => /^\W*(?:(?:and|but|so|wait|okay|ok)\W+)*(?:what|why|which|who|whose|how|when|where|is|are|does|did|should)(?:'s)?\b/i.test(text) || word("क्या|क्यों|कौन|कौनसा|कैसे|என்ன|ஏன்|எதுக்கு|எந்த|எது|ఏమి|ఏంటి|ఎందుకు|ఏ|ಏನು|ಯಾಕೆ|ಯಾವ|কি|কী|কেন|কোন|काय|कशाला|कोणती").test(text);
+
+export const saysOnce = (text: string): boolean => word("once|this time|only now|एक बार|इस बार|ek baar|ஒரு தடவ\\p{M}*|ஒருமுறை|இந்த தடவ\\p{M}*|ఒకసారి|ఈసారి|ಒಮ್ಮೆ|ಒಂದು ಸಲ|একবার|এবার|एकदा|या वेळी").test(text);
+
+const ONLY_ALLOW = new RegExp(
+  `^(?:${[
+    "yes|yeah|yep|yup|sure|ok|okay|of|course|please|just|hello|go|ahead|do|and|now|then|once|always|again|too",
+    "allow\\w*|permit|approved?|accept|grant|it|this|that|them|these|the|a|all|everything|request|permissions?|command|one|for|me|time|to|run",
+    "हाँ|हां|जी|ठीक|है|अलाउ|एलाउ|अलाऊ|आलोट|आलाउ|हमेशा|कर|करो|करदो|कीजिए|दो|दे|दीजिए|इसे|इसको|ये|यह|अभी|बार|एक|haan|han|ji|theek|hai|kar|karo|do|de|isko|hamesha",
+    "ஆமா|ஆமாம்|சரி|ஓகே|பண்ணு|பண்ணுங்க|பண்ணிடு|பண்ணிடுங்க|பண்ணலாம்|அதை|இதை|எப்பவும்",
+    "అవును|సరే|ఓకే|చెయ్యి|చేయి|చెయ్|చేయండి|దాన్ని|ಹೌದು|ಸರಿ|ಓಕೆ|ಮಾಡು|ಮಾಡಿ|ಅದನ್ನ|হ্যাঁ|ঠিক|আছে|করো|করুন|করে|দাও|দিন|এটা|हो|आहे|करा|द्या|याला",
+  ].join("|")})$`,
+  "iu",
+);
+/** Nothing but a yes. "It always asks this" and "I'll allow it later" have the words too, but are remarks. */
+export const onlyYes = (text: string): boolean => {
+  const words = text.replace(NAME, "").match(/[\p{L}\p{M}\p{N}']+/gu) ?? [];
+  // A yes with one more word is often a misheard "yeah, allow". "Sure about that" is not a yes.
+  if (words.length <= 2 && saysYes(text)) return true;
+  return (saysAllow(text) || saysYes(text)) && words.length <= 7 && words.every((one) => ONLY_ALLOW.test(one));
+};
 
 /** Things that can't be taken back, or that reach other people. */
 export const cantUndo = (command: string): boolean => /\b(?:rm|rmdir|unlink|shred|dd|mkfs\w*|sudo|su|kill\w*|chmod|chown|curl|wget|ssh|scp|rsync|publish|deploy|drop|truncate|delete|push|reset|clean|force|install|uninstall|shutdown|reboot)\b|--hard|>\s*(?!\/dev\/null|&)\S/i.test(command);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { appIsForModel, cantUndo, changesModel, saysAllow, spokenList, dangles, laterNew, saysYes, aboutEffort, unsupported, meansHere, sameAgain, stopsSomethingElse, addsMore, allowsAll, carriesWork, folderNamed, namesControl, onlyAnEffort, onlySets, saysNew, saysNow, threadNamed, withoutName, asksModels, changesProvider, listed, sameThread } from "../src/core/words.ts";
+import { onlyYes, appIsForModel, cantUndo, changesModel, saysAllow, spokenList, dangles, laterNew, saysYes, aboutEffort, unsupported, meansHere, sameAgain, stopsSomethingElse, addsMore, allowsAll, carriesWork, folderNamed, namesControl, onlyAnEffort, onlySets, saysNew, saysNow, threadNamed, withoutName, asksModels, changesProvider, listed, sameThread } from "../src/core/words.ts";
 
 const each = (check: (text: string) => boolean, yes: string[], no: string[]) => {
   for (const text of yes) assert.equal(check(text), true, text);
@@ -100,4 +100,9 @@ test("asking which models there are is no order", () => {
   each(changesProvider, ["I want you to change the provider only inside the T3 code", "try another provider"], ["which providers are there", "change the model to Sonnet"]);
   each(sameThread, ["switch the model in the same thread and then ask it to check the version", "do it in this thread", "इसी thread में करो"], ["in the docs thread, fix it, and in the same thread run the tests", "open a new thread", "fix the thread pool"]);
   assert.equal(listed(["Hyper", "Codex", "Claude"]), "Hyper, Codex and Claude");
+});
+
+test("only a plain yes is one", () => {
+  for (const text of ["Allow it.", "Yes, allow it", "Okay, allow the permission.", "Hello, always.", "Rightu, allow it", "just allow it this once", "अलाउ कर दो", "हाँ, हमेशा allow कर दो", "Allow பண்ணு.", "Yeah, all the permissions allowed.", "yes", "Yeah alert.", "yes, go ahead", "हाँ, कर दो"]) assert.ok(onlyYes(text), text);
+  for (const text of ["Sure about that", "It always asks this", "Allow me to think", "I'll allow it later", "Explain this permission", "Yeh kya permission hai", "What are you allowed to do", "allow it but not on main"]) assert.ok(!onlyYes(text), text);
 });

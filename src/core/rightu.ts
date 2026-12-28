@@ -6,7 +6,7 @@ import { basename } from "node:path";
 import { HOME, mentions, type Announcement, type Control, type Decision, type Director, type Heard } from "./director.ts";
 import { effortName, examples, type Use, providerName, chooseModel, doubles, likelyModels, providerSaid, type Model } from "./models.ts";
 import { findFolder } from "./folders.ts";
-import { addsMore, asksChoices, bringsBack, cantUndo, saysAllow, saysNo, spokenList, dangles, folderNamed, lets, meansHere, NAME, onlyAnEffort, opensThread, sameAgain, saysLevel, saysAlways, saysNew, saysYes, threadNamed, withoutName, namesBrand, sameThread, listed } from "./words.ts";
+import { addsMore, asksChoices, asksWhat, bringsBack, cantUndo, saysAllow, saysNo, saysOnce, spokenList, dangles, folderNamed, lets, meansHere, NAME, onlyAnEffort, opensThread, sameAgain, saysLevel, saysAlways, saysNew, saysYes, threadNamed, withoutName, namesBrand, onlyYes, sameThread, listed } from "./words.ts";
 import { Emitter } from "./emitter.ts";
 import type { Words } from "./hearing.ts";
 import { languagesOf } from "./voices.ts";
@@ -119,6 +119,10 @@ interface Asked {
   heard: boolean;
   /** Its reading out had begun. */
   begun?: boolean;
+  /** Only the short question was being asked, because the user knows the request. */
+  known?: boolean;
+  /** Rightu was asking back before allowing something for good. */
+  sure?: boolean;
 }
 
 /** Someone is talking near the open microphone, and it isn't known yet whether it is meant for Rightu. */
@@ -136,9 +140,13 @@ interface Turn {
   asked: Asked | null;
   /** The words have arrived, so a new press can no longer lose them. */
   heard: boolean;
+  /** The thread whose request this press cut off. */
+  cutOff?: string;
 }
 
-type News = { key: string; type: Announcement["type"]; /** What the agent wrote, or what the user asked. */ text?: string; at: number; tries?: number };
+type News = { key: string; type: Announcement["type"]; /** What the agent wrote, or what the user asked. */ text?: string; at: number; tries?: number; /** The id of a request the user knows of already, because they cut it off. One short question is enough. */ known?: string; /** Asks back before allowing something for good. */ sure?: boolean };
+/** What is being read out, and when it began and will end. */
+type Reading = { key: string; pendingId: string | null; from: number; until: number; speech: AbortController; /** How much of it there is so far, in ms. */ sound: number; known: boolean; sure: boolean };
 
 const URGENCY: Record<News["type"], number> = { approval: 0, question: 0, answer: 1, failed: 1, finished: 1, progress: 2 };
 /** Below this the model is guessing, and a wrong guess could start or stop real work. */
@@ -160,6 +168,8 @@ const countWords = (text: string) => text.trim().split(/\s+/).length;
 const OTHER = /^\W*(?:other|others|something else|custom|none of (?:these|the above))\b/i;
 const SHORTER = /\b(?:keep it short|shorter|in short|one line|just the result|be brief|too long|short me(?:in)?|short में)|छोटा (?:बोलो|करो|बताओ)|कम शब्दों/iu;
 const LONGER = /\b(?:in detail|more detail|details|full story|everything about|detail में)|पूरा बताओ/iu;
+/** What a "yes" or "no" to a request can come as. */
+const ANSWERS = new Set<Decision["kind"]>(["approval", "talk", "follow_up", "new_task"]);
 const MODEL_KINDS = new Set<Decision["kind"]>(["new_task", "follow_up", "redirect", "talk", "question", "status"]);
 const WORK_KINDS = new Set<Decision["kind"]>(["new_task", "follow_up", "redirect"]);
 const HARMLESS = new Set<Decision["kind"]>(["talk", "status", "question", "more", "repeat"]);
@@ -170,6 +180,7 @@ const YES_WINDOW_MS = 25_000;
 const REST_MS = 1800;
 /** After this much of a request, "allow it" is about that one. */
 const BEGUN_MS = 1200;
+const HELD_MS = 3_600_000;
 /** Then it is carried out as it is. */
 const LONGEST_THOUGHT_MS = 60_000;
 /** Only its name. */
@@ -193,7 +204,7 @@ function contentOf({ pending, lastError, lastReply, status }: Thread): string {
   return plain.length > 420 ? `${plain.slice(0, 420).replace(/\s+\S*$/, "")}…` : plain;
 }
 /** Single words that are enough to cut in with. */
-const CUT_IN = /^\W*(?:stop|wait|no|yes|okay|ruko|bas|haan|nahi|chup|रुको|बस|हाँ|नहीं|चुप)(?![\p{L}\p{M}])/iu;
+const CUT_IN = /^\W*(?:stop|wait|no|yes|yeah|yep|sure|ok|okay|ruko|bas|haan|nahi|chup|रुको|बस|हाँ|नहीं|चुप|ஆமா|ஆமாம்|வேண்டாம்|நிறுத்து|ஓகே|అవును|వద్దు|ಹೌದು|ಬೇಡ|হ্যাঁ|না|हो|नको)(?![\p{L}\p{M}])/iu;
 
 type Unfinished = { kind: "new_task" | "stop" | "question" | "order" | "opened" | "model" | "provider"; text: string; at: number; decision?: Heeded; key?: string; model?: string; /** The same model from several providers, and whether the user was asked to choose. */ rows?: Model[]; asked?: boolean };
 
@@ -226,7 +237,7 @@ export class Rightu extends Emitter<RightuEvents> {
   #newsTimer: NodeJS.Timeout | undefined;
   #pace: Required<Pace>;
   /** What is being read out now, until it is clear whether the user really heard it. */
-  #reading: { key: string; pendingId: string | null; from: number; until: number } | null = null;
+  #reading: Reading | null = null;
   /** The thread the user last heard news about. */
   #lastHeard: string | null = null;
   /** After a question, nothing else is said for a while, so an answer can only be about that question. */
@@ -234,6 +245,8 @@ export class Rightu extends Emitter<RightuEvents> {
   #done = new Map<string, { reply: string | null; at: number }>();
   /** Requests the user has heard, newest last. */
   #told: string[] = [];
+  /** Requests the user cut off after the first moment, newest last. */
+  #cutOff: string[] = [];
   #answers = new Map<string, Answers>();
   #lastProgress = 0;
 
@@ -321,15 +334,16 @@ export class Rightu extends Emitter<RightuEvents> {
     if (this.#closed || (this.#turn && !this.#turn.heard)) return;
     if (this.#over) this.#o.ears.cancel();
     this.#over = null;
+    const reading = this.#reading;
     this.#countHeard();
-    const asked = this.#asked();
+    const asked = this.#asked(false, reading);
     const words = this.#o.ears.begin((text) => {
       this.#heard = text;
       this.#show();
     });
     words.catch(() => {});
     // Set before going quiet, so that no waiting news can start in between.
-    this.#turn = { started: Date.now(), words, asked, heard: false };
+    this.#turn = { started: Date.now(), words, asked, heard: false, ...(reading?.pendingId && { cutOff: reading.key }) };
     this.#quiet();
     this.#heard = "";
     this.#problem = null;
@@ -434,7 +448,9 @@ export class Rightu extends Emitter<RightuEvents> {
     if (!named && decision.addressed < maybe) return this.#trace({ what: "ignored", why: "not for Rightu", text, addressed: decision.addressed, inConversation });
     const shown = half ? romanize(text) : words.shown;
     const carryOut = async () => {
-      if (!named && decision.addressed < act && !HARMLESS.has(decision.kind)) {
+      // "Yeah, sure" to somebody else in the room must not allow anything.
+      const answers = asked?.card.pending.kind === "approval" && (decision.allow !== "unclear" || saysYes(text) || saysAllow(text));
+      if (!named && decision.addressed < act && (answers || !HARMLESS.has(decision.kind))) {
         this.#unsure = { text, shown, asked, decision, stops, at: Date.now() };
         this.#trace({ what: "asked if it was meant", text, addressed: decision.addressed });
         this.#heard = shown;
@@ -484,7 +500,8 @@ export class Rightu extends Emitter<RightuEvents> {
   #hold(): void {
     if (this.#heldSince) return;
     this.#heldSince = Date.now();
-    this.#playingUntil += 3_600_000; // stays "speaking" until it carries on or goes quiet
+    // Stays "speaking" until it carries on or goes quiet, also when no sound has come yet.
+    this.#playingUntil = Math.max(this.#playingUntil, this.#heldSince) + HELD_MS;
     this.emit("hold", true);
   }
 
@@ -492,7 +509,7 @@ export class Rightu extends Emitter<RightuEvents> {
     if (!this.#heldSince) return;
     const held = Date.now() - this.#heldSince;
     this.#heldSince = 0;
-    this.#playingUntil += held - 3_600_000;
+    this.#playingUntil += held - HELD_MS;
     if (this.#reading) {
       this.#reading.from += held;
       if (this.#reading.until) this.#reading.until += held;
@@ -520,6 +537,11 @@ export class Rightu extends Emitter<RightuEvents> {
       if (all.filter((pair) => said.has(pair)).length / all.length > 0.5) return true;
     }
     if (!this.#said || (!this.#speaking() && Date.now() - this.#playingUntil > 2500)) return false;
+    // Nobody answers "Should I allow it?" with the end of that question.
+    const own = plain(this.#said).join(" ");
+    const last = plain(this.#said.trim().split(/(?<=[.?!।])\s+/).at(-1)!).join(" ");
+    const said = plain(text);
+    if (this.#card()?.pending.kind === "approval" && ((said.length >= 3 && own.endsWith(said.join(" "))) || (said.length >= 2 && said.join(" ") === last))) return true;
     // After "Which model? It has Opus and Sonnet", the answer is one of its own words.
     if (!this.#speaking() && this.#said.includes("?") && countWords(text) <= 6) return false;
     const mine = new Set(plain(this.#said));
@@ -593,6 +615,9 @@ export class Rightu extends Emitter<RightuEvents> {
   cancel(): void {
     if (!this.#turn || this.#turn.heard) return this.#quiet();
     this.#o.ears.cancel();
+    // A tap means quiet. A request that was cut off with it stays on the screen.
+    const { cutOff } = this.#turn;
+    this.#news = this.#news.filter((news) => !(news.known && news.key === cutOff));
     this.#endTurn(this.#turn);
   }
 
@@ -642,8 +667,16 @@ export class Rightu extends Emitter<RightuEvents> {
 
   /** The Allow and Don't allow buttons. */
   async approve(key: string, pendingId: string, allow: boolean, always = false): Promise<void> {
+    // They have seen it, so it is not read out any more.
+    if (this.#threads.get(key)?.pending?.id === pendingId) {
+      if (this.#reading?.key === key) this.#reading = null;
+      this.#news = this.#news.filter((news) => news.key !== key || news.type !== "approval");
+    }
     this.#quiet();
-    await this.#decide(key, pendingId, allow, always ? "always" : null, true).catch((error) => this.#fail(error));
+    await this.#decide(key, pendingId, allow, always ? "always" : null, true).catch((error) => {
+      if (this.#threads.get(key)?.pending?.id === pendingId) this.#news.push({ key, type: "approval", at: Date.now(), known: pendingId });
+      this.#fail(error);
+    });
   }
 
   /** The models of each connected app, for looking up why one is not found. */
@@ -888,13 +921,27 @@ export class Rightu extends Emitter<RightuEvents> {
     // "Fix only that one and leave the port alone" is not a yes or a no, even while a request is waiting.
     // A plain "yeah" or "allow it" while one request waits is about that request, whatever was said in between.
     const waiting = card?.pending.kind === "approval" ? card : null;
+    const risky = waiting?.pending.kind === "approval" && cantUndo(waiting.pending.detail);
     const alone = waiting !== null && [...this.#threads.values()].filter((thread) => thread.pending?.kind === "approval").length === 1;
-    if (waiting && alone && countWords(text) <= (saysAllow(text) ? 7 : 3) && (saysAllow(text) || saysYes(text)) && !saysNo(text) && !threadNamed(text) && !decision.model && decision.kind !== "stop") {
+    // It was being read out when the user cut in. It is on the screen too, so they know what it is about.
+    const begun = waiting !== null && !heard && Boolean(asked?.begun);
+    const elsewhere = Boolean(decision.thread && decision.thread.key !== waiting?.thread.key) || decision.specific;
+    const asksBack = asksWhat(text) || (decision.kind === "question" && /\?\s*$/.test(text));
+    // "Allow the paymince one", with several waiting. Guessing could allow the wrong one.
+    if (waiting && !alone && decision.specific && !decision.thread && decision.allow !== "unclear" && ANSWERS.has(decision.kind)) {
+      this.#lastHeard = null; // A "yes" to "Do you mean this one or that one?" is not a yes to either.
+      return this.#askWhich([...this.#threads.values()].filter((thread) => thread.pending?.kind === "approval"));
+    }
+    if (waiting && (alone || (begun && !elsewhere)) && !asksBack && !["repeat", "more", "status"].includes(decision.kind) && onlyYes(text) && !saysNo(text) && !threadNamed(text) && !decision.model && decision.kind !== "stop") {
       decision = { ...decision, kind: "approval", allow: "yes", thread: null, sure: 1 };
-      // Heard once, or cut off with a clear "allow it": it is not read out again, unless it can't be undone.
-      const known = this.#told.includes(waiting.pending.id) || asked?.begun;
-      if (!heard && known && saysAllow(text) && !(waiting.pending.kind === "approval" && cantUndo(waiting.pending.detail))) heard = true;
-      else if (!heard && this.#told.includes(waiting.pending.id)) return this.#askShort(waiting);
+      // Heard once before: a clear "allow it" is enough, unless it can't be undone.
+      const known = !heard && !begun && this.#told.includes(waiting.pending.id);
+      if (known && saysAllow(text) && !risky) heard = true;
+      else if (known) return this.#askShort(waiting);
+    }
+    if (begun && decision.allow !== "unclear" && ANSWERS.has(decision.kind) && (!decision.thread || decision.thread.key === waiting.thread.key)) {
+      if (decision.allow === "yes" && risky && !asked?.known) return asked?.sure ? this.#askSure(waiting) : this.#askShort(waiting);
+      heard = true;
     }
     const other = decision.kind === "approval" && decision.thread && decision.thread.key !== card?.thread.key ? this.#cardFor(this.#threads.get(decision.thread.key)) : null;
     // A yes for a request that was not read out yet: read it out first.
@@ -912,14 +959,18 @@ export class Rightu extends Emitter<RightuEvents> {
     }
 
     // "Yes, and also run the linter" both answers and adds to the task.
-    if (card?.pending.kind === "approval" && decision.allow !== "unclear" && ["approval", "talk", "follow_up", "new_task"].includes(decision.kind)) {
-      if (!heard) return this.#ask(card);
+    if (card?.pending.kind === "approval" && decision.allow !== "unclear" && ANSWERS.has(decision.kind)) {
+      if (!heard && asked?.sure && card === asked.card) {
+        if (decision.allow === "yes") return this.#askSure(card);
+        heard = true;
+      }
+      if (!heard) return this.#knows(card) ? this.#askShort(card) : this.#ask(card);
       const confirming = this.#confirming?.pendingId === card.pending.id && Date.now() - this.#confirming.at < UNFINISHED_MS;
       if (confirming && decision.allow === "no") {
         this.#confirming = null;
         return this.#speakText(this.#fill("notAlways", {}));
       }
-      const more = confirming ? "always" : decision.forThread ? (saysAlways(text) ? "always" : "everything") : null;
+      const more = confirming ? (saysOnce(text) ? null : "always") : decision.forThread ? (saysAlways(text) ? "always" : "everything") : null;
       await this.#decide(card.thread.key, card.pending.id, decision.allow === "yes", more, confirming);
       if (this.#confirming) return;
       // "No, use the built-in one instead" is a no and an instruction.
@@ -938,7 +989,7 @@ export class Rightu extends Emitter<RightuEvents> {
 
     switch (decision.kind) {
       case "approval":
-        return card && !heard ? this.#ask(card) : this.#speak("approvalAgain");
+        return card && !heard ? (begun || this.#knows(card) ? this.#askShort(card) : this.#ask(card)) : this.#speak("approvalAgain");
       case "answer": {
         if (!card?.question) return this.#speak("notSure");
         // The options were for another question.
@@ -1425,13 +1476,18 @@ export class Rightu extends Emitter<RightuEvents> {
     const covers = spokenList(always?.covers ?? []);
     // This stays after today, and one word can be misheard.
     if (always?.scope === "project" && !sure && !harmlessAlways(always.covers)) {
-      this.#confirming = { pendingId, at: Date.now() };
-      await this.#speakText(this.#fill("sureAlways", { covers }));
-      this.#lastHeard = key;
-      return this.#waitForAnswer();
+      return this.#askSure(this.#cardFor(thread)!);
     }
     this.#trace({ what: allow ? "allowed" : "refused", thread: thread.title, request: pending.detail, ...(always && { always: always.scope, covers }) });
-    await connector.approve(thread.id, pendingId, allow, Boolean(always));
+    // Dropped before it is sent: the thread's next request can be here before the app has answered.
+    const reminders = this.#news.filter((news) => news.key === key && news.type === "approval");
+    this.#news = this.#news.filter((news) => !reminders.includes(news));
+    try {
+      await connector.approve(thread.id, pendingId, allow, Boolean(always));
+    } catch (error) {
+      this.#news.push(...reminders);
+      throw error;
+    }
     this.#setFocus(thread);
     if (always) return this.#speakText(this.#fill(always.scope === "thread" ? "allowedThread" : "allowedAlways", { app: connector.label, covers }));
     if (allow && more) return this.#speakText(this.#fill("onlyOnce", { app: connector.label }));
@@ -1573,21 +1629,28 @@ export class Rightu extends Emitter<RightuEvents> {
     if (event.type === "progress") this.#lastProgress = Date.now();
     const speech = this.#beginSpeech();
     let started = false;
-    const reading = { key: thread.key, pendingId: thread.pending?.id ?? null, from: 0, until: 0 };
+    // By now the thread can have another request, and that one has to be read out.
+    const known = Boolean(news.known) && news.known === thread.pending?.id;
+    const sure = known && Boolean(news.sure);
+    if (event.type === "approval" && !sure) this.#confirming = null;
+    const reading: Reading = { key: thread.key, pendingId: thread.pending?.id ?? null, from: 0, until: 0, speech, sound: 0, known, sure };
     // The talk moves to this thread only once the user can hear it.
     const onHeard = () => {
       started = true;
       reading.from = Date.now();
+      reading.sound = this.#left();
       this.#reading = reading;
       this.#setFocus(this.#threads.get(thread.key) ?? thread);
       if (this.#muted) (reading.until = reading.from), this.#countHeard();
     };
-    const failed = await this.#speakAll(this.#o.director.announce(event, this.#style, speech.signal), speech, onHeard).then(
+    const always = thread.pending?.kind === "approval" ? thread.pending.always : null;
+    const lines = sure ? [this.#fill("sureAlways", { covers: spokenList(always?.covers ?? []) })] : known ? [this.#fill("allowShort", { thread: shortTitle(thread.title) })] : this.#o.director.announce(event, this.#style, speech.signal);
+    const failed = await this.#speakAll(lines, speech, onHeard).then(
       () => false,
       (error) => (this.#fail(error), true),
     );
     if (started && !speech.signal.aborted) {
-      reading.until = Math.max(this.#playingUntil, reading.from);
+      reading.until = Math.max(this.#playingUntil - (this.#heldSince ? HELD_MS : 0), reading.from);
       if (thread.pending) this.#answerBy = reading.until + this.#pace.answer;
       this.#settle();
     }
@@ -1618,46 +1681,75 @@ export class Rightu extends Emitter<RightuEvents> {
     }
     const pending = this.#threads.get(reading.key)?.pending;
     if (pending && pending.id === reading.pendingId && !this.#news.some((item) => item.key === reading.key && item.type === pending.kind)) {
-      this.#news.push({ key: reading.key, type: pending.kind, at: Date.now() });
+      // The user cut it off, so they know of it. They are only reminded.
+      if (pending.kind === "approval" && this.#hasBegun(reading)) this.#noteCutOff(pending.id);
+      this.#news.push({ key: reading.key, type: pending.kind, at: Date.now(), ...(pending.kind === "approval" && (reading.known || this.#hasBegun(reading)) && { known: pending.id }) });
     }
   }
 
   /** Reads a request out before it can be answered. */
-  async #ask(card: Card): Promise<void> {
-    const news: News = { key: card.thread.key, type: card.pending.kind, at: Date.now() };
+  async #ask(card: Card, known?: string): Promise<void> {
+    const news: News = { key: card.thread.key, type: card.pending.kind, at: Date.now(), ...(known && { known }) };
     const event = this.#announcement(news);
     if (!event) return this.#speak("changed");
     this.#news = this.#news.filter((item) => item.key !== card.thread.key);
     return this.#announce(event, news);
   }
 
-  /** For a request that was read out before, when something else was said since. */
-  async #askShort(card: Card): Promise<void> {
-    this.#news = this.#news.filter((item) => item.key !== card.thread.key);
-    await this.#speakText(this.#fill("allowShort", { thread: shortTitle(card.thread.title) }));
-    this.#lastHeard = card.thread.key;
-    this.#waitForAnswer();
+  /** Asks back before something is allowed for good. */
+  async #askSure(card: Card): Promise<void> {
+    const news: News = { key: card.thread.key, type: "approval", at: Date.now(), known: card.pending.id, sure: true };
+    const event = this.#announcement(news);
+    if (!event) return this.#speak("changed");
+    this.#confirming = { pendingId: card.pending.id, at: Date.now() };
+    this.#noteCutOff(card.pending.id);
+    this.#news = this.#news.filter((item) => item.key !== news.key || item.type !== "approval");
+    return this.#announce(event, news);
   }
 
-  /** Nothing else is said for a moment, so that a "yes" can only be about this. */
-  #waitForAnswer(): void {
-    this.#heardAt = Math.max(this.#playingUntil, Date.now());
-    this.#answerBy = this.#heardAt + this.#pace.answer;
+  #noteCutOff(id: string): void {
+    this.#cutOff = [...this.#cutOff.filter((one) => one !== id), id].slice(-50);
+  }
+
+  /** The user cut this request off before, so it is not read out in full again. */
+  #knows(card: Card): boolean {
+    return this.#cutOff.includes(card.pending.id);
+  }
+
+  /** For a request that was read out before, or that the user cut off. */
+  #askShort(card: Card): Promise<void> {
+    return this.#ask(card, card.pending.id);
   }
 
   /** What a "yes" would answer right now. With an open microphone it also has to come soon enough. */
-  #asked(openMic = false): Asked | null {
+  #asked(openMic = false, cutOff: Reading | null = this.#reading): Asked | null {
     const card = this.#card();
     if (!card) return null;
     const reading = this.#reading;
     if (reading && reading.pendingId === card.pending.id && this.#heardMost(reading)) return { card, heard: true };
     const heard = this.#told.includes(card.pending.id) && this.#lastHeard === card.thread.key && (!reading || reading.key === card.thread.key);
-    const begun = reading?.pendingId === card.pending.id && reading.from > 0 && Date.now() - reading.from > BEGUN_MS;
-    return { card, begun, heard: heard && (!openMic || Date.now() - this.#heardAt < YES_WINDOW_MS) };
+    const cut = cutOff?.pendingId === card.pending.id ? cutOff : null;
+    const begun = cut !== null && this.#hasBegun(cut);
+    return { card, begun, known: cut !== null && cut.known && !cut.sure, sure: cut !== null && cut.sure, heard: heard && (!openMic || Date.now() - this.#heardAt < YES_WINDOW_MS) };
   }
 
-  #heardMost(reading: { from: number; until: number }): boolean {
-    return reading.until > 0 && (this.#heldSince || Date.now()) - reading.from >= (reading.until - reading.from) * MOSTLY;
+  /** Enough was heard to know that this request is being read out, and not the one before it. */
+  #hasBegun(reading: Reading): boolean {
+    return reading.from > 0 && this.#played(reading) > BEGUN_MS;
+  }
+
+  /** How much of it was really heard, in ms. When sound comes late there is silence in between, which doesn't count. */
+  #played(reading: Reading): number {
+    return reading.sound - this.#left();
+  }
+
+  /** How much sound is still to be played, in ms. While it is held, that stays the same. */
+  #left(): number {
+    return Math.max(0, this.#heldSince ? this.#playingUntil - HELD_MS - this.#heldSince : this.#playingUntil - Date.now());
+  }
+
+  #heardMost(reading: Reading): boolean {
+    return reading.until > 0 && this.#played(reading) >= reading.sound * MOSTLY;
   }
 
   /** The request on screen. It is also what a spoken "yes" answers. */
@@ -1753,6 +1845,7 @@ export class Rightu extends Emitter<RightuEvents> {
     if (this.#closed || speech.signal.aborted || this.#muted || this.#state === "listening") return false;
     this.#lastTalk = Date.now();
     this.#playingUntil = Math.max(this.#playingUntil, Date.now()) + seconds * 1000;
+    if (this.#reading?.speech === speech) this.#reading.sound += seconds * 1000;
     this.#set("speaking");
     this.#time("sound");
     this.#waitingSince = 0;
@@ -1799,7 +1892,8 @@ export class Rightu extends Emitter<RightuEvents> {
     const left = this.#playingUntil - Date.now();
     if (left > 0 || this.#speech) {
       this.#set("speaking");
-      if (left > 0) setTimeout(() => this.#settle(), left + 10);
+      // While it is held nobody knows when it ends. This runs again when it carries on.
+      if (left > 0 && !this.#heldSince) setTimeout(() => this.#settle(), left + 10);
       return;
     }
     // While the announcement is still being wrapped up, its length is not known yet.
