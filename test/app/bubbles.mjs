@@ -181,6 +181,7 @@ try {
     await mouse("mouseMove", await spot(".front"));
     await click("#gear");
     await until("there is no list of voices", async () => (await chosen()) === "simran_enhi_companion");
+    await sleep(400); // It is still growing, and a click would miss.
     assert.equal(await page("document.querySelectorAll('.voices option').length"), 191);
     const next = await page("(() => { const { options, selectedIndex } = document.querySelector('.voices'); return options[(selectedIndex + 1) % options.length].value; })()");
     await click('[aria-label="Next voice"]');
@@ -196,6 +197,35 @@ try {
     assert.ok(scroll <= width, "the settings are wider than their bubble");
     if (process.env.PICTURE) writeFileSync(process.env.PICTURE, Buffer.from(await main("win().webContents.capturePage().then((image) => image.toPNG().toString('base64'))"), "base64"));
     await click("#gear");
+  });
+  await step("on a small screen the settings fit, and the rest is reached by scrolling", async () => {
+    const real = await page("screen.availHeight");
+    const height = () => page("Math.ceil(document.getElementById('stage').getBoundingClientRect().height)");
+    await page("Object.defineProperty(screen, 'availHeight', { configurable: true, get: () => window.room ?? 0 }), 0");
+    try {
+      await page("window.room = 2000, 0");
+      await view();
+      await mouse("mouseMove", await spot(".front"));
+      await page("document.getElementById('gear').click()");
+      await until("the settings did not open", () => shows("Talk key"));
+      await sleep(400);
+      const all = await height();
+      await page(`window.room = ${all - 60}, 0`);
+      // It is drawn again every second.
+      await until("it is higher than the screen", async () => (await height()) <= all - 60);
+      assert.ok(await page("(() => { const box = document.getElementById('settings'); box.scrollTop = 9999; const last = box.lastElementChild.getBoundingClientRect(); return last.bottom <= box.getBoundingClientRect().bottom + 1 && box.scrollTop > 0; })()"), "the last setting can't be reached");
+      await page("window.room = 2000, 0");
+      await until("it stayed small", async () => (await height()) === all);
+      if (process.env.PICTURE_SMALL) {
+        await page(`window.room = ${all - 60}, 0`);
+        await sleep(1500);
+        writeFileSync(process.env.PICTURE_SMALL, Buffer.from(await main("win().webContents.capturePage().then((image) => image.toPNG().toString('base64'))"), "base64"));
+      }
+      await page("document.getElementById('gear').click()");
+    } finally {
+      await page(`Object.defineProperty(screen, 'availHeight', { configurable: true, get: () => ${real} }), 0`);
+      await view();
+    }
   });
   const cost = async () => {
     await main("electron.app.getAppMetrics().length");

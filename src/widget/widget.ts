@@ -97,7 +97,12 @@ function fill(id: string, content: unknown, build: () => Node[]): void {
   if (at >= 0) controls()[at]?.focus({ preventScroll: true });
 }
 
+/** The highest the window can be, also after it was moved to another screen. */
+const HIGHEST = 760;
+
 function draw(): void {
+  const room = `${Math.min(HIGHEST, screen.availHeight || HIGHEST)}px`;
+  if (stage.style.getPropertyValue("--room") !== room) stage.style.setProperty("--room", room);
   const asking = view?.card ?? null;
   const focused = view?.threads.find((thread) => thread.focused)?.key ?? null;
   const front = (view?.state === "idle" && asking?.thread.key) || focused;

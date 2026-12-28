@@ -9,6 +9,10 @@
 - Two buttons in the settings go through the voices one by one. The one you stop at says a sentence in the language it was made for.
 - `test/live/voices.ts` lets every voice speak, listens back and saves the sound.
 
+### Small screens
+
+- The settings are never higher than the screen. On a small one they scroll.
+
 ### Permissions
 
 - "Yes", "no" and "allow it" count once a request has been read out for a bit more than a second, also with the talk key. Until now the key made Rightu read it out again from the start.

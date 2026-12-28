@@ -3,6 +3,7 @@
 export const WIDTH = 400;
 export const START_HEIGHT = 170;
 const MIN_HEIGHT = 48;
+/** The widget keeps to this too. */
 const MAX_HEIGHT = 760;
 /** The avatar, at the top in the middle. It must stay on a screen, or the widget can't be dragged back. */
 const AVATAR = { width: 120, height: 150 };
