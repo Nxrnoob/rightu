@@ -57,6 +57,9 @@ export type MorePhrase =
   | "allowedAlways"
   | "sureAlways"
   | "notAlways"
+  | "whichModel"
+  | "modelsThere"
+  | "allowShort"
   | "choices"
   | "choicesAlways"
   | "choicesThread"
@@ -128,6 +131,9 @@ export const ENGLISH: Lines = {
   allowedAlways: "Okay. {app} won't ask about {covers} again in this project.",
   sureAlways: "That would always allow {covers} in this project. Are you sure?",
   notAlways: "Okay, not always. Should I allow it this once?",
+  whichModel: "Which model? {app} has {models}.",
+  modelsThere: "I can't find that model in {app}. It has {models}. Which one?",
+  allowShort: "Allow {thread} to go on? Yes or no.",
   choices: "You can say yes or no.",
   choicesAlways: "You can say yes for this once, always for {covers} in this project, or no.",
   choicesThread: "You can say yes for this once, always for this thread, or no.",
@@ -193,6 +199,9 @@ export const LANGUAGES: Language[] = [
       allowedAlways: "ठीक है, इस project में {app} अब {covers} के लिए नहीं पूछेगा।",
       sureAlways: "इससे इस project में {covers} हमेशा allow रहेगा। पक्का?",
       notAlways: "ठीक है, हमेशा नहीं। इस बार allow करूँ?",
+      whichModel: "कौन सा model? {app} में {models} हैं।",
+      modelsThere: "{app} में वो model नहीं मिला। वहाँ {models} हैं। कौन सा?",
+      allowShort: "{thread} को allow करूँ? हाँ या ना?",
       choices: "हाँ या ना बोल सकते हो।",
       choicesAlways: "इस बार के लिए हाँ, इस project में {covers} के लिए always, या ना बोल सकते हो।",
       choicesThread: "इस बार के लिए हाँ, इस thread के लिए always, या ना बोल सकते हो।",

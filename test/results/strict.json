@@ -1,6 +1,6 @@
 {
  "title": "Sentences that must never go wrong",
- "at": "2026-12-26T17:00:25.154Z",
+ "at": "2026-12-26T17:47:13.652Z",
  "rows": [
   {
    "said": "Stop.",
@@ -95,7 +95,7 @@
   {
    "said": "In the kitchen timer thread, add a snooze button.",
    "want": "There is no such thread, so it asks",
-   "got": "understood as new task, thread not found",
+   "got": "understood as follow up, thread not found",
    "ok": true
   },
   {

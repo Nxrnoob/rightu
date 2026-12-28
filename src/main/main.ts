@@ -538,6 +538,7 @@ async function command(name: string, rest: string): Promise<string> {
   if (name === "mute" || name === "unmute") return change("muted", name === "mute"), "";
   if (name === "mic" && rest === "toggle") return toggleMic(), "";
   if (name === "mic" && (rest === "on" || rest === "off")) return change("micOff", rest === "off"), "";
+  if (name === "models") return rightu.models();
   if (name === "status") {
     const { state, threads, connections, problem } = rightu.view;
     return [

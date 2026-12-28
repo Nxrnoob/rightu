@@ -76,6 +76,8 @@ export interface T3Options {
 }
 
 const EFFORT = /^(?:effort|reasoning|reasoningEffort|thinking|thinkingLevel|variant)$/i;
+/** OpenCode inside T3 Code has providers of its own, as in "opencode-go/deepseek-v4.1-flash". */
+const providerOf = ({ instanceId, model }: ModelSelection) => (model.includes("/") ? model.split("/")[0]! : instanceId);
 const BUSY = new Set(["queued", "preparing", "starting", "running"]);
 const FAILED = new Set(["failed", "error"]);
 const STOPPED = new Set(["cancelled", "interrupted", "stopped"]);
@@ -95,6 +97,8 @@ export class T3CodeConnector extends Emitter<ConnectorEvents> implements Connect
   #followed = new Set<string>();
   /** Messages from Rightu that waited for the current work. */
   #queued = new Map<string, string[]>();
+  /** Agents with models of their own, such as Codex and Claude. */
+  #own = new Set<string>();
   /** What each model calls its effort setting. */
   #efforts = new Map<string, string>();
   /** Threads are looked up one change at a time, so an older answer can never overwrite a newer one. */
@@ -143,10 +147,13 @@ export class T3CodeConnector extends Emitter<ConnectorEvents> implements Connect
     return threadId;
   }
 
-  async models(threadId: string | null, projectId: string): Promise<{ list: Model[]; now: Use | null }> {
+  async models(threadId: string | null, projectId: string): Promise<{ list: Model[]; now: Use | null; usual: string[] }> {
     const now = threadId ? this.#raw.get(threadId)?.modelSelection : this.#usual(projectId);
     const effort = now?.options?.find((option) => EFFORT.test(option.id))?.value;
-    return { list: await this.#models(), now: now ? { model: `${now.instanceId}/${now.model}`, ...(typeof effort === "string" && { effort }) } : null };
+    const recent = [...this.#raw.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((thread) => providerOf(thread.modelSelection));
+    const list = await this.#models();
+    // GPT from Codex itself comes before the same one from OpenCode.
+    return { list, usual: [...new Set([...recent.filter((one) => this.#own.has(one)), ...this.#own, ...recent])], now: now ? { model: `${now.instanceId}/${now.model}`, ...(typeof effort === "string" && { effort }) } : null };
   }
 
   async useModel(threadId: string, use: Use): Promise<void> {
@@ -161,12 +168,13 @@ export class T3CodeConnector extends Emitter<ConnectorEvents> implements Connect
     // This answer holds all of T3 Code's settings. Only the model names are kept.
     const { providers = [] } = await this.#live().call<{ providers?: T3Provider[] }>("server.getConfig", {});
     this.#efforts.clear();
+    this.#own = new Set(providers.filter((provider) => provider.enabled && !provider.models?.some((model) => model.slug.includes("/"))).map((provider) => provider.instanceId));
     return providers.filter((provider) => provider.enabled && provider.status === "ready").flatMap((provider) =>
       (provider.models ?? []).map((model) => {
         const id = `${provider.instanceId}/${model.slug}`;
         const effort = model.capabilities?.optionDescriptors?.find((option) => option.type === "select" && (option.role === "reasoning" || EFFORT.test(option.id)));
         if (effort) this.#efforts.set(id, effort.id);
-        return { id, name: model.name ?? model.slug, provider: provider.instanceId, efforts: effort?.options?.map((option) => option.id) ?? [] };
+        return { id, name: model.name ?? model.slug, provider: providerOf({ instanceId: provider.instanceId, model: model.slug }), efforts: effort?.options?.map((option) => option.id).filter((one) => !/default/.test(one)) ?? [] };
       }),
     );
   }
@@ -439,7 +447,9 @@ export class T3CodeConnector extends Emitter<ConnectorEvents> implements Connect
 
   #modelFor(projectId: string): ModelSelection {
     const latest = (threads: T3Thread[]) => threads.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]?.modelSelection;
-    const all = [...this.#raw.values()];
+    // A model that just failed, for example without credits, would fail in the next thread too.
+    const worked = [...this.#raw.values()].filter((thread) => !thread.lastError && !/fail|error/i.test(thread.status));
+    const all = worked.length ? worked : [...this.#raw.values()];
     const model =
       this.#options.model ??
       this.#projects.get(projectId)?.defaultModelSelection ??

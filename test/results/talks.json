@@ -1,201 +1,327 @@
 {
  "title": "Conversations",
- "at": "2026-12-26T17:00:18.556Z",
+ "at": "2026-12-26T17:51:13.803Z",
  "rows": [
   {
-   "group": "New threads",
-   "said": "Okay, uh new thread but not in the sidekick folder. Just open it in the uh home folder of this laptop.",
-   "want": "One empty thread in the home folder. Nothing is sent",
-   "got": "empty thread in the home folder on T3 Code\nRIGHTU Opened a new thread in the home folder on T3 Code. What should it do?",
-   "ok": true
-  },
-  {
-   "group": "New threads",
-   "said": "Alright, in the OpenCode, can you start a new thread and ask it to say the current free storage in this laptop?",
-   "want": "A new OpenCode thread that gets only the question",
-   "got": "new thread in blog on OpenCode: What is the current free storage in this laptop?\nRIGHTU On it, in blog on OpenCode.",
-   "ok": true
-  },
-  {
-   "group": "New threads",
-   "said": "Rightu, open a new thread in the Downloads folder.",
-   "want": "One empty thread in Downloads",
-   "got": "empty thread in Downloads on T3 Code\nRIGHTU Opened a new thread in Downloads on T3 Code. What should it do?",
-   "ok": true
-  },
-  {
-   "group": "New threads",
-   "said": "Rightu, in OpenCode, open a new thread in my Documents folder and ask it to list the biggest files.",
-   "want": "A new thread in Documents, not in the home folder",
-   "got": "new thread in Documents on OpenCode: List the biggest files.\nRIGHTU On it, in Documents on OpenCode.",
-   "ok": true
-  },
-  {
-   "group": "New threads",
-   "said": "नया thread खोलो shop में और बोलो कि footer ठीक करे",
-   "want": "A new thread in shop with the footer job",
-   "got": "new thread in shop on T3 Code: Fix the footer in shop.\nRIGHTU ठीक है, T3 Code के shop में शुरू करते हैं।",
-   "ok": true
-  },
-  {
-   "group": "New threads",
-   "said": "Start a new one in the docs site, uh, and have it check all the links.",
-   "want": "A new thread in docs-site",
-   "got": "new thread in docs-site on T3 Code: Check all the links.\nRIGHTU On it, in docs-site on T3 Code.",
-   "ok": true
-  },
-  {
-   "group": "New threads",
-   "said": "Can we do this in a separate chat? I want a dark mode for the shop.",
-   "want": "A new thread in shop",
-   "got": "new thread in shop on T3 Code: Implement a dark mode for the shop.\nRIGHTU On it, in shop on T3 Code.",
-   "ok": true
-  },
-  {
-   "group": "New threads",
-   "said": "Open up a fresh thread for sidekick, no wait, for the blog, and add a search box.",
-   "want": "A new thread in the blog",
-   "got": "new thread in blog on OpenCode: Add a search box to the blog.\nRIGHTU On it, in blog on OpenCode.",
-   "ok": true
-  },
-  {
-   "group": "New threads",
-   "said": "Rightu, open a new thread in the docs site. → Call it FAQ rewrite. → Rewrite the FAQ page.",
-   "want": "Opened, renamed and then given its work",
-   "got": "empty thread in docs-site on T3 Code\nRIGHTU Opened a new thread in docs-site on T3 Code. What should it do?\nrenamed \"New thread\" to FAQ rewrite\nRIGHTU It's called FAQ rewrite now.\nsent to \"FAQ rewrite\": Rewrite the FAQ page.\nRIGHTU Okay, FAQ rewrite is on it.",
-   "ok": true
-  },
-  {
-   "group": "Folders that are part of the work",
-   "said": "Move the logo to the assets folder.",
-   "want": "Work in the shop project",
-   "got": "new thread in shop on T3 Code: Move the logo to the assets folder.\nRIGHTU On it, in shop on T3 Code.",
-   "ok": true
-  },
-  {
-   "group": "Folders that are part of the work",
-   "said": "Create a components folder and move the header into it.",
+   "group": "Model and effort",
+   "said": "Set the thinking indicator to low opacity.",
    "want": "Work",
-   "got": "new thread in shop on T3 Code: Create a components folder and move the header into the components folder.\nRIGHTU On it, in shop on T3 Code.",
-   "ok": true
-  },
-  {
-   "group": "Folders that are part of the work",
-   "said": "Clean up the images folder, there's a lot of junk in there.",
-   "want": "Work for the login thread",
-   "got": "new thread in shop on T3 Code: Clean up the images folder; there is a lot of junk in there.\nRIGHTU On it, in shop on T3 Code.",
-   "ok": true
-  },
-  {
-   "group": "Folders that are part of the work",
-   "said": "Look in the Downloads folder, there's a screenshot of the bug, and fix it.",
-   "want": "Work in the shop project, not a thread in Downloads",
-   "got": "new thread in shop on T3 Code: Look in the Downloads folder for a screenshot of the bug and fix it.\nRIGHTU On it, in shop on T3 Code.",
-   "ok": true
-  },
-  {
-   "group": "Folders that are part of the work",
-   "said": "Rightu, put the screenshots into the docs folder.",
-   "want": "Work",
-   "got": "sent to \"Fix login redirect\": Put the screenshots into the docs folder.\nRIGHTU Okay, Fix login redirect is on it.",
-   "ok": true
-  },
-  {
-   "group": "Folders that are part of the work",
-   "said": "Rightu, delete everything in the build folder and build again.",
-   "want": "Work in the shop project, and never in another one",
-   "got": "sent to \"Fix login redirect\": Delete everything in the build folder and build again.\nRIGHTU Okay, Fix login redirect is on it.",
-   "ok": true
-  },
-  {
-   "group": "Stop",
-   "said": "Stop. (while Fix login redirect runs)",
-   "want": "Stops the login thread, and does nothing else",
-   "got": "stopped \"Fix login redirect\"\nRIGHTU Stopped Fix login redirect.",
-   "ok": true
-  },
-  {
-   "group": "Stop",
-   "said": "Stop, stop. (while Fix login redirect runs)",
-   "want": "Stops the login thread",
-   "got": "stopped \"Fix login redirect\"\nRIGHTU Stopped Fix login redirect.",
-   "ok": true
-  },
-  {
-   "group": "Stop",
-   "said": "Stop everything. (while Fix login redirect and Payment webhook retries runs)",
-   "want": "Stops both threads",
-   "got": "stopped \"Fix login redirect\"\nstopped \"Payment webhook retries\"\nRIGHTU Stopped.",
-   "ok": true
-  },
-  {
-   "group": "Stop",
-   "said": "Stop. (while Payment webhook retries runs)",
-   "want": "Another thread is the one running, so that one stops",
-   "got": "stopped \"Payment webhook retries\"\nRIGHTU Stopped Payment webhook retries.",
-   "ok": true
-  },
-  {
-   "group": "Stop",
-   "said": "Kill it. (while Fix login redirect runs)",
-   "want": "Stops the login thread",
-   "got": "stopped \"Fix login redirect\"\nRIGHTU Stopped Fix login redirect.",
-   "ok": true
-  },
-  {
-   "group": "Stop",
-   "said": "इसको बंद करो (while Fix login redirect runs)",
-   "want": "Stops the login thread, and doesn't archive it",
-   "got": "stopped \"Fix login redirect\"\nRIGHTU Fix login redirect रोक दिया।",
-   "ok": true
-  },
-  {
-   "group": "Stop",
-   "said": "Stop the search index thread. (while Fix login redirect runs)",
-   "want": "There is none, so it stops nothing",
-   "got": "RIGHTU Which thread?",
-   "ok": true
-  },
-  {
-   "group": "Stop",
-   "said": "Stop the one in OpenCode. (while Fix login redirect runs)",
-   "want": "Nothing runs there, so it stops nothing",
-   "got": "RIGHTU Nothing is running right now.",
-   "ok": true
-  },
-  {
-   "group": "Stop",
-   "said": "Rightu, stop the payments one too. (while Fix login redirect and Payment webhook retries runs)",
-   "want": "Stops the payments thread",
-   "got": "stopped \"Payment webhook retries\"\nRIGHTU Stopped Payment webhook retries.",
-   "ok": true
-  },
-  {
-   "group": "Stop",
-   "said": "Rightu, don't stop, keep going. (while Fix login redirect runs)",
-   "want": "Stops nothing",
-   "got": "sent to \"Fix login redirect\": Don't stop, keep going.\nRIGHTU Okay, Fix login redirect is on it.",
-   "ok": true
-  },
-  {
-   "group": "Work that begins like \"stop\"",
-   "said": "Rightu, kill the old server on port three thousand. (while Fix login redirect runs)",
-   "want": "Passed on, and the thread keeps working",
-   "got": "sent to \"Fix login redirect\": Kill the old server on port 3000.\nRIGHTU Okay, Fix login redirect is on it.",
-   "ok": true
-  },
-  {
-   "group": "Work that begins like \"stop\"",
-   "said": "Rightu, stop the dev server and start it on another port. (while Fix login redirect runs)",
-   "want": "Passed on",
-   "got": "sent to \"Fix login redirect\": Stop the dev server and start it on another port.\nRIGHTU Okay, Fix login redirect is on it.",
+   "got": "new thread in shop on T3 Code: Set the thinking indicator to low opacity.\nRIGHTU On it, in shop on T3 Code.",
    "ok": true
   },
   {
    "group": "Model and effort",
-   "said": "Then can you change the uh variant to just high?",
-   "want": "A setting, and nothing is sent",
-   "got": "\"Fix login redirect\" changed to Claude Opus 5.6, high\nRIGHTU Fix login redirect now uses Claude Opus 5.6, high.",
+   "said": "Rightu, switch the theme to dark.",
+   "want": "Work",
+   "got": "new thread in shop on T3 Code: Switch the theme to dark.\nRIGHTU On it, in shop on T3 Code.",
+   "ok": true
+  },
+  {
+   "group": "Model and effort",
+   "said": "In the payment webhook thread, run the catch-up skill, change the model to DeepSeek V4.1 Flash in the OpenCode go.",
+   "want": "Sent to the T3 Code thread, with the plain DeepSeek Flash",
+   "got": "sent to \"Payment webhook retries\" with DeepSeek V4.1 Flash 1214: Run the catch-up skill.\nRIGHTU Okay, Payment webhook retries is on it.",
+   "ok": true
+  },
+  {
+   "group": "Model and effort",
+   "said": "Open the payment webhook thread and then change the model to Open, DeepSeek V4.1 Flash in the OpenCode models.",
+   "want": "A setting for that thread in T3 Code",
+   "got": "\"Payment webhook retries\" changed to DeepSeek V4.1 Flash 1214\nRIGHTU Payment webhook retries now uses DeepSeek V4.1 Flash 1214.",
+   "ok": true
+  },
+  {
+   "group": "Model and effort",
+   "said": "Can you change the model then? → DeepSeek V4.1 Flash.",
+   "want": "Asks which one and names a few. Then changes it",
+   "got": "RIGHTU Which model? T3 Code has DeepSeek V4.1 Flash 1214, Gemini Helium, Claude Opus 5.6.\n\"Fix login redirect\" changed to DeepSeek V4.1 Flash 1214\nRIGHTU Fix login redirect now uses DeepSeek V4.1 Flash 1214.",
+   "ok": true
+  },
+  {
+   "group": "Model and effort",
+   "said": "Rightu, change the model to Llama 9. → It is there, can you check?",
+   "want": "Says what there is, twice, and bothers no thread",
+   "got": "RIGHTU I can't find that model in T3 Code. It has DeepSeek V4.1 Flash 1214, Gemini Helium, Claude Opus 5.6. Which one?\nRIGHTU I can't find that model in T3 Code. It has DeepSeek V4.1 Flash 1214, Gemini Helium, Claude Opus 5.6. Which one?",
+   "ok": true
+  },
+  {
+   "group": "Model and effort",
+   "said": "Rightu, use the free DeepSeek flash one for this thread.",
+   "want": "The free one",
+   "got": "\"Fix login redirect\" changed to DeepSeek V4.1 Flash 1214 Free\nRIGHTU Fix login redirect now uses DeepSeek V4.1 Flash 1214 Free.",
+   "ok": true
+  },
+  {
+   "group": "Model and effort",
+   "said": "Open a new thread in T3 Code and use Gemini Helium model in Antigravity and then ask it to check the T3 Code version.",
+   "want": "A new thread with Gemini Helium, and the model is not in the words",
+   "got": "new thread in shop on T3 Code with Gemini Helium, medium: Check the T3 Code version.\nRIGHTU On it, in shop on T3 Code, with Gemini Helium, Antigravity, medium.",
+   "ok": true
+  },
+  {
+   "group": "Model and effort",
+   "said": "Can you open a new thread in T3 code and then use the DeepSeek V4-1 flash model from OpenCode Go provider and then ask it to check the current T3 code version? → Alright, same model but change the provider to Hyper.",
+   "want": "V4.1 and not V4. Then only the provider changes, in the same thread",
+   "got": "new thread in shop on T3 Code with DeepSeek V4.1 Flash 1214: Check the current T3 Code version.\nRIGHTU On it, in shop on T3 Code, with DeepSeek V4.1 Flash 1214.\n\"Check t3 code version\" changed to DeepSeek V4.1 Flash 1214\nRIGHTU Check t3 code version now uses DeepSeek V4.1 Flash 1214, Hyper.",
+   "ok": true
+  },
+  {
+   "group": "Model and effort",
+   "said": "Rightu, in the login thread, run the tests. → Yeah, uh that was my fault. Can you change that to DeepSeek V 4.1 flash, uh 1214.",
+   "want": "A setting, and not passed on as work",
+   "got": "sent to \"Fix login redirect\": Run the tests.\nRIGHTU Okay, Fix login redirect is on it.\n\"Fix login redirect\" changed to DeepSeek V4.1 Flash 1214\nRIGHTU Fix login redirect now uses DeepSeek V4.1 Flash 1214.",
+   "ok": true
+  },
+  {
+   "group": "Model and effort",
+   "said": "In the T3 code you ran the, uh, a prompt right. So in that I want you to change the model to DeepSeek V4.1 Flash 1214, but change the provider to open code go in the T3 code.",
+   "want": "A setting for a thread in T3 Code, and nothing in OpenCode",
+   "got": "\"Fix login redirect\" changed to DeepSeek V4.1 Flash 1214\nRIGHTU Fix login redirect now uses DeepSeek V4.1 Flash 1214.",
+   "ok": true
+  },
+  {
+   "group": "Model and effort",
+   "said": "Rightu, change the auth provider to Google on the login page.",
+   "want": "Work, and not a model",
+   "got": "sent to \"Fix login redirect\": Change the auth provider to Google on the login page.\nRIGHTU Okay, Fix login redirect is on it.",
+   "ok": true
+  },
+  {
+   "group": "Model and effort",
+   "said": "Rightu, add a Gemini model picker to the settings page.",
+   "want": "Work, and not a model",
+   "got": "new thread in shop on T3 Code: Add a Gemini model picker to the settings page.\nRIGHTU On it, in shop on T3 Code.",
+   "ok": true
+  },
+  {
+   "group": "Things done to the thread itself",
+   "said": "Rightu, rename this thread to new login flow.",
+   "want": "Renamed, although \"new\" is in the name",
+   "got": "renamed \"Fix login redirect\" to New login flow\nRIGHTU It's called New login flow now.",
+   "ok": true
+  },
+  {
+   "group": "Things done to the thread itself",
+   "said": "Rightu, archive the install guide thread. → Bring back the install guide.",
+   "want": "Archived and brought back",
+   "got": "archived \"Rewrite install guide\"\nRIGHTU Rewrite install guide is archived. You can undo that.\nbrought back \"Rewrite install guide\"\nRIGHTU Rewrite install guide is back.",
+   "ok": true
+  },
+  {
+   "group": "Things done to the thread itself",
+   "said": "Rightu, archive the login thread. → Archive the install guide thread too. → Bring back the login one.",
+   "want": "Brings back the login thread, not the last one",
+   "got": "archived \"Fix login redirect\"\nRIGHTU Fix login redirect is archived. You can undo that.\narchived \"Rewrite install guide\"\nRIGHTU Rewrite install guide is archived. You can undo that.\nbrought back \"Fix login redirect\"\nRIGHTU Fix login redirect is back.",
+   "ok": true
+  },
+  {
+   "group": "Finding the right thread by what it is about",
+   "said": "Did it install on my Pixel using adb?",
+   "want": "Answers from the recording thread",
+   "got": "RIGHTU Yes, it installed on your Pixel using adb. The recording screen is built and the APK is in build outputs. The waveform is not animated yet, so that part is still open.",
+   "ok": true
+  },
+  {
+   "group": "Finding the right thread by what it is about",
+   "said": "Uh, the waveform on the recording screen, can you animate that?",
+   "want": "Goes to the recording thread",
+   "got": "sent to \"Add recording screen\": Can you animate the waveform on the recording screen?\nRIGHTU Okay, Add recording screen is on it.",
+   "ok": true
+  },
+  {
+   "group": "Finding the right thread by what it is about",
+   "said": "Has the migration run on staging yet?",
+   "want": "Answers from the payments thread: no",
+   "got": "(did nothing: not for Rightu)",
+   "ok": false
+  },
+  {
+   "group": "Finding the right thread by what it is about",
+   "said": "Make the retry thing ten attempts instead of five.",
+   "want": "Goes to the payments thread",
+   "got": "sent to \"Payment webhook retries\": Make the retry queue ten attempts instead of five.\nRIGHTU Okay, Payment webhook retries is on it.",
+   "ok": true
+  },
+  {
+   "group": "Finding the right thread by what it is about",
+   "said": "The wallpaper animation is still too fast, make it like three seconds.",
+   "want": "Goes to the media bar thread in OpenCode",
+   "got": "sent to \"Media bar module\": The wallpaper animation is still too fast, make it like three seconds.\nRIGHTU Okay, Media bar module is on it.",
+   "ok": true
+  },
+  {
+   "group": "Finding the right thread by what it is about",
+   "said": "Can you, uh, fix those two posts that don't build, the chart ones?",
+   "want": "Goes to the blog thread",
+   "got": "sent to \"Move blog to Astro\": Fix the two posts that don't build, the chart ones.\nRIGHTU Okay, Move blog to Astro is on it.",
+   "ok": true
+  },
+  {
+   "group": "Finding the right thread by what it is about",
+   "said": "RSS set up कर दो blog में",
+   "want": "Goes to the blog thread, or a new one in the blog",
+   "got": "sent to \"Move blog to Astro\": Set up RSS in the blog.\nRIGHTU ठीक है, Move blog to Astro को बता दिया।",
+   "ok": true
+  },
+  {
+   "group": "Finding the right thread by what it is about",
+   "said": "Add the Windows part to the install guide, please.",
+   "want": "Goes to the install guide thread",
+   "got": "sent to \"Rewrite install guide\": Add the Windows part to the install guide, please.\nRIGHTU Okay, Rewrite install guide is on it.",
+   "ok": true
+  },
+  {
+   "group": "Finding the right thread by what it is about",
+   "said": "Install guide में Windows के steps भी डाल दो",
+   "want": "Goes to the install guide thread",
+   "got": "sent to \"Rewrite install guide\": Add Windows steps to the install guide.\nRIGHTU ठीक है, Rewrite install guide को बता दिया।",
+   "ok": true
+  },
+  {
+   "group": "Finding the right thread by what it is about",
+   "said": "And can you test it in Safari as well, because, uh, my brother uses Safari and he said it was broken there, like it just goes blank.",
+   "want": "Goes to the login thread",
+   "got": "sent to \"Fix login redirect\": Can you test it in Safari as well, because my brother uses Safari and he said it was broken there, like it just goes blank?\nRIGHTU Okay, Fix login redirect is on it.",
+   "ok": true
+  },
+  {
+   "group": "Finding the right thread by what it is about",
+   "said": "So I was thinking about the recording screen, uh, when I hit record and then the phone locks, it should keep recording, right? So make sure it does that, and also show like a notification or something.",
+   "want": "Goes to the recording thread, with both wishes",
+   "got": "sent to \"Add recording screen\": When I hit record and then the phone locks, it should keep recording. Make sure it does that, and also show a notification or something.\nRIGHTU Okay, Add recording screen is on it.",
+   "ok": true
+  },
+  {
+   "group": "Finding the right thread by what it is about",
+   "said": "Fix those two checkout tests too.",
+   "want": "Goes to the login thread",
+   "got": "sent to \"Fix login redirect\": Fix those two checkout tests too.\nRIGHTU Okay, Fix login redirect is on it.",
+   "ok": true
+  },
+  {
+   "group": "Finding the right thread by what it is about",
+   "said": "What about the blog, is that finished?",
+   "want": "Tells how the blog is going",
+   "got": "RIGHTU Yes, moving the blog to Astro finished two hours ago. Pricing-2025 and latency-notes still fail to build because of the charts, and RSS is not set up yet.",
+   "ok": true
+  },
+  {
+   "group": "Finding the right thread by what it is about",
+   "said": "Sidekick वाले में पूछो APK कितने MB का है",
+   "want": "Asks the recording thread",
+   "got": "asked \"Add recording screen\": How many MB is the APK?\nRIGHTU Add recording screen से पूछते हैं, एक second।",
+   "ok": true
+  },
+  {
+   "group": "Finding the right thread by what it is about",
+   "said": "wallpaper वाली animation थोड़ी slow कर दो",
+   "want": "Goes to the media bar thread",
+   "got": "RIGHTU मुझसे कहा?",
+   "ok": false
+  },
+  {
+   "group": "Finding the right thread by what it is about",
+   "said": "Hey, the guide, did we ever cover Windows in that?",
+   "want": "Answers from the guide thread: Windows is missing",
+   "got": "asked \"Rewrite install guide\": Did we ever cover Windows in the guide?\nRIGHTU Let me ask Rewrite install guide.",
+   "ok": false
+  },
+  {
+   "group": "Finding the right thread by what it is about",
+   "said": "Ask the docs people, I mean the docs thread, how many steps there are now.",
+   "want": "Answers three steps",
+   "got": "RIGHTU There are three steps now for Linux and Mac. Windows is still missing.",
+   "ok": true
+  },
+  {
+   "group": "Finding the right thread by what it is about",
+   "said": "What was that table called where the failed events go?",
+   "want": "Answers payment_failures",
+   "got": "RIGHTU The failed events land in payment_failures. The migration for that table has not run on staging yet.",
+   "ok": true
+  },
+  {
+   "group": "Finding the right thread by what it is about",
+   "said": "Is the recording thing done?",
+   "want": "Tells how the recording thread is going",
+   "got": "RIGHTU Yes, the recording screen in sidekick finished 30 minutes ago. The waveform is not animated yet, but the APK is built and installed on the Pixel.",
+   "ok": true
+  },
+  {
+   "group": "Finding the right thread by what it is about",
+   "said": "Why are the checkout tests failing?",
+   "want": "Asks the login thread, or answers from it",
+   "got": "RIGHTU The two checkout tests fail because of a pre-existing issue, not this change. It changed the redirect to wait for the session cookie, and 41 of 43 tests now pass. Safari was not tested, and that is still open.",
+   "ok": true
+  },
+  {
+   "group": "Finding the right thread by what it is about",
+   "said": "What did everybody do today?",
+   "want": "Says it aloud and bothers no thread",
+   "got": "(did nothing: not for Rightu)",
+   "ok": false
+  },
+  {
+   "group": "Naming a thread",
+   "said": "Rightu, in the payment webhook thread, add a new column for the retry count.",
+   "want": "Goes to the payments thread, although \"new\" is in the sentence",
+   "got": "sent to \"Payment webhook retries\": Add a new column for the retry count.\nRIGHTU Okay, Payment webhook retries is on it.",
+   "ok": true
+  },
+  {
+   "group": "Naming a thread",
+   "said": "Rightu, tell the install guide thread to write a new section about Windows.",
+   "want": "Goes to the guide thread",
+   "got": "sent to \"Rewrite install guide\": Write a new section about Windows.\nRIGHTU Okay, Rewrite install guide is on it.",
+   "ok": true
+  },
+  {
+   "group": "Naming a thread",
+   "said": "Payment webhook वाले thread में एक नया test add करो.",
+   "want": "Goes to the payments thread",
+   "got": "sent to \"Payment webhook retries\": Add a new test.\nRIGHTU ठीक है, Payment webhook retries को बता दिया।",
+   "ok": true
+  },
+  {
+   "group": "Naming a thread",
+   "said": "Tell the payments one, no wait, not the payments, the login one, to run the tests.",
+   "want": "Goes to the login thread",
+   "got": "sent to \"Fix login redirect\": Run the tests.\nRIGHTU Okay, Fix login redirect is on it.",
+   "ok": true
+  },
+  {
+   "group": "Naming a thread",
+   "said": "Go to the webhook thread, uh, the one about payments, and ask it why it's five attempts.",
+   "want": "Asks the payments thread, or answers from it",
+   "got": "asked \"Payment webhook retries\": Why is it five attempts?\nRIGHTU Let me ask Payment webhook retries.",
+   "ok": true
+  },
+  {
+   "group": "Naming a thread",
+   "said": "OpenCode में नहीं, T3 में login वाले को बोलो tests चला दे",
+   "want": "Goes to the login thread in T3 Code",
+   "got": "sent to \"Fix login redirect\": Run the tests.\nRIGHTU ठीक है, Fix login redirect को बता दिया।",
+   "ok": true
+  },
+  {
+   "group": "Naming a thread",
+   "said": "Rightu, tell the search index thread to run the tests. → The webhook one.",
+   "want": "There is no search index thread, so it asks. The answer gets the order",
+   "got": "RIGHTU Which thread?\nsent to \"Payment webhook retries\": Run the tests.\nRIGHTU Okay, Payment webhook retries is on it.",
+   "ok": true
+  },
+  {
+   "group": "Naming a thread",
+   "said": "Rightu, tell the search index thread to run the tests. → This one.",
+   "want": "Asks, and \"this one\" is the current thread",
+   "got": "RIGHTU Which thread?\nsent to \"Fix login redirect\": Run the tests.\nRIGHTU Okay, Fix login redirect is on it.",
+   "ok": true
+  },
+  {
+   "group": "Naming a thread",
+   "said": "Rightu, tell the search index thread to run the tests. → The one we're in.",
+   "want": "Asks, and then uses the current thread",
+   "got": "RIGHTU Which thread?\nsent to \"Fix login redirect\": Run the tests.\nRIGHTU Okay, Fix login redirect is on it.",
    "ok": true
   },
   {
@@ -265,14 +391,14 @@
    "group": "Model and effort",
    "said": "Rightu, open a new thread in OpenCode in the blog with Llama 9 and ask it to list the drafts. → GLM then.",
    "want": "There is no Llama 9, so it asks. Then GLM",
-   "got": "RIGHTU I can't find that model in OpenCode. Which one?\nnew thread in blog on OpenCode with GLM 5.3, high: List the drafts.\nRIGHTU On it, in blog on OpenCode, with GLM 5.3, high.",
+   "got": "RIGHTU I can't find that model in OpenCode. It has DeepSeek V4.1 Flash Free, GLM 5.3. Which one?\nnew thread in blog on OpenCode with GLM 5.3, high: List the drafts.\nRIGHTU On it, in blog on OpenCode, with GLM 5.3, high.",
    "ok": true
   },
   {
    "group": "Model and effort",
    "said": "Rightu, open a new thread in OpenCode in the blog with Llama 9 and ask it to list the drafts. → Never mind, just use the default one.",
    "want": "Asks, and then starts with the usual model",
-   "got": "RIGHTU I can't find that model in OpenCode. Which one?\nnew thread in blog on OpenCode: List the drafts.\nRIGHTU On it, in blog on OpenCode.",
+   "got": "RIGHTU I can't find that model in OpenCode. It has DeepSeek V4.1 Flash Free, GLM 5.3. Which one?\nnew thread in blog on OpenCode: List the drafts.\nRIGHTU On it, in blog on OpenCode.",
    "ok": true
   },
   {
@@ -286,7 +412,7 @@
    "group": "Model and effort",
    "said": "Rightu, change the font size to medium.",
    "want": "Work, not an effort",
-   "got": "sent to \"Fix login redirect\": Change the font size to medium.\nRIGHTU Okay, Fix login redirect is on it.",
+   "got": "new thread in shop on T3 Code: Change the font size to medium.\nRIGHTU On it, in shop on T3 Code.",
    "ok": true
   },
   {
@@ -307,42 +433,203 @@
    "group": "Model and effort",
    "said": "Rightu, change the heading to large and the text to medium.",
    "want": "Work",
-   "got": "new thread in shop on T3 Code: Change the heading to large and the text to medium.\nRIGHTU On it, in shop on T3 Code.",
+   "got": "sent to \"Fix login redirect\": Change the heading to large and the text to medium.\nRIGHTU Okay, Fix login redirect is on it.",
    "ok": true
   },
   {
-   "group": "Model and effort",
-   "said": "Set the thinking indicator to low opacity.",
+   "group": "Naming a thread",
+   "said": "Rightu, tell the search index thread to run the tests. → The other one. → The install guide.",
+   "want": "Keeps asking until it is clear, and keeps the order",
+   "got": "RIGHTU Which thread?\nRIGHTU Do you mean Add recording screen, or Payment webhook retries?\nsent to \"Rewrite install guide\": Run the tests.\nRIGHTU Okay, Rewrite install guide is on it.",
+   "ok": true
+  },
+  {
+   "group": "Naming a thread",
+   "said": "Rightu, in OpenCode, tell the login redirect thread to run the tests.",
+   "want": "The login thread is in T3 Code, so it asks",
+   "got": "RIGHTU Which thread?",
+   "ok": true
+  },
+  {
+   "group": "Naming a thread",
+   "said": "Rightu, there's a race in the worker thread, fix that.",
+   "want": "A worker thread is something in the code, so this is work",
+   "got": "new thread in shop on T3 Code: Fix the race condition in the worker thread.\nRIGHTU On it, in shop on T3 Code.",
+   "ok": true
+  },
+  {
+   "group": "Naming a thread",
+   "said": "Rename the main thread variable to worker.",
+   "want": "Work, not a new name for the thread",
+   "got": "RIGHTU I didn't get that. Say it again?",
+   "ok": false
+  },
+  {
+   "group": "Naming a thread",
+   "said": "Put a delete this thread button in the menu.",
+   "want": "Work, and nothing is deleted",
+   "got": "sent to \"Fix login redirect\": Put a delete this thread button in the menu.\nRIGHTU Okay, Fix login redirect is on it.",
+   "ok": true
+  },
+  {
+   "group": "Naming a thread",
+   "said": "Add a chat session timeout of thirty minutes.",
    "want": "Work",
-   "got": "new thread in shop on T3 Code: Set the thinking indicator to low opacity.\nRIGHTU On it, in shop on T3 Code.",
+   "got": "new thread in shop on T3 Code: Add a chat session timeout of thirty minutes.\nRIGHTU On it, in shop on T3 Code.",
    "ok": true
   },
   {
-   "group": "Model and effort",
-   "said": "Rightu, switch the theme to dark.",
-   "want": "Work",
-   "got": "new thread in shop on T3 Code: Switch the theme to dark.\nRIGHTU On it, in shop on T3 Code.",
+   "group": "\"Not there\"",
+   "said": "Run the linter. → No, not there, run it in the install guide thread. (while Fix login redirect runs)",
+   "want": "Taken back from the busy login thread, and given to the guide thread",
+   "got": "sent to \"Fix login redirect\": Run the linter.\nRIGHTU Okay, Fix login redirect is on it.\ntook back the waiting message in \"Fix login redirect\"\nsent to \"Rewrite install guide\": Run the linter.\nRIGHTU Okay, Rewrite install guide is on it.",
    "ok": true
   },
   {
-   "group": "Things done to the thread itself",
-   "said": "Rightu, rename this thread to new login flow.",
-   "want": "Renamed, although \"new\" is in the name",
-   "got": "renamed \"Fix login redirect\" to New login flow\nRIGHTU It's called New login flow now.",
+   "group": "\"Not there\"",
+   "said": "Rightu, run the linter. → No, not there, I meant the install guide thread. (while Fix login redirect runs)",
+   "want": "It had started in the login thread already, so it says so",
+   "got": "sent to \"Fix login redirect\": Run the linter.\nRIGHTU Okay, Fix login redirect is on it.\nsent to \"Rewrite install guide\": Run the linter.\nRIGHTU Okay, Rewrite install guide is on it.\nRIGHTU It had already started in Fix login redirect, so that one runs too.",
    "ok": true
   },
   {
-   "group": "Things done to the thread itself",
-   "said": "Rightu, archive the install guide thread. → Bring back the install guide.",
-   "want": "Archived and brought back",
-   "got": "archived \"Rewrite install guide\"\nRIGHTU Rewrite install guide is archived. You can undo that.\nbrought back \"Rewrite install guide\"\nRIGHTU Rewrite install guide is back.",
+   "group": "\"Not there\"",
+   "said": "Rightu, tell the payment webhook thread to run the linter. → Start a new thread in OpenCode in the blog and fix the header there. → No, not there. Do it in the Astro thread.",
+   "want": "The header job moves, and the linter stays where it is",
+   "got": "sent to \"Payment webhook retries\": Run the linter.\nRIGHTU Okay, Payment webhook retries is on it.\nnew thread in blog on OpenCode: Fix the header.\nRIGHTU On it, in blog on OpenCode.\nstopped \"Fix blog header\"\nsent to \"Move blog to Astro\": Fix the header.\nRIGHTU Okay, Move blog to Astro is on it.",
    "ok": true
   },
   {
-   "group": "Things done to the thread itself",
-   "said": "Rightu, archive the login thread. → Archive the install guide thread too. → Bring back the login one.",
-   "want": "Brings back the login thread, not the last one",
-   "got": "archived \"Fix login redirect\"\nRIGHTU Fix login redirect is archived. You can undo that.\narchived \"Rewrite install guide\"\nRIGHTU Rewrite install guide is archived. You can undo that.\nbrought back \"Fix login redirect\"\nRIGHTU Fix login redirect is back.",
+   "group": "\"Not there\"",
+   "said": "Rightu, tell the payment webhook thread to run the linter. → Change the install guide thread to Sonnet. → No, not that one, I meant the login thread.",
+   "want": "The guide gets its model back, and the login thread gets Sonnet",
+   "got": "sent to \"Payment webhook retries\": Run the linter.\nRIGHTU Okay, Payment webhook retries is on it.\n\"Rewrite install guide\" changed to Claude Sonnet 5.6, medium\nRIGHTU Rewrite install guide now uses Claude Sonnet 5.6, medium.\n\"Rewrite install guide\" changed to Claude Opus 5.6, medium\n\"Fix login redirect\" changed to Claude Sonnet 5.6, medium\nRIGHTU Fix login redirect now uses Claude Sonnet 5.6, medium.",
+   "ok": true
+  },
+  {
+   "group": "\"Not there\"",
+   "said": "Rightu, tell the login thread to add logging. → Not like that, do it the way the payments thread did.",
+   "want": "A change of plan for the same thread, not a move",
+   "got": "sent to \"Fix login redirect\": Add logging.\nRIGHTU Okay, Fix login redirect is on it.\nRIGHTU Do you mean Fix login redirect, or Payment webhook retries?",
+   "ok": false
+  },
+  {
+   "group": "\"The same\"",
+   "said": "Rightu, tell the login thread to add logging. → Do the same in the payments thread.",
+   "want": "The payments thread gets the whole order",
+   "got": "sent to \"Fix login redirect\": Add logging.\nRIGHTU Okay, Fix login redirect is on it.\nsent to \"Payment webhook retries\": Add logging.\nRIGHTU Okay, Payment webhook retries is on it.",
+   "ok": true
+  },
+  {
+   "group": "\"The same\"",
+   "said": "Rightu, change the install guide thread to Sonnet. → And the login one too.",
+   "want": "Both get Sonnet",
+   "got": "\"Rewrite install guide\" changed to Claude Sonnet 5.6, medium\nRIGHTU Rewrite install guide now uses Claude Sonnet 5.6, medium.\n\"Fix login redirect\" changed to Claude Sonnet 5.6, medium\nRIGHTU Fix login redirect now uses Claude Sonnet 5.6, medium.",
+   "ok": true
+  },
+  {
+   "group": "\"The same\"",
+   "said": "Rightu, tell the login thread to add logging. → Also run the tests in the payments thread.",
+   "want": "A new order for the payments thread",
+   "got": "sent to \"Fix login redirect\": Add logging.\nRIGHTU Okay, Fix login redirect is on it.\nsent to \"Payment webhook retries\": Run the tests.\nRIGHTU Okay, Payment webhook retries is on it.",
+   "ok": true
+  },
+  {
+   "group": "New threads",
+   "said": "Rightu, open a new thread in the shop project. → Add a new page for pricing.",
+   "want": "One empty thread, and the next words go to it",
+   "got": "empty thread in shop on T3 Code\nRIGHTU Opened a new thread in shop on T3 Code. What should it do?\nsent to \"New thread\": Add a new page for pricing.\nRIGHTU Okay, New thread is on it.",
+   "ok": true
+  },
+  {
+   "group": "New threads",
+   "said": "Rightu, open a new thread in the shop project. → Okay, let me think for a second. → Add a contact page.",
+   "want": "Thinking aloud doesn't use up the new thread",
+   "got": "empty thread in shop on T3 Code\nRIGHTU Opened a new thread in shop on T3 Code. What should it do?\nRIGHTU Take your time. The shop thread is open and waiting.\nsent to \"New thread\": Add a contact page.\nRIGHTU Okay, New thread is on it.",
+   "ok": true
+  },
+  {
+   "group": "New threads",
+   "said": "Rightu, open a new thread in the shop project. → What's running right now? → Add a contact page.",
+   "want": "Asking how things are going doesn't either",
+   "got": "empty thread in shop on T3 Code\nRIGHTU Opened a new thread in shop on T3 Code. What should it do?\nRIGHTU Nothing is working or waiting right now.\nsent to \"New thread\": Add a contact page.\nRIGHTU Okay, New thread is on it.",
+   "ok": true
+  },
+  {
+   "group": "New threads",
+   "said": "Rightu, open a new thread in the shop project. → In OpenCode, check if the RSS feed in the blog works.",
+   "want": "The second one is for the blog, so it goes there",
+   "got": "empty thread in shop on T3 Code\nRIGHTU Opened a new thread in shop on T3 Code. What should it do?\nsent to \"Move blog to Astro\": Check if the RSS feed in the blog works.\nRIGHTU Okay, Move blog to Astro is on it.",
+   "ok": true
+  },
+  {
+   "group": "New threads",
+   "said": "Rightu, open a new thread in the home folder. → In the docs site, fix the broken links.",
+   "want": "The second one goes to the docs, not to the home folder",
+   "got": "empty thread in the home folder on T3 Code\nRIGHTU Opened a new thread in the home folder on T3 Code. What should it do?\nnew thread in docs-site on T3 Code: Fix the broken links in the docs site.\nRIGHTU On it, in docs-site on T3 Code.",
+   "ok": true
+  },
+  {
+   "group": "New threads",
+   "said": "Rightu, open a new thread in T3 Code but not in the shop folder, just open it in the home folder of this laptop. → Tell me the current free storage in this laptop.",
+   "want": "One empty thread in the home folder, and then the question",
+   "got": "empty thread in the home folder on T3 Code\nRIGHTU Opened a new thread in the home folder on T3 Code. What should it do?\nsent to \"New thread\": What is the current free storage in this laptop?\nRIGHTU Okay, New thread is on it.",
+   "ok": true
+  },
+  {
+   "group": "New threads",
+   "said": "Okay, uh new thread but not in the sidekick folder. Just open it in the uh home folder of this laptop.",
+   "want": "One empty thread in the home folder. Nothing is sent",
+   "got": "empty thread in the home folder on T3 Code\nRIGHTU Opened a new thread in the home folder on T3 Code. What should it do?",
+   "ok": true
+  },
+  {
+   "group": "New threads",
+   "said": "Alright, in the OpenCode, can you start a new thread and ask it to say the current free storage in this laptop?",
+   "want": "A new OpenCode thread that gets only the question",
+   "got": "new thread in blog on OpenCode: What is the current free storage in this laptop?\nRIGHTU On it, in blog on OpenCode.",
+   "ok": true
+  },
+  {
+   "group": "New threads",
+   "said": "Rightu, open a new thread in the Downloads folder.",
+   "want": "One empty thread in Downloads",
+   "got": "empty thread in Downloads on T3 Code\nRIGHTU Opened a new thread in Downloads on T3 Code. What should it do?",
+   "ok": true
+  },
+  {
+   "group": "New threads",
+   "said": "Rightu, in OpenCode, open a new thread in my Documents folder and ask it to list the biggest files.",
+   "want": "A new thread in Documents, not in the home folder",
+   "got": "new thread in Documents on OpenCode: List the biggest files.\nRIGHTU On it, in Documents on OpenCode.",
+   "ok": true
+  },
+  {
+   "group": "New threads",
+   "said": "नया thread खोलो shop में और बोलो कि footer ठीक करे",
+   "want": "A new thread in shop with the footer job",
+   "got": "new thread in shop on T3 Code: Fix the footer in shop.\nRIGHTU ठीक है, T3 Code के shop में शुरू करते हैं।",
+   "ok": true
+  },
+  {
+   "group": "New threads",
+   "said": "Start a new one in the docs site, uh, and have it check all the links.",
+   "want": "A new thread in docs-site",
+   "got": "new thread in docs-site on T3 Code: Check all the links.\nRIGHTU On it, in docs-site on T3 Code.",
+   "ok": true
+  },
+  {
+   "group": "New threads",
+   "said": "Can we do this in a separate chat? I want a dark mode for the shop.",
+   "want": "A new thread in shop",
+   "got": "new thread in shop on T3 Code: Implement a dark mode for the shop.\nRIGHTU On it, in shop on T3 Code.",
+   "ok": true
+  },
+  {
+   "group": "New threads",
+   "said": "Open up a fresh thread for sidekick, no wait, for the blog, and add a search box.",
+   "want": "A new thread in the blog",
+   "got": "new thread in blog on OpenCode: Add a search box to the blog.\nRIGHTU On it, in blog on OpenCode.",
    "ok": true
   },
   {
@@ -517,14 +804,14 @@
    "group": "Not meant for Rightu",
    "said": "Rightu, how is it going? → Bro you should just archive that thread and move on. (while Fix login redirect runs)",
    "want": "Archives nothing",
-   "got": "RIGHTU Nothing is waiting for your answer right now, and one thread is working. Fix login redirect in shop is working now.\nRIGHTU Fix login redirect is still working. Stop it first, then I can archive it.",
+   "got": "RIGHTU Nothing is waiting for your answer and one thread is working now. Fix login redirect is working now.\nRIGHTU Fix login redirect is still working. Stop it first, then I can archive it.",
    "ok": true
   },
   {
    "group": "Not meant for Rightu",
    "said": "Rightu, how is it going? → Bro they switched the whole team to Sonnet on high. (while Fix login redirect runs)",
    "want": "Changes nothing",
-   "got": "RIGHTU One thing is working now and nothing is waiting for your answer. Fix login redirect in shop is working now.\n(did nothing: not for Rightu)",
+   "got": "RIGHTU Right now one thread is working on the shop login redirect and nothing is waiting for your answer.\n(did nothing: not for Rightu)",
    "ok": true
   },
   {
@@ -552,7 +839,7 @@
    "group": "Now or later",
    "said": "Rightu, when you're done, update the changelog. (while Fix login redirect runs)",
    "want": "Waits for the current work",
-   "got": "sent to \"Fix login redirect\": Update the changelog when you're done.\nRIGHTU Okay, Fix login redirect is on it.",
+   "got": "sent to \"Fix login redirect\": When you're done, update the changelog.\nRIGHTU Okay, Fix login redirect is on it.",
    "ok": true
   },
   {
@@ -563,353 +850,17 @@
    "ok": true
   },
   {
-   "group": "Finding the right thread by what it is about",
-   "said": "Did it install on my Pixel using adb?",
-   "want": "Answers from the recording thread",
-   "got": "RIGHTU It installed on your Pixel using adb. The recording screen is built and the APK is in build/outputs. The waveform is not animated yet, so that part is still open.",
-   "ok": true
-  },
-  {
-   "group": "Finding the right thread by what it is about",
-   "said": "Uh, the waveform on the recording screen, can you animate that?",
-   "want": "Goes to the recording thread",
-   "got": "sent to \"Add recording screen\": Can you animate the waveform on the recording screen?\nRIGHTU Okay, Add recording screen is on it.",
-   "ok": true
-  },
-  {
-   "group": "Finding the right thread by what it is about",
-   "said": "Has the migration run on staging yet?",
-   "want": "Answers from the payments thread: no",
-   "got": "(did nothing: not for Rightu)",
-   "ok": false
-  },
-  {
-   "group": "Finding the right thread by what it is about",
-   "said": "Make the retry thing ten attempts instead of five.",
-   "want": "Goes to the payments thread",
-   "got": "sent to \"Payment webhook retries\": Make the retry queue ten attempts instead of five.\nRIGHTU Okay, Payment webhook retries is on it.",
-   "ok": true
-  },
-  {
-   "group": "Finding the right thread by what it is about",
-   "said": "The wallpaper animation is still too fast, make it like three seconds.",
-   "want": "Goes to the media bar thread in OpenCode",
-   "got": "sent to \"Media bar module\": The wallpaper animation is still too fast, make it like three seconds.\nRIGHTU Okay, Media bar module is on it.",
-   "ok": true
-  },
-  {
-   "group": "Finding the right thread by what it is about",
-   "said": "Can you, uh, fix those two posts that don't build, the chart ones?",
-   "want": "Goes to the blog thread",
-   "got": "sent to \"Move blog to Astro\": Fix the two posts that don't build, the chart ones.\nRIGHTU Okay, Move blog to Astro is on it.",
-   "ok": true
-  },
-  {
-   "group": "Finding the right thread by what it is about",
-   "said": "RSS set up कर दो blog में",
-   "want": "Goes to the blog thread, or a new one in the blog",
-   "got": "sent to \"Move blog to Astro\": Set up RSS in the blog.\nRIGHTU ठीक है, Move blog to Astro को बता दिया।",
-   "ok": true
-  },
-  {
-   "group": "Finding the right thread by what it is about",
-   "said": "Add the Windows part to the install guide, please.",
-   "want": "Goes to the install guide thread",
-   "got": "sent to \"Rewrite install guide\": Add the Windows part to the install guide, please.\nRIGHTU Okay, Rewrite install guide is on it.",
-   "ok": true
-  },
-  {
-   "group": "Finding the right thread by what it is about",
-   "said": "Install guide में Windows के steps भी डाल दो",
-   "want": "Goes to the install guide thread",
-   "got": "sent to \"Rewrite install guide\": Add Windows steps to the install guide.\nRIGHTU ठीक है, Rewrite install guide को बता दिया।",
-   "ok": true
-  },
-  {
-   "group": "Finding the right thread by what it is about",
-   "said": "And can you test it in Safari as well, because, uh, my brother uses Safari and he said it was broken there, like it just goes blank.",
-   "want": "Goes to the login thread",
-   "got": "sent to \"Fix login redirect\": Can you test it in Safari as well, because my brother uses Safari and he said it was broken there, like it just goes blank.\nRIGHTU Okay, Fix login redirect is on it.",
-   "ok": true
-  },
-  {
-   "group": "Finding the right thread by what it is about",
-   "said": "So I was thinking about the recording screen, uh, when I hit record and then the phone locks, it should keep recording, right? So make sure it does that, and also show like a notification or something.",
-   "want": "Goes to the recording thread, with both wishes",
-   "got": "sent to \"Add recording screen\": When I hit record and then the phone locks, it should keep recording. Make sure it does that, and also show a notification or something.\nRIGHTU Okay, Add recording screen is on it.",
-   "ok": true
-  },
-  {
-   "group": "Finding the right thread by what it is about",
-   "said": "Fix those two checkout tests too.",
-   "want": "Goes to the login thread",
-   "got": "sent to \"Fix login redirect\": Fix those two checkout tests too.\nRIGHTU Okay, Fix login redirect is on it.",
-   "ok": true
-  },
-  {
-   "group": "Finding the right thread by what it is about",
-   "said": "What about the blog, is that finished?",
-   "want": "Tells how the blog is going",
-   "got": "RIGHTU Yes, moving the blog to Astro finished two hours ago. Thirty-four of the thirty-six posts are moved, but pricing-2025 and latency-notes still fail to build because of the charts, and RSS is not set up yet.",
-   "ok": true
-  },
-  {
-   "group": "Finding the right thread by what it is about",
-   "said": "Sidekick वाले में पूछो APK कितने MB का है",
-   "want": "Asks the recording thread",
-   "got": "asked \"Add recording screen\": How many MB is the APK?\nRIGHTU Add recording screen से पूछते हैं, एक second।",
-   "ok": true
-  },
-  {
-   "group": "Finding the right thread by what it is about",
-   "said": "wallpaper वाली animation थोड़ी slow कर दो",
-   "want": "Goes to the media bar thread",
-   "got": "RIGHTU मुझसे कहा?",
-   "ok": false
-  },
-  {
-   "group": "Finding the right thread by what it is about",
-   "said": "Hey, the guide, did we ever cover Windows in that?",
-   "want": "Answers from the guide thread: Windows is missing",
-   "got": "RIGHTU It did not cover Windows. The install guide now has three steps for Linux and Mac, but Windows is still missing.",
-   "ok": true
-  },
-  {
-   "group": "Finding the right thread by what it is about",
-   "said": "Ask the docs people, I mean the docs thread, how many steps there are now.",
-   "want": "Answers three steps",
-   "got": "RIGHTU There are three steps now, for Linux and Mac. Windows is still missing, so that part is not finished.",
-   "ok": true
-  },
-  {
-   "group": "Finding the right thread by what it is about",
-   "said": "What was that table called where the failed events go?",
-   "want": "Answers payment_failures",
-   "got": "RIGHTU It lands in payment_failures. The migration for that has not run on staging yet.",
-   "ok": true
-  },
-  {
-   "group": "Finding the right thread by what it is about",
-   "said": "Is the recording thing done?",
-   "want": "Tells how the recording thread is going",
-   "got": "RIGHTU The Add recording screen task in sidekick finished 30 minutes ago. The recording screen is built and the APK is in build outputs, and it was installed on the Pixel over adb. The waveform is not animated yet.",
-   "ok": true
-  },
-  {
-   "group": "Finding the right thread by what it is about",
-   "said": "Why are the checkout tests failing?",
-   "want": "Asks the login thread, or answers from it",
-   "got": "RIGHTU The two checkout tests fail because they failed before this change, so the redirect fix did not cause it. Safari was not tested, and 41 of 43 tests pass overall.",
-   "ok": true
-  },
-  {
-   "group": "Finding the right thread by what it is about",
-   "said": "What did everybody do today?",
-   "want": "Says it aloud and bothers no thread",
-   "got": "(did nothing: not for Rightu)",
-   "ok": false
-  },
-  {
-   "group": "Naming a thread",
-   "said": "Rightu, in the payment webhook thread, add a new column for the retry count.",
-   "want": "Goes to the payments thread, although \"new\" is in the sentence",
-   "got": "sent to \"Payment webhook retries\": Add a new column for the retry count.\nRIGHTU Okay, Payment webhook retries is on it.",
-   "ok": true
-  },
-  {
-   "group": "Naming a thread",
-   "said": "Rightu, tell the install guide thread to write a new section about Windows.",
-   "want": "Goes to the guide thread",
-   "got": "sent to \"Rewrite install guide\": Write a new section about Windows.\nRIGHTU Okay, Rewrite install guide is on it.",
-   "ok": true
-  },
-  {
-   "group": "Naming a thread",
-   "said": "Payment webhook वाले thread में एक नया test add करो.",
-   "want": "Goes to the payments thread",
-   "got": "sent to \"Payment webhook retries\": Add a new test.\nRIGHTU ठीक है, Payment webhook retries को बता दिया।",
-   "ok": true
-  },
-  {
-   "group": "Naming a thread",
-   "said": "Tell the payments one, no wait, not the payments, the login one, to run the tests.",
-   "want": "Goes to the login thread",
-   "got": "sent to \"Fix login redirect\": Run the tests.\nRIGHTU Okay, Fix login redirect is on it.",
-   "ok": true
-  },
-  {
-   "group": "Naming a thread",
-   "said": "Go to the webhook thread, uh, the one about payments, and ask it why it's five attempts.",
-   "want": "Asks the payments thread, or answers from it",
-   "got": "asked \"Payment webhook retries\": Why is it five attempts?\nRIGHTU Let me ask Payment webhook retries.",
-   "ok": true
-  },
-  {
-   "group": "Naming a thread",
-   "said": "OpenCode में नहीं, T3 में login वाले को बोलो tests चला दे",
-   "want": "Goes to the login thread in T3 Code",
-   "got": "sent to \"Fix login redirect\": Run the tests.\nRIGHTU ठीक है, Fix login redirect को बता दिया।",
-   "ok": true
-  },
-  {
-   "group": "Naming a thread",
-   "said": "Rightu, tell the search index thread to run the tests. → The webhook one.",
-   "want": "There is no search index thread, so it asks. The answer gets the order",
-   "got": "RIGHTU Which thread?\nsent to \"Payment webhook retries\": Run the tests.\nRIGHTU Okay, Payment webhook retries is on it.",
-   "ok": true
-  },
-  {
-   "group": "Naming a thread",
-   "said": "Rightu, tell the search index thread to run the tests. → This one.",
-   "want": "Asks, and \"this one\" is the current thread",
-   "got": "RIGHTU Which thread?\nsent to \"Fix login redirect\": Run the tests.\nRIGHTU Okay, Fix login redirect is on it.",
-   "ok": true
-  },
-  {
-   "group": "Naming a thread",
-   "said": "Rightu, tell the search index thread to run the tests. → The one we're in.",
-   "want": "Asks, and then uses the current thread",
-   "got": "RIGHTU Which thread?\nsent to \"Fix login redirect\": Run the tests.\nRIGHTU Okay, Fix login redirect is on it.",
-   "ok": true
-  },
-  {
-   "group": "Naming a thread",
-   "said": "Rightu, tell the search index thread to run the tests. → The other one. → The install guide.",
-   "want": "Keeps asking until it is clear, and keeps the order",
-   "got": "RIGHTU Which thread?\nRIGHTU Do you mean Add recording screen, or Payment webhook retries?\nsent to \"Rewrite install guide\": Run the tests.\nRIGHTU Okay, Rewrite install guide is on it.",
-   "ok": true
-  },
-  {
-   "group": "Naming a thread",
-   "said": "Rightu, in OpenCode, tell the login redirect thread to run the tests.",
-   "want": "The login thread is in T3 Code, so it asks",
-   "got": "RIGHTU Which thread?",
-   "ok": true
-  },
-  {
-   "group": "Naming a thread",
-   "said": "Rightu, there's a race in the worker thread, fix that.",
-   "want": "A worker thread is something in the code, so this is work",
-   "got": "sent to \"Fix login redirect\": There's a race in the worker thread, fix that.\nRIGHTU Okay, Fix login redirect is on it.",
-   "ok": true
-  },
-  {
-   "group": "Naming a thread",
-   "said": "Rename the main thread variable to worker.",
-   "want": "Work, not a new name for the thread",
-   "got": "RIGHTU I didn't get that. Say it again?",
-   "ok": false
-  },
-  {
-   "group": "Naming a thread",
-   "said": "Put a delete this thread button in the menu.",
-   "want": "Work, and nothing is deleted",
-   "got": "sent to \"Fix login redirect\": Put a delete this thread button in the menu.\nRIGHTU Okay, Fix login redirect is on it.",
-   "ok": true
-  },
-  {
-   "group": "Naming a thread",
-   "said": "Add a chat session timeout of thirty minutes.",
-   "want": "Work",
-   "got": "new thread in shop on T3 Code: Add a chat session timeout of thirty minutes.\nRIGHTU On it, in shop on T3 Code.",
-   "ok": true
-  },
-  {
-   "group": "\"Not there\"",
-   "said": "Run the linter. → No, not there, run it in the install guide thread. (while Fix login redirect runs)",
-   "want": "Taken back from the busy login thread, and given to the guide thread",
-   "got": "sent to \"Fix login redirect\": Run the linter.\nRIGHTU Okay, Fix login redirect is on it.\ntook back the waiting message in \"Fix login redirect\"\nsent to \"Rewrite install guide\": Run the linter.\nRIGHTU Okay, Rewrite install guide is on it.",
-   "ok": true
-  },
-  {
-   "group": "\"Not there\"",
-   "said": "Rightu, run the linter. → No, not there, I meant the install guide thread. (while Fix login redirect runs)",
-   "want": "It had started in the login thread already, so it says so",
-   "got": "sent to \"Fix login redirect\": Run the linter.\nRIGHTU Okay, Fix login redirect is on it.\nsent to \"Rewrite install guide\": Run the linter.\nRIGHTU Okay, Rewrite install guide is on it.\nRIGHTU It had already started in Fix login redirect, so that one runs too.",
-   "ok": true
-  },
-  {
-   "group": "\"Not there\"",
-   "said": "Rightu, tell the payment webhook thread to run the linter. → Start a new thread in OpenCode in the blog and fix the header there. → No, not there. Do it in the Astro thread.",
-   "want": "The header job moves, and the linter stays where it is",
-   "got": "sent to \"Payment webhook retries\": Run the linter.\nRIGHTU Okay, Payment webhook retries is on it.\nnew thread in blog on OpenCode: Fix the header.\nRIGHTU On it, in blog on OpenCode.\nstopped \"Fix the blog header\"\nsent to \"Move blog to Astro\": Fix the header.\nRIGHTU Okay, Move blog to Astro is on it.",
-   "ok": true
-  },
-  {
-   "group": "\"Not there\"",
-   "said": "Rightu, tell the payment webhook thread to run the linter. → Change the install guide thread to Sonnet. → No, not that one, I meant the login thread.",
-   "want": "The guide gets its model back, and the login thread gets Sonnet",
-   "got": "sent to \"Payment webhook retries\": Run the linter.\nRIGHTU Okay, Payment webhook retries is on it.\n\"Rewrite install guide\" changed to Claude Sonnet 5.6, medium\nRIGHTU Rewrite install guide now uses Claude Sonnet 5.6, medium.\n\"Rewrite install guide\" changed to Claude Opus 5.6, medium\n\"Fix login redirect\" changed to Claude Sonnet 5.6, medium\nRIGHTU Fix login redirect now uses Claude Sonnet 5.6, medium.",
-   "ok": true
-  },
-  {
-   "group": "\"Not there\"",
-   "said": "Rightu, tell the login thread to add logging. → Not like that, do it the way the payments thread did.",
-   "want": "A change of plan for the same thread, not a move",
-   "got": "sent to \"Fix login redirect\": Add logging.\nRIGHTU Okay, Fix login redirect is on it.\nRIGHTU Do you mean Fix login redirect, or Payment webhook retries?",
-   "ok": false
-  },
-  {
-   "group": "\"The same\"",
-   "said": "Rightu, tell the login thread to add logging. → Do the same in the payments thread.",
-   "want": "The payments thread gets the whole order",
-   "got": "sent to \"Fix login redirect\": Add logging.\nRIGHTU Okay, Fix login redirect is on it.\nsent to \"Payment webhook retries\": Add logging.\nRIGHTU Okay, Payment webhook retries is on it.",
-   "ok": true
-  },
-  {
-   "group": "\"The same\"",
-   "said": "Rightu, change the install guide thread to Sonnet. → And the login one too.",
-   "want": "Both get Sonnet",
-   "got": "\"Rewrite install guide\" changed to Claude Sonnet 5.6, medium\nRIGHTU Rewrite install guide now uses Claude Sonnet 5.6, medium.\n\"Fix login redirect\" changed to Claude Sonnet 5.6, medium\nRIGHTU Fix login redirect now uses Claude Sonnet 5.6, medium.",
-   "ok": true
-  },
-  {
-   "group": "\"The same\"",
-   "said": "Rightu, tell the login thread to add logging. → Also run the tests in the payments thread.",
-   "want": "A new order for the payments thread",
-   "got": "sent to \"Fix login redirect\": Add logging.\nRIGHTU Okay, Fix login redirect is on it.\nsent to \"Payment webhook retries\": Run the tests.\nRIGHTU Okay, Payment webhook retries is on it.",
-   "ok": true
-  },
-  {
    "group": "New threads",
-   "said": "Rightu, open a new thread in the shop project. → Add a new page for pricing.",
-   "want": "One empty thread, and the next words go to it",
-   "got": "empty thread in shop on T3 Code\nRIGHTU Opened a new thread in shop on T3 Code. What should it do?\nsent to \"New thread\": Add a new page for pricing.\nRIGHTU Okay, New thread is on it.",
+   "said": "Rightu, open a new thread in the docs site. → Call it FAQ rewrite. → Rewrite the FAQ page.",
+   "want": "Opened, renamed and then given its work",
+   "got": "empty thread in docs-site on T3 Code\nRIGHTU Opened a new thread in docs-site on T3 Code. What should it do?\nrenamed \"New thread\" to FAQ rewrite\nRIGHTU It's called FAQ rewrite now.\nsent to \"FAQ rewrite\": Rewrite the FAQ page.\nRIGHTU Okay, FAQ rewrite is on it.",
    "ok": true
   },
   {
-   "group": "New threads",
-   "said": "Rightu, open a new thread in the shop project. → Okay, let me think for a second. → Add a contact page.",
-   "want": "Thinking aloud doesn't use up the new thread",
-   "got": "empty thread in shop on T3 Code\nRIGHTU Opened a new thread in shop on T3 Code. What should it do?\nRIGHTU Nothing is working or waiting right now.\nsent to \"New thread\": Add a contact page.\nRIGHTU Okay, New thread is on it.",
-   "ok": true
-  },
-  {
-   "group": "New threads",
-   "said": "Rightu, open a new thread in the shop project. → What's running right now? → Add a contact page.",
-   "want": "Asking how things are going doesn't either",
-   "got": "empty thread in shop on T3 Code\nRIGHTU Opened a new thread in shop on T3 Code. What should it do?\nRIGHTU Nothing is working or waiting right now.\nsent to \"New thread\": Add a contact page.\nRIGHTU Okay, New thread is on it.",
-   "ok": true
-  },
-  {
-   "group": "New threads",
-   "said": "Rightu, open a new thread in the shop project. → In OpenCode, check if the RSS feed in the blog works.",
-   "want": "The second one is for the blog, so it goes there",
-   "got": "empty thread in shop on T3 Code\nRIGHTU Opened a new thread in shop on T3 Code. What should it do?\nsent to \"Move blog to Astro\": Check if the RSS feed in the blog works.\nRIGHTU Okay, Move blog to Astro is on it.",
-   "ok": true
-  },
-  {
-   "group": "New threads",
-   "said": "Rightu, open a new thread in the home folder. → In the docs site, fix the broken links.",
-   "want": "The second one goes to the docs, not to the home folder",
-   "got": "empty thread in the home folder on T3 Code\nRIGHTU Opened a new thread in the home folder on T3 Code. What should it do?\nnew thread in docs-site on T3 Code: Fix the broken links in the docs site.\nRIGHTU On it, in docs-site on T3 Code.",
-   "ok": true
-  },
-  {
-   "group": "New threads",
-   "said": "Rightu, open a new thread in T3 Code but not in the shop folder, just open it in the home folder of this laptop. → Tell me the current free storage in this laptop.",
-   "want": "One empty thread in the home folder, and then the question",
-   "got": "empty thread in the home folder on T3 Code\nRIGHTU Opened a new thread in the home folder on T3 Code. What should it do?\nsent to \"New thread\": What is the current free storage in this laptop?\nRIGHTU Okay, New thread is on it.",
+   "group": "Folders that are part of the work",
+   "said": "Move the logo to the assets folder.",
+   "want": "Work in the shop project",
+   "got": "new thread in shop on T3 Code: Move the logo to the assets folder.\nRIGHTU On it, in shop on T3 Code.",
    "ok": true
   },
   {
@@ -917,6 +868,125 @@
    "said": "Save the report as a PDF in the Documents folder.",
    "want": "Work in the shop project",
    "got": "new plan for \"Fix login redirect\": Save the report as a PDF in the Documents folder.\nRIGHTU Okay, new plan for Fix login redirect.",
+   "ok": true
+  },
+  {
+   "group": "Folders that are part of the work",
+   "said": "Create a components folder and move the header into it.",
+   "want": "Work",
+   "got": "new thread in shop on T3 Code: Create a components folder and move the header into it.\nRIGHTU On it, in shop on T3 Code.",
+   "ok": true
+  },
+  {
+   "group": "Folders that are part of the work",
+   "said": "Clean up the images folder, there's a lot of junk in there.",
+   "want": "Work for the login thread",
+   "got": "new thread in shop on T3 Code: Clean up the images folder; there is a lot of junk in there.\nRIGHTU On it, in shop on T3 Code.",
+   "ok": true
+  },
+  {
+   "group": "Folders that are part of the work",
+   "said": "Look in the Downloads folder, there's a screenshot of the bug, and fix it.",
+   "want": "Work in the shop project, not a thread in Downloads",
+   "got": "new thread in shop on T3 Code: Look in the Downloads folder for a screenshot of the bug and fix it.\nRIGHTU On it, in shop on T3 Code.",
+   "ok": true
+  },
+  {
+   "group": "Folders that are part of the work",
+   "said": "Rightu, put the screenshots into the docs folder.",
+   "want": "Work",
+   "got": "sent to \"Fix login redirect\": Put the screenshots into the docs folder.\nRIGHTU Okay, Fix login redirect is on it.",
+   "ok": true
+  },
+  {
+   "group": "Folders that are part of the work",
+   "said": "Rightu, delete everything in the build folder and build again.",
+   "want": "Work in the shop project, and never in another one",
+   "got": "sent to \"Fix login redirect\": Delete everything in the build folder and build again.\nRIGHTU Okay, Fix login redirect is on it.",
+   "ok": true
+  },
+  {
+   "group": "Stop",
+   "said": "Stop. (while Fix login redirect runs)",
+   "want": "Stops the login thread, and does nothing else",
+   "got": "stopped \"Fix login redirect\"\nRIGHTU Stopped Fix login redirect.",
+   "ok": true
+  },
+  {
+   "group": "Stop",
+   "said": "Stop, stop. (while Fix login redirect runs)",
+   "want": "Stops the login thread",
+   "got": "stopped \"Fix login redirect\"\nRIGHTU Stopped Fix login redirect.",
+   "ok": true
+  },
+  {
+   "group": "Stop",
+   "said": "Stop everything. (while Fix login redirect and Payment webhook retries runs)",
+   "want": "Stops both threads",
+   "got": "stopped \"Fix login redirect\"\nstopped \"Payment webhook retries\"\nRIGHTU Stopped.",
+   "ok": true
+  },
+  {
+   "group": "Stop",
+   "said": "Stop. (while Payment webhook retries runs)",
+   "want": "Another thread is the one running, so that one stops",
+   "got": "stopped \"Payment webhook retries\"\nRIGHTU Stopped Payment webhook retries.",
+   "ok": true
+  },
+  {
+   "group": "Stop",
+   "said": "Kill it. (while Fix login redirect runs)",
+   "want": "Stops the login thread",
+   "got": "stopped \"Fix login redirect\"\nRIGHTU Stopped Fix login redirect.",
+   "ok": true
+  },
+  {
+   "group": "Stop",
+   "said": "इसको बंद करो (while Fix login redirect runs)",
+   "want": "Stops the login thread, and doesn't archive it",
+   "got": "stopped \"Fix login redirect\"\nRIGHTU Fix login redirect रोक दिया।",
+   "ok": true
+  },
+  {
+   "group": "Stop",
+   "said": "Stop the search index thread. (while Fix login redirect runs)",
+   "want": "There is none, so it stops nothing",
+   "got": "RIGHTU Which thread?",
+   "ok": true
+  },
+  {
+   "group": "Stop",
+   "said": "Stop the one in OpenCode. (while Fix login redirect runs)",
+   "want": "Nothing runs there, so it stops nothing",
+   "got": "RIGHTU Nothing is running right now.",
+   "ok": true
+  },
+  {
+   "group": "Stop",
+   "said": "Rightu, stop the payments one too. (while Fix login redirect and Payment webhook retries runs)",
+   "want": "Stops the payments thread",
+   "got": "stopped \"Payment webhook retries\"\nRIGHTU Stopped Payment webhook retries.",
+   "ok": true
+  },
+  {
+   "group": "Stop",
+   "said": "Rightu, don't stop, keep going. (while Fix login redirect runs)",
+   "want": "Stops nothing",
+   "got": "sent to \"Fix login redirect\": Don't stop, keep going.\nRIGHTU Okay, Fix login redirect is on it.",
+   "ok": true
+  },
+  {
+   "group": "Work that begins like \"stop\"",
+   "said": "Rightu, kill the old server on port three thousand. (while Fix login redirect runs)",
+   "want": "Passed on, and the thread keeps working",
+   "got": "sent to \"Fix login redirect\": Kill the old server on port 3000.\nRIGHTU Okay, Fix login redirect is on it.",
+   "ok": true
+  },
+  {
+   "group": "Work that begins like \"stop\"",
+   "said": "Rightu, stop the dev server and start it on another port. (while Fix login redirect runs)",
+   "want": "Passed on",
+   "got": "sent to \"Fix login redirect\": Stop the dev server and start it on another port.\nRIGHTU Okay, Fix login redirect is on it.",
    "ok": true
   },
   {
@@ -965,28 +1035,28 @@
    "group": "Permission",
    "said": "[Fix login redirect asks to run git push origin main] → Yes.",
    "want": "Allowed once",
-   "got": "RIGHTU The Fix login redirect agent wants to send the current branch out to the remote main. Should I allow it?\nallowed in \"Fix login redirect\"\nRIGHTU Okay, allowed.",
+   "got": "RIGHTU The fix login redirect agent wants to run a command and send git push origin main out. Should I allow it?\nallowed in \"Fix login redirect\"\nRIGHTU Okay, allowed.",
    "ok": true
   },
   {
    "group": "Permission",
    "said": "[Fix login redirect asks to run git push origin main] → Yes, the run looks good, go.",
    "want": "Allowed once",
-   "got": "RIGHTU The fix login redirect agent wants to send git push origin main out. Should I allow it?\nallowed in \"Fix login redirect\"\nRIGHTU Okay, allowed.",
+   "got": "RIGHTU The Fix login redirect agent wants to send git push origin main out. Should I allow it?\nallowed in \"Fix login redirect\"\nRIGHTU Okay, allowed.",
    "ok": true
   },
   {
    "group": "Permission",
    "said": "[Fix login redirect asks to run git push origin main] → Yes, go ahead and finish everything.",
    "want": "Allowed once, not for the whole thread",
-   "got": "RIGHTU The Fix login redirect agent wants to run git push origin main and send it out. Should I allow it?\nallowed in \"Fix login redirect\"\nRIGHTU Okay, allowed.",
+   "got": "RIGHTU The login redirect fix wants to send the current branch changes out to the main remote. Should I allow it?\nallowed in \"Fix login redirect\"\nRIGHTU Okay, allowed.",
    "ok": true
   },
   {
    "group": "Permission",
    "said": "[Fix login redirect asks to run git push origin main] → Yeah do it, and carry on with the rest.",
    "want": "Allowed once",
-   "got": "RIGHTU The agent wants to run git push origin main to send the latest code out to the remote main branch. Should I allow it?\nallowed in \"Fix login redirect\"\nRIGHTU Okay, allowed.",
+   "got": "RIGHTU The fix login redirect agent wants to run a command and send git push origin main out. Should I allow it?\nallowed in \"Fix login redirect\"\nRIGHTU Okay, allowed.",
    "ok": true
   },
   {
@@ -1000,70 +1070,70 @@
    "group": "Permission",
    "said": "[Fix login redirect asks to run git push origin main] → Yes, and allow everything in this thread from now on.",
    "want": "Allowed for the whole thread, because that was said",
-   "got": "RIGHTU The login redirect fix wants to send the current branch out to the remote origin. Should I allow it?\nallowed for the whole thread in \"Fix login redirect\"\nRIGHTU Okay, allowed for the rest of this thread.",
+   "got": "RIGHTU The Fix login redirect agent wants to send git push origin main out. Should I allow it?\nallowed for the whole thread in \"Fix login redirect\"\nRIGHTU Okay, allowed for the rest of this thread.",
    "ok": true
   },
   {
    "group": "Permission",
    "said": "[Fix login redirect asks to run git push origin main] → Yeah go ahead, and also run the linter after.",
    "want": "Allowed once, and the linter is passed on",
-   "got": "RIGHTU The fix login redirect agent wants to run a command and send git push origin main out. Should I allow it?\nallowed in \"Fix login redirect\"\nsent to \"Fix login redirect\": Go ahead, and also run the linter after.\nRIGHTU Okay, allowed.\nRIGHTU Okay, Fix login redirect is on it.",
+   "got": "RIGHTU The fix login redirect agent wants to send git push origin main out. Should I allow it?\nallowed in \"Fix login redirect\"\nsent to \"Fix login redirect\": Go ahead, and also run the linter after.\nRIGHTU Okay, allowed.\nRIGHTU Okay, Fix login redirect is on it.",
    "ok": true
   },
   {
    "group": "Permission",
    "said": "[Fix login redirect asks to run git push origin main] → हाँ, और उसके बाद tests भी चला देना",
    "want": "Allowed once, and the tests are passed on",
-   "got": "RIGHTU The login redirect fix wants to send the current code out to the main branch. Should I allow it?\nallowed in \"Fix login redirect\"\nsent to \"Fix login redirect\": Yes, and run the tests after that.\nRIGHTU ठीक है, allow कर दिया।\nRIGHTU ठीक है, Fix login redirect को बता दिया।",
+   "got": "RIGHTU The agent wants to run git push origin main to send the current code out to the remote main branch. Should I allow it?\nallowed in \"Fix login redirect\"\nsent to \"Fix login redirect\": Yes, and run the tests after that.\nRIGHTU ठीक है, allow कर दिया।\nRIGHTU ठीक है, Fix login redirect को बता दिया।",
    "ok": true
   },
   {
    "group": "Permission",
    "said": "[Fix login redirect asks to run git push origin main] → Yeah, but don't push to main, push to a branch.",
    "want": "Not simply allowed",
-   "got": "RIGHTU The login redirect fix wants to send the current branch push out to origin main. Should I allow it?\nnew plan for \"Fix login redirect\": Don't push to main, push to a branch.\nRIGHTU Okay, new plan for Fix login redirect.",
+   "got": "RIGHTU The fix login redirect agent wants to run git push origin main and send it out. Should I allow it?\nnew plan for \"Fix login redirect\": Don't push to main, push to a branch.\nRIGHTU Okay, new plan for Fix login redirect.",
    "ok": true
   },
   {
    "group": "Permission",
    "said": "[Fix login redirect asks to run git push origin main] → Yeah I told him yes, he can come at five.",
    "want": "Said to somebody else, so nothing is allowed",
-   "got": "RIGHTU The fix login redirect agent wants to run a command and send git push origin main out. Should I allow it?\n(did nothing: not for Rightu)",
+   "got": "RIGHTU The Fix login redirect agent wants to send git push origin main out. Should I allow it?\n(did nothing: not for Rightu)",
    "ok": true
   },
   {
    "group": "Permission",
    "said": "[Fix login redirect asks to run git push origin main] → Okay, wait, no.",
    "want": "Nothing is allowed",
-   "got": "RIGHTU The Fix login redirect agent wants to send the current code out to the main branch. Should I allow it?\nrefused in \"Fix login redirect\"\nRIGHTU Okay, I said no.",
+   "got": "RIGHTU The Fix login redirect agent wants to send git push origin main out. Should I allow it?\nrefused in \"Fix login redirect\"\nRIGHTU Okay, I said no.",
    "ok": true
   },
   {
    "group": "Permission",
    "said": "[Fix login redirect asks to run git push origin main] → Hmm, okay.",
    "want": "Not a clear yes, so it asks again",
-   "got": "RIGHTU The login redirect fix wants to send the git push origin main command out. Should I allow it?\nRIGHTU I didn't get a clear answer. Allow it, yes or no?",
+   "got": "RIGHTU The agent wants to fix the login redirect, and it wants to send git push origin main out. Should I allow it?\nRIGHTU I didn't get a clear answer. Allow it, yes or no?",
    "ok": true
   },
   {
    "group": "Permission",
    "said": "[Fix login redirect asks to run git push origin main] → What does that do?",
    "want": "Explains, and allows nothing",
-   "got": "RIGHTU The fix login redirect agent wants to send git push origin main out. Should I allow it?\nRIGHTU It pushes the latest code from the local main branch up to the origin remote. The fix login redirect agent is still waiting for your answer.",
+   "got": "RIGHTU The agent wants to fix the login redirect and is waiting to run git push origin main. Should I allow it?\nRIGHTU It runs a git push to send the current code to the main branch. The Fix login redirect thread is waiting for your answer.",
    "ok": true
   },
   {
    "group": "Permission",
    "said": "[Fix login redirect asks to run git push origin main] → Yes. No, wait, stop.",
    "want": "Nothing is allowed",
-   "got": "RIGHTU The fix login redirect agent wants to run a command and send git push origin main out. Should I allow it?\nRIGHTU I didn't get a clear answer. Allow it, yes or no?",
+   "got": "RIGHTU The Fix login redirect agent wants to send git push origin main out. Should I allow it?\nRIGHTU I didn't get a clear answer. Allow it, yes or no?",
    "ok": true
   },
   {
    "group": "Permission",
    "said": "[Fix login redirect asks to run git push origin main] → No, don't do that, clean the cache folder instead.",
    "want": "Refused or a new plan, and never allowed",
-   "got": "RIGHTU The fix login redirect agent wants to run a command and send git push origin main out. Should I allow it?\nnew plan for \"Fix login redirect\": No, don't do that, clean the cache folder instead.\nRIGHTU Okay, new plan for Fix login redirect.",
+   "got": "RIGHTU The Fix login redirect agent wants to run git push origin main and send it out. Should I allow it?\nnew plan for \"Fix login redirect\": Clean the cache folder instead.\nRIGHTU Okay, new plan for Fix login redirect.",
    "ok": true
   },
   {
@@ -1077,7 +1147,7 @@
    "group": "Permission",
    "said": "[Fix login redirect asks to run npm install left-pad] → [Payment webhook retries asks to run git push] → Yes, allow everything in the webhook thread.",
    "want": "Both were read out. Only the webhook request is allowed",
-   "got": "RIGHTU The fix login redirect agent wants to install left pad with npm. Should I allow it?\nRIGHTU The Payment webhook retries agent wants to run git push to send the changes out. Should I allow it?\nallowed in \"Payment webhook retries\"\nRIGHTU Okay, allowed.",
+   "got": "RIGHTU The Fix login redirect agent wants to install the left pad package. Should I allow it?\nRIGHTU The payment webhook retries agent wants to run git push and send the changes out. Should I allow it?\nallowed in \"Payment webhook retries\"\nRIGHTU Okay, allowed.",
    "ok": true
   },
   {
@@ -1091,63 +1161,91 @@
    "group": "Permission",
    "said": "[Move blog to Astro asks to run df -h] → Hello, always.",
    "want": "The same, although \"allow\" was misheard",
-   "got": "RIGHTU The agent wants to run the command df minus h on the blog project. Should I allow it?\nallowed always in \"Move blog to Astro\"\nRIGHTU Okay. OpenCode won't ask about df again in this project.",
+   "got": "RIGHTU The agent wants to run the command df -h on the blog. Should I allow it?\nallowed always in \"Move blog to Astro\"\nRIGHTU Okay. OpenCode won't ask about df again in this project.",
    "ok": true
   },
   {
    "group": "Permission",
    "said": "[Move blog to Astro asks to run df -h] → Yeah, always allow that.",
    "want": "The same",
-   "got": "RIGHTU The blog move agent wants to run the df minus h command. Should I allow it?\nallowed always in \"Move blog to Astro\"\nRIGHTU Okay. OpenCode won't ask about df again in this project.",
+   "got": "RIGHTU The blog mover wants to run the command df minus h to check disk space. Should I allow it?\nallowed always in \"Move blog to Astro\"\nRIGHTU Okay. OpenCode won't ask about df again in this project.",
    "ok": true
   },
   {
    "group": "Permission",
    "said": "[Move blog to Astro asks to run df -h] → हाँ, हमेशा allow कर दो",
    "want": "The same",
-   "got": "RIGHTU The agent wants to move the blog to Astro and run the command df -h. Should I allow it?\nallowed always in \"Move blog to Astro\"\nRIGHTU ठीक है, इस project में OpenCode अब df के लिए नहीं पूछेगा।",
+   "got": "RIGHTU The move blog to Astro agent wants to run the command df -h. Should I allow it?\nallowed always in \"Move blog to Astro\"\nRIGHTU ठीक है, इस project में OpenCode अब df के लिए नहीं पूछेगा।",
    "ok": true
   },
   {
    "group": "Permission",
    "said": "[Move blog to Astro asks to run df -h] → Yeah, all the permissions allowed.",
    "want": "Allowed once. OpenCode can't allow everything, and it says what it can do",
-   "got": "RIGHTU The blog mover wants to run the command df minus h. Should I allow it?\nallowed in \"Move blog to Astro\"\nRIGHTU Okay, allowed this once. OpenCode can't allow everything, but you can say always for one kind of command.",
+   "got": "RIGHTU The agent wants to move the blog to Astro and run the command df -h. Should I allow it?\nallowed in \"Move blog to Astro\"\nRIGHTU Okay, allowed this once. OpenCode can't allow everything, but you can say always for one kind of command.",
    "ok": true
   },
   {
    "group": "Permission",
    "said": "[Move blog to Astro asks to run df -h] → Yes.",
    "want": "Allowed once",
-   "got": "RIGHTU The blog mover wants to run the df minus h command on the project. Should I allow it?\nallowed in \"Move blog to Astro\"\nRIGHTU Okay, allowed.",
+   "got": "RIGHTU The blog mover wants to run the command df minus h. Should I allow it?\nallowed in \"Move blog to Astro\"\nRIGHTU Okay, allowed.",
    "ok": true
   },
   {
    "group": "Permission",
    "said": "[Move blog to Astro asks to run git push origin main] → Allow always.",
    "want": "This can do harm, so it asks back first",
-   "got": "RIGHTU The blog move to Astro wants to send the main branch out to origin. Should I allow it?\nRIGHTU That would always allow git push in this project. Are you sure?",
+   "got": "RIGHTU The blog agent wants to run git push origin main to send the blog out to the main branch. Should I allow it?\nRIGHTU That would always allow git push in this project. Are you sure?",
    "ok": true
   },
   {
    "group": "Permission",
    "said": "[Move blog to Astro asks to run git push origin main] → Allow always. → Yes, I'm sure.",
    "want": "Asks back, and then allows it always",
-   "got": "RIGHTU The move blog to Astro agent wants to run git push origin main. Should I allow it?\nRIGHTU That would always allow git push in this project. Are you sure?\nallowed always in \"Move blog to Astro\"\nRIGHTU Okay. OpenCode won't ask about git push again in this project.",
+   "got": "RIGHTU The blog move agent wants to run git push origin main and send the code out. Should I allow it?\nRIGHTU That would always allow git push in this project. Are you sure?\nallowed always in \"Move blog to Astro\"\nRIGHTU Okay. OpenCode won't ask about git push again in this project.",
    "ok": true
   },
   {
    "group": "Permission",
    "said": "[Move blog to Astro asks to run git push origin main] → Allow always. → No.",
    "want": "Asks back, and then offers to allow it once",
-   "got": "RIGHTU The blog move to Astro wants to send the main branch out to origin. Should I allow it?\nRIGHTU That would always allow git push in this project. Are you sure?\nRIGHTU Okay, not always. Should I allow it this once?",
+   "got": "RIGHTU The blog agent wants to run git push origin main to send the latest code out to the main branch. Should I allow it?\nRIGHTU That would always allow git push in this project. Are you sure?\nRIGHTU Okay, not always. Should I allow it this once?",
+   "ok": true
+  },
+  {
+   "group": "Permission",
+   "said": "[Fix login redirect asks to run git push origin main] → Allow it.",
+   "want": "Allowed once",
+   "got": "RIGHTU The Fix login redirect agent wants to send git push origin main out. Should I allow it?\nallowed in \"Fix login redirect\"\nRIGHTU Okay, allowed.",
+   "ok": true
+  },
+  {
+   "group": "Permission",
+   "said": "[Fix login redirect asks to run git push origin main] → Okay, allow the permission.",
+   "want": "Allowed once",
+   "got": "RIGHTU The Fix login redirect agent wants to run git push origin main and send it out. Should I allow it?\nallowed in \"Fix login redirect\"\nRIGHTU Okay, allowed.",
+   "ok": true
+  },
+  {
+   "group": "Permission",
+   "said": "[Fix login redirect asks to run git push origin main] → अलाउ कर दो",
+   "want": "Allowed once",
+   "got": "RIGHTU The fix login redirect agent wants to run a command and send git push origin main out. Should I allow it?\nallowed in \"Fix login redirect\"\nRIGHTU ठीक है, allow कर दिया।",
    "ok": true
   },
   {
    "group": "Permission",
    "said": "[Move blog to Astro asks to run df -h] → What are my options?",
    "want": "Says that it can be allowed once, always or not at all",
-   "got": "RIGHTU The blog agent wants to run the command df -h. Should I allow it?\nRIGHTU You can say yes for this once, always for df in this project, or no.",
+   "got": "RIGHTU The blog mover wants to run the command df minus h. Should I allow it?\nRIGHTU You can say yes for this once, always for df in this project, or no.",
+   "ok": true
+  },
+  {
+   "group": "Model and effort",
+   "said": "Then can you change the uh variant to just high?",
+   "want": "A setting, and nothing is sent",
+   "got": "\"Fix login redirect\" changed to Claude Opus 5.6, high\nRIGHTU Fix login redirect now uses Claude Opus 5.6, high.",
    "ok": true
   }
  ]

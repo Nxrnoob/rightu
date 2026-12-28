@@ -2157,3 +2157,90 @@ test("every piece of sound comes with the sentence it belongs to", async () => {
   for (const { id } of reply) assert.equal(ended.filter((one) => one === id).length, 1, "it is told when a sentence has all its sound");
   rightu.close();
 });
+
+/** Other news came after the request was read out, as when another thread fails. */
+async function otherNews(parts: Awaited<ReturnType<typeof asksFor>>) {
+  const { connector, rightu, director } = parts;
+  await sleep(30);
+  connector.emitThread(makeThread({ id: "b", title: "Features", status: "running" }));
+  connector.emitThread(makeThread({ id: "b", title: "Features", status: "failed", lastError: "no" }));
+  await waitFor(() => director.announceCalls.some((event) => event.type === "failed"), 3000, "the other news");
+  await waitIdle(rightu);
+}
+
+test("97. 'allow it' counts for the one request that waits, also after other news", async () => {
+  const parts = await asksFor({ scope: "thread", covers: [] });
+  await otherNews(parts);
+  const before = parts.director.announceCalls.length;
+  parts.director.nextDecision(makeDecision({ kind: "approval", allow: "unclear", addressed: 0.95 }));
+  await aloud(parts.rightu, parts.ears, "allow it");
+  assert.deepEqual(parts.calls(), [["a", "p1", true]]);
+  assert.equal(parts.director.announceCalls.length, before, "it was read out again");
+});
+
+test("98. a plain 'yeah' after other news gets a short question, and not the whole request again", async () => {
+  const parts = await asksFor({ scope: "thread", covers: [] });
+  await otherNews(parts);
+  const before = parts.director.announceCalls.length;
+  parts.director.nextDecision(makeDecision({ kind: "talk", allow: "unclear", addressed: 0.95 }));
+  await aloud(parts.rightu, parts.ears, "yeah");
+  assert.deepEqual(parts.calls(), []);
+  assert.equal(parts.rightu.view.said, "Allow Storage to go on? Yes or no.");
+  parts.director.nextDecision(makeDecision({ kind: "approval", allow: "yes", addressed: 0.95 }));
+  await aloud(parts.rightu, parts.ears, "yes");
+  assert.deepEqual(parts.calls(), [["a", "p1", true]]);
+  assert.equal(parts.director.announceCalls.length, before);
+});
+
+test("99. a request that was never read out is still read out first, whatever is said", async () => {
+  const { connector, director, rightu, ears } = setup();
+  rightu.mute(false);
+  const pending = { kind: "approval" as const, id: "p9", title: "Run a command", detail: "rm -rf build" };
+  director.nextDecision(makeDecision({ kind: "approval", allow: "yes", addressed: 0.95 }));
+  rightu.speechStart();
+  connector.emitThread(makeThread({ id: "a", title: "Storage", status: "waiting", pending }));
+  ears.nextText = "allow it";
+  await rightu.speechEnd();
+  assert.equal(connector.callsFor("approve").length, 0);
+});
+
+test("100. 'change the model' without a name is asked about, and nothing is sent", async () => {
+  const { connector, director, rightu, ears } = setup();
+  able(connector);
+  const thread = makeThread({ id: "a", title: "Check version", status: "failed" });
+  connector.emitThread(thread);
+  rightu.focus(thread.key);
+  director.picked = { named: false, model: null, effort: null };
+  director.nextDecision(makeDecision({ kind: "follow_up", model: true, task: false, addressed: 0.95 }));
+  await aloud(rightu, ears, "can you change the model then");
+  assert.equal(connector.callsFor("send").length, 0);
+  assert.match(rightu.view.said, /Which model\? T3 Code has .*DeepSeek/);
+});
+
+test("101. a recording of its own voice is ignored", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const thread = makeThread({ id: "a", title: "Storage", status: "finished" });
+  connector.emitThread(thread);
+  director.nextDecision(makeDecision({ kind: "follow_up", thread, specific: true, task: false, addressed: 0.95 }));
+  await aloud(rightu, ears, "open the storage thread");
+  director.nextDecision(makeDecision({ kind: "stop", addressed: 0.95 }));
+  await aloud(rightu, ears, "stop");
+  const asked = director.understandCalls.length;
+  await aloud(rightu, ears, "Okay, Storage. What should it do? Nothing is running right now.");
+  assert.equal(director.understandCalls.length, asked);
+});
+
+test("102. the answer to a question may be one of the names in it", async () => {
+  const { connector, director, rightu, ears } = setup();
+  const calls = able(connector);
+  const thread = makeThread({ id: "a", title: "Check version", status: "failed" });
+  connector.emitThread(thread);
+  rightu.focus(thread.key);
+  director.nextDecision(makeDecision({ kind: "follow_up", model: true, task: false, addressed: 0.95 }));
+  director.picked = { named: false, model: null, effort: null };
+  await aloud(rightu, ears, "can you change the model then");
+  director.picked = { named: true, model: MODELS[0]!, effort: null };
+  director.nextDecision(makeDecision({ kind: "talk", model: true, task: false, addressed: 0.95 }));
+  await aloud(rightu, ears, "DeepSeek V4.1 Flash");
+  assert.deepEqual(calls, [["useModel", "a", { model: "go/flash", effort: "low" }]]);
+});

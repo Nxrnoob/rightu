@@ -10,6 +10,8 @@ import { join } from "node:path";
 
 const FAKE = "sk_not_a_real_key_1234567890";
 const mac = process.platform === "darwin";
+/** Shown on the build's own page, which everybody can read. */
+const tell = (line) => console.log(process.env.GITHUB_ACTIONS ? `::notice::${process.platform}: ${line}` : line);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const home = mkdtempSync(join(tmpdir(), "rightu-key-"));
 mkdirSync(join(home, "run"));
@@ -48,7 +50,7 @@ try {
 
   await until("there is no key field", `Boolean(${field})`);
   await sleep(1000);
-  console.log(`window has the keyboard: ${await run("document.hasFocus()")}, cursor in the field: ${await run(`document.activeElement === ${field}`)}`);
+  tell(`window has the keyboard: ${await run("document.hasFocus()")}, cursor in the field: ${await run(`document.activeElement === ${field}`)}`);
 
   // Straight to the widget, so this works on every system and needs no permission.
   await run(`${field}.focus()`);
@@ -77,16 +79,16 @@ try {
       try {
         execFileSync("osascript", ["-e", 'tell application "System Events" to keystroke "v" using command down'], { timeout: 15_000, stdio: "pipe" });
         await sleep(1000);
-        console.log(`Cmd+V: ${(await run(`${field}.value`)) === FAKE ? "ok" : "did NOT arrive"}`);
+        tell(`Cmd+V: ${(await run(`${field}.value`)) === FAKE ? "ok" : "did NOT arrive"}`);
         await clear();
         execFileSync("osascript", ["-e", 'tell application "System Events" to keystroke "abc"'], { timeout: 15_000, stdio: "pipe" });
         await sleep(1000);
-        console.log(`typing: ${(await run(`${field}.value`)) === "abc" ? "ok" : "did NOT arrive"}`);
+        tell(`typing: ${(await run(`${field}.value`)) === "abc" ? "ok" : "did NOT arrive"}`);
       } catch (error) {
-        console.log(`the keyboard can't be tried on this Mac: ${String(error.stderr ?? error).trim().slice(0, 200)}`);
+        tell(`the keyboard can't be tried on this Mac: ${String(error.stderr ?? error).trim().slice(0, 200)}`);
       }
     } else {
-      console.log(`skipped Cmd+V and typing: the key field does not have the keyboard (window ${hasFocus}, field ${fieldFocused}), so nothing was typed into another app`);
+      tell(`skipped Cmd+V and typing: the key field does not have the keyboard (window ${hasFocus}, field ${fieldFocused}), so nothing was typed into another app`);
     }
     await clear();
     await press("Paste");
