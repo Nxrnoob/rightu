@@ -49,7 +49,8 @@ const spot = (selector, top = false) => page(`(() => { const { x, y, width, heig
 const mouse = (type, [x, y], more = {}) => main(`mouse(${JSON.stringify(type)}, ${x}, ${y}, ${JSON.stringify(more)})`);
 const sent = async (name) => (await main("got")).filter(([one]) => one === name);
 const forget = () => main("got.splice(0).length");
-const step = async (name, act) => (await forget(), await act(), console.log(`ok: ${name}`));
+let doing = "starting";
+const step = async (name, act) => ((doing = name), await forget(), await act(), console.log(`ok: ${name}`));
 
 const thread = (key, title, from, status, content, focused = false) => ({ key, title, app: "T3 Code", project: "rightu", status, focused, from, content, at: Date.now() });
 const threads = [thread("a", "Login options", "claude", "finished", "The login page works.", true), thread("b", "Payments", "gemini", "running", "Moving the invoice code.")];
@@ -208,7 +209,9 @@ try {
   console.log(`processor use, in % of one core: ${idle} at rest, ${await cost()} while listening`);
 } catch (error) {
   failed = true;
-  console.error(`WRONG: ${error.message}`);
+  console.error(`WRONG: ${doing}: ${error.message}`);
+  // On the build's own page, which can be read without signing in.
+  if (process.env.GITHUB_ACTIONS) console.log(`::error::${doing}: ${error.message.replace(/\s+/g, " ").slice(0, 600)}`);
 } finally {
   app.kill();
   await sleep(400);

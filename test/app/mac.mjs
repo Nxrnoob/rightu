@@ -45,6 +45,7 @@ app.on("message", ({ id, value, error }) => (error ? waiting.get(id).reject(new 
 const main = (code) => new Promise((resolve, reject) => (waiting.set(++ids, { resolve, reject }), app.send({ id: ids, code })));
 
 let failed = false;
+let doing = "starting";
 try {
   let target;
   for (let i = 0; i < 100 && !target; i++) {
@@ -71,7 +72,7 @@ try {
   };
   const shows = (text) => page(`document.body.innerText.includes(${JSON.stringify(text)})`);
   const press = (label) => page(`[...document.querySelectorAll("button")].find((one) => one.textContent === ${JSON.stringify(label)}).click()`);
-  const step = async (name, act) => (await act(), console.log(`ok: ${name}`));
+  const step = async (name, act) => ((doing = name), await act(), console.log(`ok: ${name}`));
 
   // On a busy computer the blank page before the widget can still be there.
   await until("the widget did not load", () => page("location.protocol === 'rightu:' && document.readyState === 'complete' && Boolean(navigator.mediaDevices)"));
@@ -173,6 +174,7 @@ try {
 
   const bounds = () => main("win().getBounds()");
   const area = await main("electron.screen.getPrimaryDisplay().workArea");
+  console.log(`room on the screen: ${area.width} x ${area.height}, settings: ${(await bounds()).height}`);
   await step("at the bottom of the screen it grows up, and goes back", async () => {
     const tall = (await bounds()).height;
     await page("document.getElementById('gear').click()");
@@ -215,7 +217,9 @@ try {
   });
 } catch (error) {
   failed = true;
-  console.error(`WRONG: ${error.message}`);
+  console.error(`WRONG: ${doing}: ${error.message}`);
+  // On the build's own page, which can be read without signing in.
+  if (process.env.GITHUB_ACTIONS) console.log(`::error::${doing}: ${error.message.replace(/\s+/g, " ").slice(0, 600)}`);
 } finally {
   app.kill();
   await sleep(500);
