@@ -22,7 +22,7 @@ writeFileSync(
     for (const name of ["press", "release", "focus", "approve", "pick", "playing"]) electron.ipcMain.removeAllListeners(name);
     for (const name of ["press", "release", "focus", "approve", "pick", "playing", "solid", "dragStart"]) electron.ipcMain.on(name, (_event, ...args) => got.push([name, ...args]));
   };
-  const mouse = (type, x, y, more) => { const at = win().getBounds(); win().webContents.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), globalX: Math.round(at.x + x), globalY: Math.round(at.y + y), button: "left", clickCount: 1, ...more }); };
+  const mouse = (type, x, y, more) => { const at = win().getBounds(); const size = win().webContents.getZoomFactor(); x *= size; y *= size; win().webContents.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), globalX: Math.round(at.x + x), globalY: Math.round(at.y + y), button: "left", clickCount: 1, ...more }); };
   process.on("message", async ({ id, code }) => {
     try { process.send({ id, value: await eval(code) }); } catch (error) { process.send({ id, error: String(error) }); }
   });`,
@@ -112,6 +112,129 @@ try {
     });
     await mouse("mouseUp", [x, y]);
     assert.deepEqual([await sent("press"), (await sent("dragStart")).length], [[], 1]);
+  });
+  const standing = () => page("[...document.querySelectorAll('.session:not(.gone)')].sort((a, b) => b.style.zIndex - a.style.zIndex).map((one) => one.dataset.key)");
+  const stands = (...keys) => until(`not ${keys} on screen`, async () => JSON.stringify(await standing()) === JSON.stringify(keys));
+  const tapOn = async (key, top) => {
+    await sleep(500);
+    const at = await spot(`[data-key="${key}"]`, top);
+    await mouse("mouseDown", at);
+    await mouse("mouseUp", at);
+  };
+  const some = (...all) => view({ threads: all.map(([key, status, focused]) => thread(key, `Work ${key}`, "claude", status, "", focused)) });
+  await step("only sessions that work are shown, and the most recent when none does", async () => {
+    await some(["w", "running"], ["x", "finished"], ["y", "finished"], ["z", "idle"]);
+    await stands("w");
+    await some(["x", "finished"], ["y", "finished"], ["z", "idle"]);
+    await stands("x");
+  });
+  await step("an update behind disappears when it is clicked, and the one in front stays", async () => {
+    await some(["p", "running", true], ["q", "running"]);
+    await some(["p", "running", true], ["q", "finished"]);
+    await stands("p", "q");
+    await tapOn("q", true);
+    await stands("p");
+    assert.deepEqual(await sent("focus"), []);
+  });
+  await step("an update in front disappears too, and what is said next goes to the one that takes its place", async () => {
+    await some(["p", "running", true], ["r", "running"]);
+    await some(["r", "running"], ["p", "finished", true]);
+    await stands("p", "r");
+    await tapOn("p");
+    await until("the next one was not asked for", async () => JSON.stringify(await sent("focus")) === JSON.stringify([["focus", "r"]]));
+    assert.equal((await sent("press")).length, 1, "it does not make Rightu quiet");
+    await some(["r", "running", true], ["p", "finished"]);
+    await stands("r");
+  });
+  await step("the last one stays when it is clicked", async () => {
+    await some(["r", "finished", true], ["p", "finished"]);
+    await stands("r");
+    await tapOn("r");
+    await sleep(500);
+    assert.deepEqual([await standing(), await sent("focus")], [["r"], []]);
+    await view();
+    await stands("a", "b");
+    await sleep(500);
+  });
+  const choose = (name, value) => page(`(() => { const row = [...document.querySelectorAll("#settings .row")].find((one) => one.innerText.startsWith(${JSON.stringify(name)})); const select = row.querySelector("select"); select.value = ${JSON.stringify(value)}; select.dispatchEvent(new Event("change")); })()`);
+  const settings = () => page("document.getElementById('gear').click()");
+  const saved = () => JSON.parse(readFileSync(join(home, "config.json"), "utf8"));
+  const bounds = () => main("win().getBounds()");
+  const middle = ({ x, width }) => x + width / 2;
+  /** What is seen of the bubbles, the settings button and the count must not be cut off by the window. */
+  const cutOff = () => page(`[...document.querySelectorAll(".session, #gear, .more:not([hidden])")].map((one) => [one.dataset.key ?? one.id, one.getBoundingClientRect()]).filter(([, r]) => r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight).map(([name, r]) => name + " " + Math.round(r.left) + " to " + Math.round(r.right))`);
+  /** Bubbles whose head is not painted. Its middle, a little below the top, must be solid. */
+  const headless = () => page(`[...document.querySelectorAll(".session:not(.gone)")].filter((one) => { const canvas = one.querySelector("canvas"); return canvas.getContext("2d").getImageData(canvas.width / 2, Math.round(canvas.height * 0.29), 1, 1).data[3] < 250; }).map((one) => one.dataset.key)`);
+  const area = await main("electron.screen.getPrimaryDisplay().workArea");
+  for (const size of [1.5, 0.8, 1]) {
+    await step(`at ${size * 100}% it stays in place, fits on the screen, and the mouse still works`, async () => {
+      await main(`win().setPosition(${area.x + 300}, ${area.y + 60})`);
+      const before = await bounds();
+      await settings();
+      await choose("Size", String(size));
+      await until("it has the wrong size", async () => Math.abs((await bounds()).width - 400 * size) <= 1 && (await main("win().webContents.getZoomFactor()")).toFixed(2) === size.toFixed(2));
+      assert.equal(saved().size, size);
+      await sleep(400);
+      const open = await bounds();
+      assert.ok(Math.abs(middle(open) - middle(before)) <= 1, `the middle went from ${middle(before)} to ${middle(open)}`);
+      assert.ok(open.y >= area.y && open.y + open.height <= area.y + area.height, `it goes from ${open.y} to ${open.y + open.height}, and the screen from ${area.y} to ${area.y + area.height}`);
+      const last = await page("(() => { const all = document.getElementById('settings'); all.scrollTop = 9999; const r = all.lastElementChild.getBoundingClientRect(); return [r.bottom, innerHeight]; })()");
+      assert.ok(last[0] <= last[1], `the last setting ends at ${last[0]}, and the window at ${last[1]}`);
+      await settings();
+      await sleep(400);
+      assert.deepEqual(await cutOff(), []);
+      assert.deepEqual(await headless(), [], "a head is cut off");
+      await forget();
+      const from = await bounds();
+      const at = await spot(".front");
+      await mouse("mouseDown", at);
+      for (const by of [10, 30, 60]) {
+        await main(`win().webContents.sendInputEvent({ type: "mouseMove", x: ${Math.round(at[0] * size)}, y: ${Math.round(at[1] * size)}, globalX: ${Math.round(from.x + at[0] * size + by)}, globalY: ${Math.round(from.y + at[1] * size + by)}, button: "left", modifiers: ["leftButtonDown"] })`);
+        await sleep(40);
+      }
+      await sleep(150);
+      await mouse("mouseUp", at);
+      const now = await bounds();
+      assert.deepEqual([now.x - from.x, now.y - from.y], [60, 60], "it does not follow the mouse");
+    });
+  }
+  await step("side by side, every session can be seen and tapped, also in a corner of the screen", async () => {
+    const many = [threads[0], ...["b", "c", "d", "e"].map((key) => thread(key, `Work ${key}`, "gemini", "running", "Busy."))];
+    await view({ threads: many });
+    await settings();
+    await choose("Sessions", "row");
+    await settings();
+    await until("it was not saved", () => saved().row === true);
+    await view({ threads: many });
+    await mouse("mouseMove", empty);
+    await sleep(700);
+    assert.deepEqual(await cutOff(), []);
+    const order = await page("[...document.querySelectorAll('.session:not(.gone)')].map((one) => [one.dataset.key, one.getBoundingClientRect()]).sort((a, b) => a[1].x - b[1].x).map(([key, r]) => [key, Math.round(r.bottom)])");
+    assert.deepEqual(order.map(([key]) => key), ["d", "c", "b", "a"]);
+    assert.equal(new Set(order.map(([, bottom]) => bottom)).size, 1, "they do not stand on one line");
+    const at = await spot('[data-key="d"]');
+    await mouse("mouseDown", at);
+    await mouse("mouseUp", at);
+    await until("it was not asked for", async () => (await sent("focus"))[0]?.[1] === "d");
+    // Dragged far past the right side, the one in front must still be there to drag back.
+    await main(`win().webContents.send("view", ${JSON.stringify({ ...base, threads: many })})`);
+    const from = await bounds();
+    const front = await spot(".front");
+    await mouse("mouseDown", front);
+    for (const by of [20, 4000]) {
+      await main(`win().webContents.sendInputEvent({ type: "mouseMove", x: ${Math.round(front[0])}, y: ${Math.round(front[1])}, globalX: ${Math.round(from.x + front[0] + by)}, globalY: ${Math.round(from.y + front[1])}, button: "left", modifiers: ["leftButtonDown"] })`);
+      await sleep(60);
+    }
+    await mouse("mouseUp", front);
+    const right = (await bounds()).x + (await page("document.querySelector('.front').getBoundingClientRect().right"));
+    assert.ok(right <= area.x + area.width + 1, `it ends at ${right}, and the screen at ${area.x + area.width}`);
+    await settings();
+    await choose("Sessions", "");
+    await settings();
+    await main(`win().setPosition(${area.x + 300}, ${area.y + 60})`);
+    await view();
+    await until("they do not stand behind one another again", () => saved().row === false);
+    await sleep(500);
   });
   await step("a permission is answered on the right, but not in the first moment", async () => {
     const pending = { kind: "approval", id: "p1", title: "Run a command", detail: "npm test", always: { scope: "thread", covers: [] } };

@@ -5,8 +5,10 @@ import type { Bridge, Setup, Welcome } from "../main/bridge.ts";
 import type { Mood, Who } from "./avatar.ts";
 import { Dots } from "./dots.ts";
 import { charsSaid, Prompter } from "./prompter.ts";
+import { keyField, stopRecording } from "./keyfield.ts";
 import { Mic, Speaker } from "./sound.ts";
-import { arrange, SELF, Stack, type Arranged, type Hands, type Session } from "./stack.ts";
+import { BEHIND, SIZES } from "../main/window.ts";
+import { arrange, isBusy, MOODS, noteUpdates, SELF, Stack, type Arranged, type Hands, type Session } from "./stack.ts";
 
 declare global {
   interface Window {
@@ -22,7 +24,9 @@ const SAID_MS = 12_000;
 const HEARD_MS = 8000;
 const SETTLE_MS = 700;
 /** Moving from one bubble to the next leaves a small gap. */
-const LEAVE_MS = 250;
+const LEAVE_MS = 500;
+/** On the way down to what is shown below, the mouse passes other bubbles. One counts only when it rests there. */
+const PASS_MS = 350;
 
 let view: View | null = null;
 let setup: Setup | null = null;
@@ -33,8 +37,14 @@ let cardSince = 0;
 let saidAt = 0;
 let heardAt = 0;
 let problemAt = 0;
+/** Sessions that ended and were not clicked yet. */
+const updates = new Set<string>();
 /** The session under the mouse, "more", or null. */
 let pointed: string | null = null;
+/** The list of the hidden sessions: open while pointed at, kept open with a click, or shut with a click while the mouse is still there. */
+let list: "" | "pointed" | "kept" | "shut" = "";
+/** Its order when it opened. A session that moves up while the mouse is on its way would be the wrong one to click. */
+let order: string[] = [];
 /** The mouse is over any part of Rightu. */
 let near = false;
 let micProblem = "";
@@ -53,9 +63,28 @@ for (const [name, prompter] of [["said", said], ["heard", heard]] as const) {
 const hands: Hands = {
   press: () => app.send("press"),
   release: () => app.send("release"),
-  focus: (key) => app.send("focus", key),
+  focus: (key) => {
+    // A click on an update puts it away. A pinned one stays, so it comes to the front like the others.
+    if (updates.delete(key) && !isPinned(key)) draw();
+    else app.send("focus", key);
+  },
+  tap: (key) => {
+    const threads = view?.threads ?? [];
+    const session = threads.find((thread) => thread.key === key);
+    if (!session || isBusy(session) || isPinned(key)) return;
+    // The last one stays, because one is always shown.
+    const next = threads.find((thread) => thread.key !== key && (isBusy(thread) || updates.has(thread.key)));
+    updates.delete(key);
+    // What the user says next goes to the one in front, so the two must change together.
+    if (next && session.focused) app.send("focus", next.key);
+    draw();
+  },
   dragStart: () => app.send("dragStart"),
   drag: (dx, dy) => app.send("drag", dx, dy),
+  more: () => {
+    list = list === "kept" ? "shut" : "kept";
+    draw();
+  },
 };
 const stack = new Stack($("stack"), hands);
 const dots = new Dots($("dots"), hands);
@@ -121,23 +150,32 @@ function fill(id: string, content: unknown, build: () => Node[]): void {
 const HIGHEST = 760;
 
 function draw(): void {
-  const room = `${Math.min(HIGHEST, screen.availHeight || HIGHEST)}px`;
+  const room = `${Math.min(HIGHEST, (screen.availHeight || HIGHEST) / (setup?.size ?? 1))}px`;
   if (stage.style.getPropertyValue("--room") !== room) stage.style.setProperty("--room", room);
   const asking = early() ? null : (view?.card ?? null);
   const focused = view?.threads.find((thread) => thread.focused)?.key ?? null;
   const front = (view?.state === "idle" && asking?.thread.key) || focused;
-  const standing = arrange(view?.threads ?? [], front, Date.now());
+  const standing = arrange(view?.threads ?? [], front, updates, setup?.pinned);
   const who: Who = standing.front?.from ?? "rightu";
+  if (!standing.more.length) list = "";
+  stack.open = list === "kept";
   wear(setup?.look ?? "bubbles");
-  if (look === "dots") dots.show(standing, who, mood(), STATUS);
-  else stack.show(standing, who, mood());
+  if (look === "dots") dots.show(standing, who, mood(standing.front), STATUS);
+  else stack.show(standing, who, mood(standing.front));
 
   const { text, always } = headline();
   $("state").textContent = text;
   $("gear").classList.toggle("on", (near && !setup?.welcome) || showSettings);
 
-  const about = showSettings || pointed === null ? null : aboutOf(pointed, standing);
-  fill("about", about, () => about!.map(drawAbout));
+  const hidden = !showSettings && (list === "pointed" || list === "kept") ? inOrder(standing.more) : null;
+  const session = showSettings || hidden || pointed === null ? null : aboutOf(pointed, standing);
+  const about = hidden ?? session;
+  const full = (view?.threads.filter(({ key }) => isPinned(key)).length ?? 0) >= BEHIND;
+  const scrolled = $("about").querySelector(".list")?.scrollTop ?? 0;
+  // Without the time, which changes all the time while a session works.
+  const shown = about && [about].flat().map(({ at, ...one }) => (hidden ? { ...one, content: "" } : one));
+  fill("about", about && { shown, list: Boolean(hidden), full, pinned: setup?.pinned }, () => [hidden ? drawList(hidden, full) : drawAbout(session!, full)]);
+  $("about").querySelector(".list")?.scrollTo(0, scrolled);
   fill("mic", setup?.key && setup.mic === "blocked", () => [
     bubble("it", make("p", "", "Rightu can't hear you. Turn it on under Microphone in System Settings.")),
     button("Open System Settings", "choice", () => app.send("micSettings")),
@@ -184,7 +222,7 @@ function follow(): void {
 }
 const followNow = () => void (frame ||= requestAnimationFrame(follow));
 
-function mood(): Mood {
+function mood(front: Session | null): Mood {
   if (!setup) return "ready";
   if (!setup.key) return "needs";
   if (early()) return "ready";
@@ -193,7 +231,9 @@ function mood(): Mood {
   if (view?.hearing && (view.state !== "speaking" || Date.now() - heardAt < 1500)) return "listening";
   if (view?.state === "thinking") return "thinking";
   if (view?.state === "speaking") return "speaking";
-  return view?.card ? "needs" : "ready";
+  if (view?.card) return "needs";
+  // With nothing to say or hear, the one in front shows how its own work is going.
+  return (front && MOODS[front.status]) ?? "ready";
 }
 
 /** The short status under the avatar. What the user has to know stays, and the rest shows near the mouse. */
@@ -215,17 +255,64 @@ function headline(): { text: string; always: boolean } {
   return tell(setup.listening === "always" ? "ready, just talk" : setup.hint);
 }
 
-/** What the bubble under the mouse stands for. */
-function aboutOf(key: string, { front, behind, more }: Arranged): Session[] | null {
-  if (key === "more") return more.slice(0, 5).map((one) => ({ ...one, content: "" }));
-  const session = key === SELF ? null : [front, ...behind].find((one) => one?.key === key);
-  // While it asks something, that is already on screen.
-  return session && session.key !== view?.card?.thread.key ? [session] : null;
+const isPinned = (key: string) => Boolean(setup?.pinned.includes(key));
+
+function inOrder(more: Session[]): Session[] {
+  order.push(...more.map(({ key }) => key).filter((key) => !order.includes(key)));
+  return [...more].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
 }
 
-function drawAbout(session: Session): Node {
+/** What the bubble under the mouse stands for. */
+function aboutOf(key: string, { front, behind }: Arranged): Session | null {
+  const session = key === SELF ? null : [front, ...behind].find((one) => one?.key === key);
+  // While it asks something, that is already on screen.
+  return session && session.key !== view?.card?.thread.key ? session : null;
+}
+
+/** Where a session is from and how it is doing. */
+function whoOf(session: Session): HTMLElement {
   const top = make("div", "who");
   top.append(make("span", `dot ${session.from}`), make("span", "", `${session.app} · ${session.project}`), make("span", `status ${session.status}`, STATUS[session.status]));
+  return top;
+}
+
+function pinButton({ key, title }: Session, full: boolean): HTMLElement {
+  const on = isPinned(key);
+  const element = make("button", on ? "pin on" : "pin");
+  element.type = "button";
+  element.ariaLabel = `${on ? "Unpin" : "Pin"} ${title}`;
+  element.title = on ? "Unpin" : "Keep on screen";
+  element.ariaPressed = String(on);
+  element.disabled = full && !on;
+  element.append(($("pin-icon") as unknown as HTMLTemplateElement).content.cloneNode(true));
+  element.onclick = () => app.send("pin", key, !on);
+  return element;
+}
+
+/** The hidden sessions. A click brings one to the front. */
+function drawList(sessions: Session[], full: boolean): Node {
+  const entries = sessions.map((session) => {
+    const open = make("button", "open");
+    open.type = "button";
+    open.append(whoOf(session), make("p", "title", session.title));
+    open.onclick = () => {
+      list = "";
+      pointed = null;
+      app.send("focus", session.key);
+      draw();
+    };
+    const entry = make("div", "entry");
+    entry.append(open, pinButton(session, full));
+    return entry;
+  });
+  const all = bubble("it", ...(full ? [make("p", "label", `${BEHIND} sessions are pinned. Unpin one to pin another.`)] : []), ...entries);
+  all.classList.add("list");
+  return all;
+}
+
+function drawAbout(session: Session, full: boolean): Node {
+  const top = whoOf(session);
+  top.append(pinButton(session, full));
   return bubble("it", top, make("p", "title", session.title), ...(session.content ? [make("p", "content", session.content)] : []));
 }
 
@@ -322,36 +409,62 @@ function voiceRow(chosen: string): HTMLElement {
   return line;
 }
 
+function keyRow(name: string, which: "talkKey" | "micKey", value: string, hint: string, problem: string): HTMLElement {
+  const below = make("span", problem ? "hint problem" : "hint", problem || hint);
+  const line = make("div", "row");
+  const field = keyField({
+    value,
+    tell: (text) => {
+      below.textContent = text || problem || hint;
+      below.className = !text && problem ? "hint problem" : "hint";
+    },
+    recording: (on) => app.send("recordKey", on),
+    save: (shortcut) => app.send("set", which, shortcut),
+  });
+  field.ariaLabel = name;
+  line.append(make("span", "", name), field, below);
+  return line;
+}
+
+const LISTEN_HINTS: Record<Setup["listening"], string> = {
+  always: "Sound is sent to Sarvam only while someone is talking.",
+  hold: "Hold the talk key while you talk, then let go.",
+  press: "Press the talk key once. It hears when you finish.",
+};
+const SIZE_NAMES: Record<number, string> = { 0.8: "small", 1: "normal", 1.25: "large", 1.5: "extra large" };
 function drawSettings(now: Setup): Node[] {
   const looks = make("select");
   looks.append(new Option("bubbles", "bubbles"), new Option("dots", "dots"));
   looks.value = now.look;
   looks.onchange = () => app.send("set", "look", looks.value);
   const listening = make("select");
-  listening.append(new Option("all the time", "always"), new Option("with a key", "key"));
+  listening.append(new Option("all the time", "always"), ...(now.canHold ? [new Option("hold the key", "hold")] : []), new Option("press the key", "press"));
   listening.value = now.listening;
   listening.onchange = () => app.send("set", "listening", listening.value);
   const language = make("select");
   language.append(new Option("Hindi, English", "hi-IN"), ...LANGUAGES.filter(({ code }) => code !== "hi-IN" && code !== "en-IN").map(({ code, name }) => new Option(name, code)));
   language.value = voiceOf;
   language.onchange = () => ((voiceOf = language.value), draw());
-  const key = make("input");
-  key.value = now.talkKey;
-  key.placeholder = "none";
-  key.onchange = () => app.send("set", "talkKey", key.value);
-  const micKey = make("input");
-  micKey.value = now.micKey;
-  micKey.placeholder = "none";
-  micKey.onchange = () => app.send("set", "micKey", micKey.value);
+  const size = make("select");
+  size.append(...SIZES.map((one) => new Option(SIZE_NAMES[one], String(one))));
+  size.value = String(now.size);
+  size.onchange = () => app.send("set", "size", Number(size.value));
+  const layout = make("select");
+  layout.append(new Option("stacked", ""), new Option("side by side", "row"));
+  layout.value = now.row ? "row" : "";
+  layout.onchange = () => app.send("set", "row", layout.value === "row");
   const again = make("div", "row");
   again.append(make("span", "", "Introduction"), button("Show", "small", () => ((showSettings = false), app.send("welcome", "apps"))));
+  stopRecording();
   return [
     row("Look", looks),
-    row("Listen", listening, now.listening === "always" ? "Sound is sent to Sarvam only while someone is talking." : ""),
-    row("Talk key", key, "", now.talkKeyProblem),
-    row("Microphone key", micKey, "Turns listening all the time on and off.", now.micKeyProblem),
+    row("Listen", listening, LISTEN_HINTS[now.listening]),
+    keyRow("Talk key", "talkKey", now.talkKey, "", now.talkKeyProblem),
+    keyRow("Microphone key", "micKey", now.micKey, "Turns listening all the time on and off.", now.micKeyProblem),
     row("Voice for", language),
     voiceRow(now.voices[voiceOf]!),
+    row("Size", size),
+    row("Sessions", layout),
     row("Speak out loud", toggle(!now.muted, (on) => app.send("set", "muted", !on))),
     row("Keep a log on this computer", toggle(now.keepLog, (on) => app.send("set", "keepLog", on))),
     appRow("T3 Code", now.t3, () => app.send("connectT3"), now.t3Problem),
@@ -409,7 +522,7 @@ function drawWelcome(now: Setup, step: Welcome): Node[] {
     return [
       bubble("it", make("p", "", "When should I listen?"), make("p", "label", "Sound goes to Sarvam only while someone is talking.")),
       way("All the time", "Just talk. I work out what is meant for me.", "always"),
-      way("Only when I hold you", key ? `Or with ${key}.` : "Hold me while you talk.", "key"),
+      way("Only when I hold you", key ? `Or with ${key}.` : "Hold me while you talk.", now.canHold ? "hold" : "press"),
       under(step, ...close),
     ];
   }
@@ -503,12 +616,15 @@ app.on("view", (next) => {
   if (next.heard !== view?.heard) heardAt = Date.now();
   if (next.said !== view?.said) saidAt = Date.now();
   if (next.problem && next.problem !== view?.problem) problemAt = Date.now();
+  noteUpdates(updates, view?.threads ?? [], next.threads);
   view = next;
   if (next.hearing) followNow();
   draw();
 });
 app.on("setup", (next) => {
   setup = next;
+  stack.row = next.row;
+  document.documentElement.style.setProperty("--tall", `${screen.availHeight / next.size}px`);
   draw();
 });
 
@@ -517,26 +633,47 @@ app.on("setup", (next) => {
 let solid = false;
 let at = "";
 let leaving: ReturnType<typeof setTimeout> | undefined;
+let passing: ReturnType<typeof setTimeout> | undefined;
+/** How high the mouse is on the screen, and how high it was when it came to what it points at. */
+let mouseY = 0;
+let cameY = 0;
+
+function turn(key: string | null, on: boolean): void {
+  if (key !== "more") list = list === "kept" ? list : "";
+  else if (!list) (list = "pointed"), (order = []);
+  near = on;
+  pointed = key;
+  cameY = mouseY;
+  draw();
+}
 
 function point(target: Element | null): void {
   const on = Boolean(target?.closest(".solid"));
   if (on !== solid) app.send("solid", (solid = on));
-  const key = target?.closest<HTMLElement>("[data-key]")?.dataset.key ?? null;
   clearTimeout(leaving);
-  if (on && (key !== pointed || !near)) (near = true), (pointed = key), draw();
-  else if (!on && near) leaving = setTimeout(() => ((near = false), (pointed = null), draw()), LEAVE_MS);
+  clearTimeout(passing);
+  if (!on) {
+    if (near) leaving = setTimeout(turn, LEAVE_MS, null, false);
+    return;
+  }
+  // What is shown about a bubble stays while the mouse is on it.
+  const key = target!.closest("#about") ? pointed : (target!.closest<HTMLElement>("[data-key]")?.dataset.key ?? null);
+  if (near && key === pointed) return;
+  if (near && !$("about").hidden && mouseY > cameY) passing = setTimeout(turn, PASS_MS, key, true);
+  else turn(key, true);
 }
 document.addEventListener("mousemove", (event) => {
   // When the window itself moves, the mouse has not. Following that would make the bubbles flicker.
   const now = `${event.screenX} ${event.screenY}`;
   if (now === at) return;
   at = now;
+  mouseY = event.screenY;
   point(event.target as Element);
 });
 document.documentElement.addEventListener("mouseleave", () => point(null));
 document.oncontextmenu = (event) => {
   event.preventDefault();
-  app.send("menu");
+  app.send("menu", (event.target as Element).closest<HTMLElement>(".session")?.dataset.key);
 };
 new ResizeObserver(() => app.send("height", Math.ceil(stage.getBoundingClientRect().height))).observe(stage);
 setInterval(() => view?.state === "idle" && draw(), 1000);

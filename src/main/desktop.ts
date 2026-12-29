@@ -9,7 +9,8 @@ import { keyTaken } from "./swaykeys.ts";
 import type { Config } from "./config.ts";
 
 export interface Desktop {
-  hint: string;
+  /** How to talk, in words. */
+  hint(hold: boolean): string;
   /** Why a key does not work, in words. Empty when it does. */
   problems: { talk: string; mic: string };
   /** Called once the widget is on screen. */
@@ -17,28 +18,30 @@ export interface Desktop {
   close(): void;
 }
 
-const onSway = () => process.platform === "linux" && Boolean(process.env.SWAYSOCK);
+export const onSway = () => process.platform === "linux" && Boolean(process.env.SWAYSOCK);
 const sway = (command: string) => new Promise<boolean>((resolve) => execFile("swaymsg", [command], { timeout: 3000 }, (error) => resolve(!error)));
 
-export function openDesktop(config: Config, talk: { toggle: () => void }, toggleMic: () => void, cli: string): Desktop {
+export function openDesktop(config: Config, talk: { down: () => void }, toggleMic: () => void, cli: string): Desktop {
   const cleanup: (() => void)[] = [];
-  const hints: string[] = [];
+  let hint = (_hold: boolean) => "Hold the round button to talk";
+  const says = (key: string) => (hold: boolean) => (hold ? `Hold ${key} to talk` : `${key} to talk`);
+  let warning = "";
   const problems = { talk: "", mic: "" };
 
   if (onSway()) {
     if (config.holdKey) {
       const key = config.holdKey;
-      if (keyTaken(swayConfig(), key)) hints.push(`${key} is already used in Sway`);
+      if (keyTaken(swayConfig(), key)) warning ||= `${key} is already used in Sway`;
       else {
-        void sway(`bindsym --no-repeat ${key} exec ${cli} talk start`);
-        void sway(`bindsym --release ${key} exec ${cli} talk stop`);
+        void sway(`bindsym --no-repeat ${key} exec ${cli} talk down`);
+        void sway(`bindsym --release ${key} exec ${cli} talk up`);
         cleanup.push(() => (void sway(`unbindsym ${key}`), void sway(`unbindsym --release ${key}`)));
-        hints.push(`Hold ${key} to talk`);
+        hint = says(key);
       }
     }
     if (config.micKey && config.micKey !== config.holdKey) {
       const key = config.micKey;
-      if (keyTaken(swayConfig(), key)) hints.push(`${key} is already used in Sway`);
+      if (keyTaken(swayConfig(), key)) warning ||= `${key} is already used in Sway`;
       else {
         void sway(`bindsym --no-repeat ${key} exec ${cli} mic toggle`);
         cleanup.push(() => void sway(`unbindsym ${key}`));
@@ -47,15 +50,13 @@ export function openDesktop(config: Config, talk: { toggle: () => void }, toggle
   } else {
     cleanup.push(() => globalShortcut.unregisterAll());
     if (config.shortcut) {
-      if (register(config.shortcut, talk.toggle)) hints.push(`${readable(config.shortcut)} to talk`);
+      if (register(config.shortcut, talk.down)) hint = says(readable(config.shortcut));
       else problems.talk = taken(config.shortcut);
     }
     if (config.micKey && !register(config.micKey, toggleMic)) problems.mic = taken(config.micKey);
   }
-  hints.push("Hold the round button to talk");
-
   return {
-    hint: hints[0]!,
+    hint: (hold) => warning || hint(hold),
     problems,
     settle({ x, y }) {
       // Wayland does not let a window place itself or stay on top, so Sway is asked to.

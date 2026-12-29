@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { avatarOf, dragged, heightFor, reach, WIDTH, within, type Rect } from "../src/main/window.ts";
+import { avatarOf, dragged, heightFor, reach, SIZES, WIDTH, widthFor, within, type Rect } from "../src/main/window.ts";
 
 const primary: Rect = { x: 0, y: 25, width: 1440, height: 875 };
 const left: Rect = { x: -1920, y: 0, width: 1920, height: 1080 };
@@ -24,14 +24,14 @@ test("a drag follows the mouse in whole pixels", () => {
 });
 
 test("a drag stops where the avatar would leave the screen, and the rest may hang off", () => {
-  assert.deepEqual(dragged(from, 5000, 5000, 170, [primary]), { x: 1440 - 260, y: 900 - 150 });
-  assert.deepEqual(dragged(from, -5000, -5000, 170, [primary]), { x: -140, y: 25 });
-  assert.deepEqual(dragged(from, 1e300, -1e300, 170, [primary]), { x: 1180, y: 25 });
+  assert.deepEqual(dragged(from, 5000, 5000, 170, [primary]), { x: 1440 - 236, y: 900 - 98 });
+  assert.deepEqual(dragged(from, -5000, -5000, 170, [primary]), { x: -164, y: 25 });
+  assert.deepEqual(dragged(from, 1e300, -1e300, 170, [primary]), { x: 1204, y: 25 });
 });
 
 test("it crosses to a screen left of the main one, with negative places", () => {
   assert.deepEqual(dragged(from, -2000, 100, 170, both), { x: -980, y: 145 });
-  assert.deepEqual(dragged(from, -9000, -9000, 170, both), { x: -2060, y: 0 });
+  assert.deepEqual(dragged(from, -9000, -9000, 170, both), { x: -2084, y: 0 });
   for (let dx = 0; dx >= -3500; dx -= 7) assert.ok(seen(dragged(from, dx, 500, 170, both)!, both), `lost at ${dx}`);
 });
 
@@ -54,4 +54,20 @@ test("growing at the bottom after a drag moves up, and shrinking goes back", () 
   assert.equal(within(home, 170, primary.y, primary.height), 730);
   assert.equal(within(home, 600, primary.y, primary.height), 300);
   assert.equal(within(home, 170, primary.y, primary.height), 730);
+});
+
+test("bigger or smaller, all of the avatar still stays on the screen", () => {
+  for (const size of SIZES) {
+    const look = { size, row: false };
+    const width = widthFor(look);
+    const at = dragged({ x: 500, y: 100 }, 5000, 0, heightFor(170, look)!, [primary], look)!;
+    const avatar = avatarOf({ ...at, width, height: heightFor(170, look)! }, look);
+    assert.equal(avatar.x + avatar.width, primary.x + primary.width);
+    assert.equal(heightFor(5000, look), 760 * size);
+  }
+});
+
+test("side by side takes more room than behind one another", () => {
+  const window = { x: 0, y: 0, width: WIDTH, height: 170 };
+  assert.deepEqual([avatarOf(window).width, avatarOf(window, { size: 1, row: true }).width], [72, 178]);
 });

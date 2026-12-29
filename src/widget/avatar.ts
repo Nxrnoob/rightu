@@ -5,7 +5,7 @@
 import type { Origin } from "../core/types.ts";
 
 export type Who = Origin | "rightu";
-export type Mood = "ready" | "listening" | "thinking" | "speaking" | "needs" | "asleep";
+export type Mood = "ready" | "listening" | "thinking" | "speaking" | "working" | "needs" | "failed" | "asleep";
 
 type Rgb = [number, number, number];
 
@@ -22,6 +22,12 @@ const COLOURS: Record<Who, { hi: Rgb; lo: Rgb; wave: Rgb }> = {
 const BLEED = 1.6;
 /** The body is 2 units wide in the shader, and takes 90% of the element. */
 const SCALE = 0.9 / BLEED;
+/** Half the angle of a sound wave, in radians. */
+const HALF = 0.5;
+/** Where the thinking dots are, and how wide. */
+const DOTS = [[4, 12, 3.6], [-2, 5, 4.6], [-9.5, -3, 5.8]] as const;
+/** A ring with a gap. The style sheet turns it round its middle, at 1 7. */
+const RING = "M1 1.5A5.5 5.5 0 1 1 -4.5 7";
 const NS = "http://www.w3.org/2000/svg";
 
 const VERTEX = `#version 300 es
@@ -91,7 +97,9 @@ vec3 face(vec3 a,vec2 q,float w){
  }else if(Sm>.5){
   a=mix(a,dark,ink((length((m-vec2(-.035,-.11))/vec2(1.,.85))-.048),w));
  }else{
-  a=mix(a,dark,ink(max(abs(length(m)-.135)-.026,m.y+.045),w));
+  // a smile, or upside down when something went wrong
+  vec2 mf=Sm<-.5?vec2(m.x,-m.y-.21):m;
+  a=mix(a,dark,ink(max(abs(length(mf)-.135)-.026,mf.y+(Sm<-.5?.075:.045)),w));
  }
  return a;}
 vec4 shade(vec2 fc,mat3 M,mat3 Mi){
@@ -143,6 +151,7 @@ interface Pose {
   side: number;
   brow: number;
   mouth: number;
+  /** 1 is a small round mouth, and -1 a sad one. */
   small: number;
   hi: Rgb;
   lo: Rgb;
@@ -317,6 +326,8 @@ export class Avatar {
   #time = Math.random() * 10;
   #since = 0;
   #phase = 0;
+  /** How much of the waves, the dots and the ring is seen. */
+  #shown = { listening: 0, thinking: 0, working: 0 };
   #blinkAt = 1.5 + Math.random() * 3;
   #glanceAt = 2 + Math.random() * 3;
   #glance: [number, number] = [0, 0];
@@ -423,7 +434,7 @@ export class Avatar {
     this.#arcsAt(calm, dt);
     if (calm) return (this.#due = Infinity);
     const mood = this.#mood;
-    const fast = busy || mood === "listening" || mood === "speaking" || mood === "needs" || this.#yaw.moving || this.#pitch.moving || pose.blink < 1;
+    const fast = busy || mood === "listening" || mood === "speaking" || mood === "needs" || mood === "thinking" || this.#yaw.moving || this.#pitch.moving || pose.blink < 1;
     return (this.#due = now + (fast ? 33 : mood === "asleep" ? 100 : 70));
   }
 
@@ -489,22 +500,40 @@ export class Avatar {
       yaw = -0.1 + (calm ? 0 : Math.sin(t * 1.7) * 0.07);
       pitch = -0.08 + mouth * 0.07;
       roll = calm ? 0 : Math.sin(t * 2.3) * 0.02;
-      const bounce = calm ? 0 : Math.abs(Math.sin(t * 6.5)) * loud;
-      hop = bounce * 0.05;
-      squash = loud * 0.02 - bounce * 0.03;
+      const bounce = calm ? 0 : Math.abs(Math.sin(t * 4.5)) * loud;
+      hop = bounce * 0.022;
+      squash = loud * 0.012 - bounce * 0.014;
+    } else if (mood === "working") {
+      // It reads: along the line, and quickly back to the next one.
+      const u = calm ? 0.5 : (t % 2.6) / 2.6;
+      const along = u < 0.8 ? smooth(0, 0.8, u) : 1 - smooth(0.8, 1, u);
+      yaw = -0.2 + along * 0.32;
+      // Not down: in the stack only the top of its face is seen.
+      pitch = 0.08;
+      fx = -0.035 + along * 0.07;
+      fy = 0.03;
+      squash = breath * 0.01;
+    } else if (mood === "failed") {
+      yaw = -0.12;
+      pitch = -0.2;
+      roll = -0.07;
+      fy = -0.03;
+      small = -1;
+      squash = 0.015 + breath * 0.008;
     } else if (mood === "needs") {
       yaw = -0.04;
       pitch = -0.04;
-      wide = 1.24;
+      wide = 1.18;
       squash = breath * 0.012;
-      // crouch, jump, land
-      const u = calm ? 9 : ((this.#since + 1.9) % 2.5);
-      if (u < 0.16) squash += Math.sin((u / 0.16) * Math.PI) * 0.07;
-      else if (u < 0.58) {
-        const k = Math.sin(((u - 0.16) / 0.42) * Math.PI);
-        hop = k * 0.2;
-        squash -= k * 0.045;
-      } else if (u < 0.8) squash += Math.sin(((u - 0.58) / 0.22) * Math.PI) * 0.065;
+      // Two small hops when it starts to need somebody, and again now and then: crouch, jump, land.
+      const beat = calm ? 9 : this.#since % 7;
+      const u = beat < 1.3 ? beat % 0.65 : 9;
+      if (u < 0.12) squash += Math.sin((u / 0.12) * Math.PI) * 0.035;
+      else if (u < 0.48) {
+        const k = Math.sin(((u - 0.12) / 0.36) * Math.PI);
+        hop = k * 0.085;
+        squash -= k * 0.02;
+      } else if (u < 0.65) squash += Math.sin(((u - 0.48) / 0.17) * Math.PI) * 0.03;
     } else {
       yaw = -0.14;
       pitch = -0.24;
@@ -517,9 +546,6 @@ export class Avatar {
     pitch += this.#look[1] * 0.11;
     fx += this.#look[0] * 0.035;
     fy += this.#look[1] * 0.025;
-
-    // Each arc that reaches the ear gives a small push.
-    if (mood === "listening" && !calm) squash += Math.exp(-((this.#phase * 3) % 1) * 7) * (0.012 + loud * 0.03);
 
     this.#side = ease(this.#side, side, 13);
     this.#brow = ease(this.#brow, brow, 10);
@@ -561,7 +587,8 @@ export class Avatar {
     const { canvas, gl, uniforms: u } = painter;
     const dpr = Math.min(2, devicePixelRatio || 1);
     const px = Math.round(this.#size * BLEED * dpr);
-    if (canvas.width < px) canvas.width = canvas.height = px;
+    // A new canvas is 300 wide but only 150 high.
+    if (canvas.height < px) canvas.width = canvas.height = px;
     if (this.#canvas.width !== px) this.#canvas.width = this.#canvas.height = px;
     gl.viewport(0, 0, px, px);
     gl.uniform2f(u.R, px, px);
@@ -598,43 +625,49 @@ export class Avatar {
     f.open.setAttribute("display", shut ? "none" : "inline");
     f.shut.setAttribute("display", shut ? "inline" : "none");
     const talking = pose.mouth > 0.04 || pose.small > 0.5;
+    f.smile.setAttribute("transform", pose.small < -0.5 ? "matrix(1 0 0 -1 0 85)" : "");
     f.smile.setAttribute("display", talking ? "none" : "inline");
     f.mouth.setAttribute("display", talking ? "inline" : "none");
     f.mouth.setAttribute("ry", (2.4 + pose.mouth * 5).toFixed(1));
     f.root.style.transform = `translate(${(pose.off[0] * 45).toFixed(1)}%, ${(-pose.off[1] * 45).toFixed(1)}%) rotate(${(-pose.roll).toFixed(3)}rad)`;
   }
 
-  /** Sound on its way into the ear on the right side. Units are percent of the element. */
+  /** Beside the face: sound on its way into the ear, three dots while it thinks, or a ring while it works. Units are percent of the element. */
   #arcsAt(calm: boolean, dt: number): void {
-    const listening = this.#mood === "listening";
     const loud = this.#loud;
-    if (listening && !calm) this.#phase = (this.#phase + dt * (0.48 + loud * 0.45)) % 1;
+    this.#phase = calm ? 0.5 : (this.#phase + dt * 0.27) % 1;
+    const signs = ["listening", "thinking", "working"] as const;
+    for (const one of signs) this.#shown[one] += (Number(this.#mood === one) - this.#shown[one]) * (calm ? 1 : 1 - Math.exp(-dt * 8));
+    // One goes before the next comes, so the same three lines can draw them all.
+    const sign = signs.reduce((a, b) => (this.#shown[b] > this.#shown[a] ? b : a));
+    const shown = this.#shown[sign];
     const colour = rgb(this.#wave);
     this.#arcs.forEach((arc, i) => {
-      let u = 0, opacity = 0, width = 4;
-      if (listening) {
-        u = calm ? (i + 0.5) / 3 : (this.#phase * 3 + i) / 3 % 1;
-        opacity = (0.6 + loud * 0.4) * smooth(0, 0.22, u) * (1 - smooth(0.86, 1, u));
-        width = 4 + loud * 2.4 - u * 0.8;
-      } else if (this.#mood === "ready" && i === 0) {
-        // Now and then one faint arc: it can hear.
-        const k = calm ? 0.5 : ((this.#since + 3) % 4.6) / 1.5;
-        if (k < 1) {
-          u = k;
-          opacity = 0.34 * Math.sin(k * Math.PI);
-          width = 3.4;
-        }
-      }
-      arc.setAttribute("opacity", opacity.toFixed(2));
-      if (!opacity) return;
-      // Circles round the ear that close in on it.
-      const r = 46 - u * 26 + (listening ? loud * 2 : 0);
-      const half = 0.6 + (listening ? loud * 0.16 : 0);
-      const x = (82 + Math.cos(half) * r).toFixed(1);
-      const dy = Math.sin(half) * r;
-      arc.setAttribute("d", `M${x} ${(48 - dy).toFixed(1)}A${r.toFixed(1)} ${r.toFixed(1)} 0 0 1 ${x} ${(48 + dy).toFixed(1)}`);
+      if (shown < 0.02) return arc.setAttribute("opacity", "0");
       arc.setAttribute("stroke", colour);
-      arc.setAttribute("stroke-width", width.toFixed(1));
+      arc.classList.toggle("ring", sign === "working" && i === 0);
+      if (sign === "working") {
+        arc.setAttribute("opacity", i ? "0" : (shown * 0.75).toFixed(2));
+        arc.setAttribute("d", RING);
+        return arc.setAttribute("stroke-width", "2.6");
+      }
+      if (sign === "thinking") {
+        // They light up one after another, away from the head.
+        const lit = calm ? 1 : 0.5 + 0.5 * Math.cos((this.#since * 1.1 - i * 0.18) * 2 * Math.PI);
+        const [x, y, wide] = DOTS[i]!;
+        arc.setAttribute("opacity", (shown * (0.3 + lit * 0.6)).toFixed(2));
+        arc.setAttribute("d", `M${x} ${y}h.01`);
+        arc.setAttribute("stroke-width", String(wide));
+        return;
+      }
+      // Thin rings round the ear that close in on it, and fade at both ends. A louder voice only makes them clearer.
+      const u = calm ? (i + 0.5) / 3 : (this.#phase + i / 3) % 1;
+      const r = 42 - u * 17;
+      const x = (82 + Math.cos(HALF) * r).toFixed(1);
+      const dy = Math.sin(HALF) * r;
+      arc.setAttribute("opacity", (shown * Math.sin(u * Math.PI) ** 1.5 * (0.45 + loud * 0.45)).toFixed(2));
+      arc.setAttribute("d", `M${x} ${(48 - dy).toFixed(1)}A${r.toFixed(1)} ${r.toFixed(1)} 0 0 1 ${x} ${(48 + dy).toFixed(1)}`);
+      arc.setAttribute("stroke-width", (2.1 + loud * 0.7).toFixed(1));
     });
   }
 }

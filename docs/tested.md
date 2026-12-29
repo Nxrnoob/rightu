@@ -779,6 +779,12 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - control server handles success, escaped newlines, and thrown errors
 - server rejects a second active instance
 
+**keyfield** (3)
+
+- pressed keys become a shortcut, whatever they would have typed
+- only modifiers are not a key yet, and typing keys need one
+- on another keyboard layout, what is printed on the key counts
+
 **keys** (3)
 
 - a shortcut can be written the way a Mac shows it, or in words
@@ -791,6 +797,11 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - pickTerms deduplicates case insensitively and filters plain title words
 - projectTerms finds source basenames and dependency names
 
+**keyup** (2)
+
+- a key that is up again was a tap, and without a modifier nobody can know
+- stopped, it never calls back
+
 **macpaths** (4)
 
 - on a Mac the socket lives in the app's own private folder
@@ -798,7 +809,7 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - a Mac socket that would not fit 103 bytes uses a short fallback
 - the CLI reaches the same socket the app serves
 
-**mic** (7)
+**mic** (8)
 
 - the next microphone is opened, and only one stays open
 - turned off while it changes, it stays off
@@ -807,6 +818,7 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - when something breaks after opening, the microphone is closed
 - a sentence always ends, also when its microphone is closed or gone
 - turned off in the middle of a sentence, it is not kept ready afterwards
+- the end of one recording doesn't end the next
 
 **models** (4)
 
@@ -1002,16 +1014,20 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - everything else is asked about
 - only programs that can't do harm are always allowed without asking back
 
-**stack** (4)
+**stack** (7)
 
 - the one that talks is in front, and never stands behind itself
-- work in progress is always shown, and old or untouched threads are not
+- only sessions that work or wait are shown
+- when nothing works, the most recent one is still there, alone
+- a session that ends stays as an update until it is clicked or works again
 - only three stand behind, and the others are counted
+- pinned sessions always stand behind the one in front, first and in their own order
 - a thread in T3 Code has the colour of the agent that works in it
 
-**swaykeys** (1)
+**swaykeys** (2)
 
 - a key that Sway already uses is found, however it is written
+- a recorded key is written the way Sway does
 
 **t3access** (8)
 
@@ -1039,7 +1055,7 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - the list to choose from has every voice once, with Sarvam's picks first
 - Hindi and English share a voice, the others don't
 
-**window** (8)
+**window** (10)
 
 - height: rounded, kept in range, and not a number is refused
 - a drag follows the mouse in whole pixels
@@ -1049,6 +1065,8 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - never -0, which Electron refuses
 - with no screens it stays put
 - growing at the bottom after a drag moves up, and shrinking goes back
+- bigger or smaller, all of the avatar still stays on the screen
+- side by side takes more room than behind one another
 
 **words** (16)
 

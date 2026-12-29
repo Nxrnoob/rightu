@@ -80,7 +80,7 @@ try {
   await page(`{
     window.opened = 0; window.device = "one";
     const media = navigator.mediaDevices, open = media.getUserMedia.bind(media);
-    media.getUserMedia = async (wanted) => { if (window.device === "none") throw new DOMException("gone", "NotFoundError"); window.stream = await open(wanted); window.opened++; return window.stream; };
+    media.getUserMedia = async (wanted) => { if (window.device === "none") throw new DOMException("gone", "NotFoundError"); window.stream = window.voice ? window.voice.out.stream.clone() : await open(wanted); window.opened++; return window.stream; };
     media.enumerateDevices = async () => [{ kind: "audioinput", deviceId: "default", groupId: window.device, label: window.device }];
   }`);
   const opened = () => page("window.opened");
@@ -145,26 +145,43 @@ try {
 
   await page("document.getElementById('gear').click()");
   await until("the settings did not open", () => shows("Talk key"));
-  const keys = () => page("[...document.querySelectorAll('#settings input:not([type=checkbox])')].map((one) => one.value)");
-  const type = (n, text) => page(`(() => { const field = [...document.querySelectorAll('#settings input:not([type=checkbox])')][${n}]; field.value = ${JSON.stringify(text)}; field.onchange(); })()`);
+  const keys = () => page("[...document.querySelectorAll('#settings .keys')].map((one) => one.textContent)");
+  /** Clicks a key field, and presses keys as a keyboard would. Modifiers: 1 is ⌥, 2 is ⌃, 4 is ⌘ and 8 is ⇧. */
+  const record = (n) => page(`document.querySelectorAll('#settings .keys')[${n}].click()`);
+  const press1 = async (code, key, modifiers) => {
+    for (const type of ["rawKeyDown", "keyUp"]) await new Promise((resolve) => (answers.set(++ids, resolve), ws.send(JSON.stringify({ id: ids, method: "Input.dispatchKeyEvent", params: { type, code, key, modifiers } }))));
+  };
+  const clear = (n) => page(`document.querySelectorAll('#settings .keyfield')[${n}].querySelector('.clear').click()`);
   const saved = () => JSON.parse(readFileSync(join(home, "config.json"), "utf8"));
   const registered = (key) => main(`electron.globalShortcut.isRegistered(${JSON.stringify(key)})`);
-  await step("the keys are shown with a Mac's signs, and can be typed that way", async () => {
+  await step("a key is recorded when it is pressed, also the one in use", async () => {
     assert.deepEqual(await keys(), ["⇧ ⌘ Space", "⌥ ⇧ ⌘ Space"]);
-    await type(0, "⌃⌥⌘ F19");
+    await main("globalThis.suspended = []; { const real = electron.globalShortcut.setSuspended.bind(electron.globalShortcut); electron.globalShortcut.setSuspended = (on) => (suspended.push(on), real(on)); }");
+    await record(0);
+    await until("it doesn't wait for keys", async () => (await keys())[0] === "Press the keys" && (await main("suspended.at(-1)")) === true);
+    await press1("ShiftLeft", "Shift", 8);
+    assert.match((await keys())[0], /^⇧ …$|Press the keys/);
+    await press1("Space", " ", 12);
+    await until("the key in use was not recorded", async () => (await keys())[0] === "⇧ ⌘ Space" && (await registered("Shift+Command+Space")) && (await main("suspended.at(-1)")) === false);
+    await record(0);
+    await press1("F19", "F19", 7);
     await until("the key was not taken", async () => (await registered("Control+Alt+Command+F19")) && (await keys())[0] === "⌃ ⌥ ⌘ F19");
     assert.equal(await registered("Shift+Command+Space"), false, "the old key still works");
   });
-  await step("a key that is wrong or already used is explained", async () => {
-    await type(1, "Foo+K");
-    await until("a wrong key is not explained", () => shows(`Rightu can't use "Foo+K".`));
+  await step("a key that would be missed by other apps, or is used already, is explained", async () => {
+    await record(1);
+    await press1("KeyK", "k", 0);
+    await until("a plain key is not explained", () => shows("Other apps need that key."));
     assert.equal(await registered("K"), false, "it took the plain K");
-    await type(1, "ctrl option cmd F19");
+    await press1("Escape", "Escape", 0);
+    await until("Esc doesn't keep the old key", async () => (await keys())[1] === "⌥ ⇧ ⌘ Space" && !(await shows("Other apps need")));
+    await record(1);
+    await press1("F19", "F19", 7);
     await until("a used key is not explained", () => shows("⌃ ⌥ ⌘ F19 can't be used here."));
-    await type(1, "");
-    await until("it can't be emptied", async () => (await keys())[1] === "" && !(await shows("can't be used")) && saved().micKey === null);
-    await type(0, "");
-    await until("the talk key can't be emptied", async () => (await keys())[0] === "" && saved().shortcut === null);
+    await clear(1);
+    await until("it can't be emptied", async () => (await keys())[1] === "Click to set" && !(await shows("can't be used")) && saved().micKey === null);
+    await clear(0);
+    await until("the talk key can't be emptied", async () => (await keys())[0] === "Click to set" && saved().shortcut === null);
   });
   await step("when T3 Code can't be connected, it says why", async () => {
     await page(`[...document.querySelectorAll("#settings .row")].find((row) => row.textContent.startsWith("T3 Code")).querySelector("button").click()`);
@@ -209,6 +226,100 @@ try {
   });
   await step("on top of other apps, on every desktop", async () => {
     assert.deepEqual(await main("[win().isAlwaysOnTop(), win().isVisibleOnAllWorkspaces()]"), [true, true]);
+  });
+  // From here on the microphone hears a pretend voice, and the test says when the key is let go.
+  await main(`{
+    const shortcuts = electron.globalShortcut, register = shortcuts.register.bind(shortcuts);
+    globalThis.keysDown = new Map();
+    shortcuts.register = (key, act) => (keysDown.set(key, act), register(key, act));
+    const run = require("node:child_process");
+    globalThis.watching = [];
+    run.execFile = (file, args, options, done) => {
+      const one = { file, modifier: args.at(-1), killed: false, letGo: (how) => done(null, how + "\\n") };
+      watching.push(one);
+      return { kill: () => (one.killed = true) };
+    };
+    globalThis.states = [];
+    const contents = win().webContents, send = contents.send.bind(contents);
+    contents.send = (name, ...args) => { if (name === "view" && states.at(-1) !== args[0].state) states.push(args[0].state); send(name, ...args); };
+  }`);
+  await page(`{
+    const context = new AudioContext(), out = context.createMediaStreamDestination(), tone = context.createOscillator(), gain = context.createGain();
+    tone.frequency.value = 180; gain.gain.value = 0;
+    tone.connect(gain).connect(out); tone.start();
+    window.voice = { out, talk: (on) => (gain.gain.value = on ? 0.3 : 0) };
+  }`);
+  await page("document.querySelector('#settings .row') || document.getElementById('gear').click()");
+  const talk = (on) => page(`(voice.talk(${on}), 0)`);
+  const down = () => main(`(keysDown.get("Control+Alt+Command+F19")(), 0)`);
+  const states = () => main("states");
+  const listenTo = async (way) => {
+    await page(`(window.rightu.send("set", "listening", ${JSON.stringify(way)}), 0)`);
+    await until("it was not saved", () => page(`[...document.querySelectorAll("#settings select")][0].value === ${JSON.stringify(way)}`));
+    await main("(states.length = watching.length = 0)");
+  };
+  await page(`(window.rightu.send("set", "talkKey", "Control+Alt+Command+F19"), 0)`);
+  await until("the key was not taken", () => main(`keysDown.has("Control+Alt+Command+F19")`));
+
+  await step("holding the key: it listens through pauses until the key is let go", async () => {
+    await listenTo("hold");
+    assert.deepEqual([saved().listening, saved().hold], ["key", true]);
+    await until("it doesn't say how", () => shows("Hold the talk key while you talk, then let go."));
+    await down();
+    await until("it does not listen", async () => (await states()).at(-1) === "listening");
+    assert.deepEqual(await main("watching.map((one) => [one.file, one.modifier])"), [["/usr/bin/osascript", "yes"]]);
+    await sleep(700);
+    await talk(true);
+    await sleep(800);
+    await talk(false);
+    await down(); // Windows repeats a held key. That must not end it.
+    await sleep(1800);
+    assert.equal((await states()).at(-1), "listening", "a pause ended it");
+    await main(`watching[0].letGo("up")`);
+    await until("it did not go on", async () => (await states()).includes("thinking"));
+  });
+  await step("a tap on the held key only makes it quiet", async () => {
+    await until("it is still busy", async () => (await states()).at(-1) === "idle", 100);
+    await main("(states.length = watching.length = 0)");
+    await down();
+    await main(`watching[0].letGo("tap")`);
+    await until("it went on listening", async () => (await states()).at(-1) === "idle");
+    assert.equal((await states()).includes("thinking"), false);
+  });
+  await step("pressing the key once: it listens until the talking stops, and goes on by itself", async () => {
+    await listenTo("press");
+    assert.deepEqual([saved().listening, saved().hold], ["key", false]);
+    await down();
+    await until("it does not listen", async () => (await states()).at(-1) === "listening");
+    await sleep(1500);
+    assert.equal((await states()).at(-1), "listening", "it did not wait for the first word");
+    await talk(true);
+    await sleep(1200);
+    assert.equal((await states()).at(-1), "listening", "it stopped in the middle");
+    await talk(false);
+    await until("it did not notice the end", async () => (await states()).includes("thinking"), 25);
+    assert.equal(await main("watching.length"), 0);
+  });
+  await step("a key the Mac doesn't show still works, by listening until the talking stops", async () => {
+    await listenTo("hold");
+    await until("it is still busy", async () => (await main("win().isVisible()")) && !(await shows("one second")), 100);
+    await sleep(500);
+    await down();
+    await until("it does not listen", async () => (await states()).at(-1) === "listening");
+    await main(`watching[0].letGo("unseen")`);
+    await sleep(500);
+    await talk(true);
+    await sleep(700);
+    await talk(false);
+    await until("it did not notice the end", async () => (await states()).includes("thinking"), 25);
+  });
+  await step("one press and nobody talks: it stops by itself, without a complaint", async () => {
+    await listenTo("press");
+    await sleep(1000);
+    await down();
+    await until("it does not listen", async () => (await states()).at(-1) === "listening");
+    await until("it listens for ever", async () => (await states()).at(-1) === "idle", 100);
+    assert.equal((await states()).includes("thinking"), false);
   });
   await step("it quits by command and leaves no socket behind", async () => {
     const gone = new Promise((resolve) => app.once("exit", resolve));

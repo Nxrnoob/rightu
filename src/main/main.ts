@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, ipcMain, Menu, net, powerMonitor, protocol, screen, session, shell, type MenuItemConstructorOptions, type Rectangle } from "electron";
+import { app, BrowserWindow, clipboard, globalShortcut, ipcMain, Menu, net, powerMonitor, protocol, screen, session, shell, type MenuItemConstructorOptions, type Rectangle } from "electron";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -18,15 +18,17 @@ import { Voice, VOICE_RATE } from "../core/sarvam/voice.ts";
 import type { Connector } from "../core/types.ts";
 import type { FromWidget, Setup, ToWidget, Welcome } from "./bridge.ts";
 import { configDir, loadConfig, saveConfig } from "./config.ts";
-import { openDesktop, type Desktop } from "./desktop.ts";
+import { openDesktop, type Desktop, onSway } from "./desktop.ts";
 import { readable, written } from "./keys.ts";
+import { forSway } from "./swaykeys.ts";
 import { Log } from "./log.ts";
 import { menuBarIcon, openMicSettings, watchMicrophone, type MicAccess } from "./mac.ts";
 import { openCodeAccess, serviceFile } from "./opencodeaccess.ts";
 import { Practice } from "./practice.ts";
 import { Secrets } from "./secrets.ts";
 import { issueT3Token, t3Command, t3Url } from "./t3access.ts";
-import { avatarOf, dragged, heightFor, reach, START_HEIGHT, WIDTH, within, type Point } from "./window.ts";
+import { watchKeyUp } from "./keyup.ts";
+import { avatarOf, BEHIND, dragged, heightFor, reach, SIZES, START_HEIGHT, widthFor, within, type Look, type Point } from "./window.ts";
 
 const RETRY_MS = 10_000;
 /** The widget sends a little more sound after the key goes up. This is only a safety net. */
@@ -38,6 +40,8 @@ const PRACTICED_MS = 5000;
 const KEY_PAGE = "https://indus.sarvam.ai";
 /** Stops listening even if the key release was missed. */
 const LONGEST_MS = 90_000;
+/** After one press, somebody has this long to begin. */
+const BEGIN_MS = 8000;
 
 const onMac = process.platform === "darwin";
 /** Clicks on the empty parts can pass to the app behind, while the widget still sees the mouse move. Linux can't do both. */
@@ -93,28 +97,69 @@ let tail: NodeJS.Timeout | undefined;
 let longest: NodeJS.Timeout | undefined;
 let pressedAt = 0;
 let strayStop = 0;
+/** After one press of the key, the end of the talking ends the listening too. */
+let untilDone = false;
+let nobody: NodeJS.Timeout | undefined;
+let unwatchKey: (() => void) | null = null;
+const listening = () => rightu?.view.state === "listening";
+const canHold = onMac || onSway();
+/** With the microphone open anyway, one press is enough. On Sway the key has always been held. */
+const holdsKey = () => config.hold && canHold && (config.listening === "key" || onSway());
+const sentence = new OpenMic({ start: () => clearTimeout(nobody), sound: () => {}, end: () => untilDone && talk.stop() }, { longestMs: LONGEST_MS });
+function untilTheyFinish(): void {
+  sentence.reset();
+  untilDone = true;
+  nobody = setTimeout(() => talk.cancel(), BEGIN_MS);
+}
+/** However the listening ends, nothing waits for its end any more. */
+function settleTalk(): void {
+  untilDone = false;
+  clearTimeout(nobody);
+  clearTimeout(longest);
+  unwatchKey?.();
+  unwatchKey = null;
+}
 const talk = {
+  /** The talk key went down. */
+  down() {
+    if (listening()) return holdsKey() && unwatchKey ? undefined : talk.stop();
+    talk.start();
+    if (!listening()) return;
+    if (!holdsKey()) return untilTheyFinish();
+    if (onSway()) return;
+    unwatchKey = watchKeyUp(config.shortcut ?? "", (how) => {
+      unwatchKey = null;
+      if (!listening()) return;
+      if (how === "unseen") untilTheyFinish();
+      else if (how === "tap") talk.cancel();
+      else talk.stop();
+    });
+  },
+  /** And up again. Only Sway says so. */
+  up() {
+    if (holdsKey()) talk.stop();
+  },
   start() {
     // On Sway, press and release are two separate commands, and on a quick tap they can arrive swapped.
     if (!rightu || stageOf(welcome) === "quiet" || Date.now() - strayStop < 150) return;
     // The widget says what to do about it.
     if (micAccess !== "allowed") return show();
     pressedAt = Date.now();
+    settleTalk();
     clearTimeout(tail);
     rightu.press();
-    if (rightu.view.state !== "listening") return;
+    if (!listening()) return;
     send("mic", true);
-    clearTimeout(longest);
     longest = setTimeout(() => talk.stop(), LONGEST_MS);
   },
   stop() {
-    if (rightu?.view.state !== "listening") {
+    if (!listening()) {
       strayStop = Date.now();
       return void send("mic", false);
     }
     // A tap only silences Rightu.
     if (Date.now() - pressedAt < TAP_MS) return talk.cancel();
-    clearTimeout(longest);
+    settleTalk();
     send("mic", false);
     clearTimeout(tail);
     tail = setTimeout(() => void rightu?.release(), TAIL_LIMIT_MS);
@@ -125,13 +170,15 @@ const talk = {
   },
   cancel() {
     send("mic", false);
-    clearTimeout(longest);
+    settleTalk();
     clearTimeout(tail);
     rightu?.cancel();
   },
+  /** From another program: one press, whatever the key does. */
   toggle() {
-    if (rightu?.view.state === "listening") talk.stop();
-    else talk.start();
+    if (listening()) return talk.stop();
+    talk.start();
+    if (listening()) untilTheyFinish();
   },
 };
 
@@ -189,7 +236,8 @@ function setup(): Setup {
     key: Boolean(sarvamKey()) && !askForKey,
     t3: up("t3code") ? "connected" : t3Connecting ? "connecting" : up("t3code") === false && !t3Refused ? "waiting" : t3Installed ? "not-connected" : "not-installed",
     opencode: up("opencode") ? "connected" : up("opencode") === false ? "waiting" : openCodeInstalled ? "not-connected" : "not-installed",
-    listening: config.listening,
+    listening: config.listening === "always" ? "always" : holdsKey() ? "hold" : "press",
+    canHold,
     welcome,
     first: config.welcome,
     micOff,
@@ -197,6 +245,8 @@ function setup(): Setup {
     look: config.look === "dots" ? "dots" : "bubbles",
     keepLog: config.keepLog,
     voices: speakers(),
+    ...look(),
+    pinned: config.pinned,
     talkKey: shown(process.env.SWAYSOCK ? config.holdKey : config.shortcut),
     holdsKey: Boolean(process.env.SWAYSOCK),
     micKey: shown(config.micKey),
@@ -205,7 +255,7 @@ function setup(): Setup {
     mic: micAccess,
     t3Problem,
     keyProblem,
-    hint: micAccess === "asking" ? "allow the microphone" : micAccess === "blocked" ? "no microphone" : config.listening === "always" ? (micOff ? "microphone off" : "listening") : (desktop?.hint ?? ""),
+    hint: micAccess === "asking" ? "allow the microphone" : micAccess === "blocked" ? "no microphone" : config.listening === "always" ? (micOff ? "microphone off" : "listening") : (desktop?.hint(holdsKey()) ?? ""),
   };
 }
 
@@ -309,16 +359,22 @@ function askForMic(): void {
 function keepTrying(connector: Connector): void {
   let timer: NodeJS.Timeout | undefined;
   let stopped = false;
+  /** The same reason is written down once, not at every try. */
+  let told = "";
   const refused = (detail?: string) => {
     if (connector.agent === "t3code") t3Refused = detail === T3_REFUSED;
     send("setup", setup());
   };
-  connector.on("connection", (_up, detail) => refused(detail));
+  connector.on("connection", (up, detail) => {
+    if (up) told = "";
+    refused(detail);
+  });
   const attempt = () =>
     connector.connect().catch((error: Error) => {
       if (stopped) return;
       refused(error.message);
-      console.log(`${connector.label}: ${error.message}`);
+      if (error.message !== told) console.log(`${connector.label}: ${error.message}. Rightu connects when it can.`);
+      told = error.message;
       timer = setTimeout(attempt, RETRY_MS);
     });
   void attempt();
@@ -329,16 +385,19 @@ function keepTrying(connector: Connector): void {
   });
 }
 
+/** config.json can be changed by hand, so an unknown size counts as normal. */
+const look = (): Look => ({ size: SIZES.includes(config.size) ? config.size : 1, row: config.row === true });
+
 /** The top right corner. The widget grows down from there. */
 function corner(): { x: number; y: number } {
   const area = screen.getPrimaryDisplay().workArea;
-  return { x: area.x + area.width - WIDTH - 20, y: area.y + 20 };
+  return { x: area.x + area.width - widthFor(look()) - 20, y: area.y + 20 };
 }
 
 // --- The window ---
 
 /** The space for the widget on the screen its avatar is on, without the menu bar and the Dock. */
-const areaOf = (place: Rectangle) => screen.getDisplayMatching(avatarOf(place)).workArea;
+const areaOf = (place: Rectangle) => screen.getDisplayMatching(avatarOf(place, look())).workArea;
 const areas = () => screen.getAllDisplays().map((display) => display.workArea);
 /** The height it was dragged to. It moves up from there when it would grow past the bottom, and comes back. */
 let homeY: number | null = null;
@@ -350,8 +409,8 @@ function place(height: number): void {
   const now = window.getBounds();
   if (homeY === null || now.y !== lastY) homeY = now.y;
   const area = areaOf(now);
-  const next = { x: now.x, y: within(homeY, height, area.y, area.height), width: WIDTH, height };
-  if (next.y !== now.y || next.height !== now.height) window.setBounds(next);
+  const next = { x: now.x, y: within(homeY, height, area.y, area.height), width: widthFor(look()), height };
+  if (next.y !== now.y || next.height !== now.height || next.width !== now.width) window.setBounds(next);
   lastY = window.getBounds().y;
 }
 
@@ -359,7 +418,7 @@ function place(height: number): void {
 function bringBack(whole = false): void {
   if (!window) return;
   const now = window.getBounds();
-  const near = reach(now, areas());
+  const near = reach(now, areas(), look());
   // Dragged half off the screen is how the user wants it. After a screen is gone, nobody chose that place.
   if (whole) {
     const area = areaOf({ ...now, ...near });
@@ -405,9 +464,9 @@ function dragStart(): void {
 
 function drag(dx: number, dy: number): void {
   if (!window || !dragFrom) return;
-  const to = dragged(dragFrom, dx, dy, tall, areas());
+  const to = dragged(dragFrom, dx, dy, tall, areas(), look());
   if (!to) return;
-  window.setBounds({ ...to, width: WIDTH, height: tall });
+  window.setBounds({ ...to, width: widthFor(look()), height: tall });
   lastY = window.getBounds().y;
   // Only moved sideways, it still goes back down to where it was before it grew.
   homeY = to.y === dragFrom.y ? dragFrom.homeY : lastY;
@@ -423,8 +482,8 @@ function show(): void {
 
 function openWindow(): void {
   window = new BrowserWindow({
-    width: WIDTH,
-    height: START_HEIGHT,
+    width: widthFor(look()),
+    height: heightFor(START_HEIGHT, look())!,
     ...corner(),
     show: false,
     frame: false,
@@ -437,7 +496,7 @@ function openWindow(): void {
     skipTaskbar: true,
     alwaysOnTop: true,
     title: "Rightu",
-    webPreferences: { preload: join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: "no-user-gesture-required" },
+    webPreferences: { preload: join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: "no-user-gesture-required", zoomFactor: look().size },
   });
   window.on("closed", () => (window = null));
   window.setAlwaysOnTop(true, "floating");
@@ -456,6 +515,7 @@ function openWindow(): void {
   window.on("show", letClicksThrough);
   // A page that was loaded again starts over. Windows also stops passing on mouse moves until it is asked again.
   window.webContents.on("did-finish-load", () => {
+    globalShortcut.setSuspended(false);
     solid = false;
     dragFrom = null;
     if (clickThrough) window?.setIgnoreMouseEvents(false);
@@ -466,14 +526,30 @@ function openWindow(): void {
   void window.loadURL("rightu://widget/index.html");
 }
 
+/** Bigger or smaller, the avatar stays where it is. */
+function redress(): void {
+  if (!window) return;
+  const { size } = look();
+  const now = window.getBounds();
+  const width = widthFor(look());
+  window.webContents.setZoomFactor(size);
+  tall = heightFor(asked, look()) ?? tall;
+  window.setBounds({ x: Math.round(now.x + (now.width - width) / 2), y: now.y, width, height: tall });
+  bringBack();
+}
+
+/** The height the widget last asked for, before its size counts. */
+let asked = START_HEIGHT;
+
 function resize(height: number): void {
-  const next = heightFor(height);
+  const next = heightFor(height, look());
   if (!window || next === null) return;
+  asked = height;
   tall = next;
   // While it is being dragged it stays under the mouse, and is not moved to fit the screen.
   if (onMac && holding) window.setBounds({ ...window.getBounds(), height: next });
   else if (onMac) place(next);
-  else if (next !== window.getContentSize()[1]) window.setContentSize(WIDTH, next);
+  else if (next !== window.getContentSize()[1]) window.setContentSize(widthFor(look()), next);
 }
 
 function listenToWidget(): void {
@@ -493,8 +569,17 @@ function listenToWidget(): void {
   hear("press", talk.start);
   hear("release", talk.stop);
   hear("sound", (pcm) => {
-    if (rightu?.view.state === "listening") rightu.audio(pcm);
+    if (rightu?.view.state === "listening") {
+      rightu.audio(pcm);
+      if (untilDone) sentence.audio(pcm);
+    }
     else if (alwaysOn()) openMic.audio(pcm);
+  });
+  hear("recordKey", (on) => {
+    // The keys Rightu uses now must be recorded too, and ⌘ Q must not quit.
+    globalShortcut.setSuspended(Boolean(on));
+    window?.webContents.setIgnoreMenuShortcuts(Boolean(on));
+    if (on) window?.focus();
   });
   hear("playing", (left, gap) => rightu?.playing(Number(left), Number(gap)));
   hear("set", change);
@@ -508,11 +593,12 @@ function listenToWidget(): void {
   hear("approve", (key, pendingId, allow, always) => void rightu?.approve(key, pendingId, allow, always === true));
   hear("pick", (key, pendingId, labels) => void rightu?.pick(key, pendingId, labels));
   hear("focus", (key) => rightu?.focus(key));
+  hear("pin", (key, on) => pin(String(key), on === true));
   hear("height", resize);
   hear("solid", (on) => ((solid = on === true), letClicksThrough()));
   hear("dragStart", dragStart);
   hear("drag", drag);
-  hear("menu", () => menu().popup(window ? { window } : {}));
+  hear("menu", (key) => menu(pinItem(key)).popup(window ? { window } : {}));
   hear("micSettings", openMicSettings);
   hear("pasteKey", () => {
     // Only for the key field, and only when the user clicks Paste.
@@ -539,6 +625,24 @@ function listenToWidget(): void {
 
 /** An app was added. During the practice it is only noted, or the practice would start again. */
 const connected = () => (stageOf(welcome) === "practice" ? send("setup", setup()) : begin());
+
+/** Sessions that are gone don't take a place. */
+const pinsFull = () => (rightu?.view.threads.filter(({ key }) => config.pinned.includes(key)).length ?? 0) >= BEHIND;
+
+function pin(key: string, on: boolean): void {
+  if (on && (config.pinned.includes(key) || pinsFull() || !rightu?.view.threads.some((thread) => thread.key === key))) return;
+  config.pinned = on ? [...config.pinned, key] : config.pinned.filter((one) => one !== key);
+  saveConfig(dir, config);
+  send("setup", setup());
+}
+
+/** For the session under the mouse, if there is one. */
+function pinItem(key?: string): MenuItemConstructorOptions[] {
+  if (!key || !rightu?.view.threads.some((thread) => thread.key === key)) return [];
+  const on = config.pinned.includes(key);
+  const full = !on && pinsFull();
+  return [{ label: on ? "Unpin this session" : full ? `Pin this session (${BEHIND} are pinned already)` : "Pin this session", enabled: !full, click: () => pin(key, !on) }, { type: "separator" }];
+}
 
 /** The same menu on the widget and in a Mac's menu bar. */
 function menu(first: MenuItemConstructorOptions[] = []): Menu {
@@ -578,8 +682,9 @@ function cliCommand(): string {
   return `env ELECTRON_RUN_AS_NODE=1 '${process.execPath}' '${join(process.resourcesPath, "bin", "rightu.mjs")}'`;
 }
 
-function change(name: FromWidget["set"][0], value: string | boolean): void {
-  if (name === "listening" && (value === "always" || value === "key")) config.listening = value;
+function change(name: FromWidget["set"][0], value: FromWidget["set"][1]): void {
+  if (name === "listening" && value === "always") config.listening = value;
+  else if (name === "listening" && (value === "hold" || value === "press")) (config.listening = "key"), (config.hold = value === "hold");
   else if (name === "muted") (config.muted = Boolean(value)), rightu?.mute(config.muted || stageOf(welcome) === "quiet");
   else if (name === "voice" && typeof value === "string" && languagesOf(value).length) {
     const [code = ""] = languagesOf(value);
@@ -589,15 +694,19 @@ function change(name: FromWidget["set"][0], value: string | boolean): void {
   }
   else if (name === "look" && (value === "bubbles" || value === "dots")) config.look = value;
   else if (name === "keepLog") config.keepLog = Boolean(value);
+  else if (name === "size" && SIZES.includes(Number(value))) (config.size = Number(value)), redress();
+  else if (name === "row") (config.row = Boolean(value)), bringBack();
   else if (name === "micOff") micOff = Boolean(value);
   else if ((name === "talkKey" || name === "micKey") && typeof value === "string") {
     const typed = value.trim();
-    const key = process.env.SWAYSOCK ? typed : written(typed);
+    const plain = written(typed);
+    const key = process.env.SWAYSOCK ? plain && forSway(plain) : plain;
     delete typedWrong[name];
-    if (typed && !key) typedWrong[name] = `Rightu can't use "${typed}". Write it like ${readable("CommandOrControl+Shift+K")}.`;
+    if (typed && !key) typedWrong[name] = `Rightu can't use "${typed}". Try another one.`;
     else if (name === "micKey") config.micKey = key || null;
     else if (process.env.SWAYSOCK) config.holdKey = key || null;
     else config.shortcut = key || null;
+    globalShortcut.setSuspended(false); // Nothing can be registered until then.
     desktop?.close();
     desktop = openDesktop(config, talk, toggleMic, cliCommand());
   }
@@ -609,7 +718,7 @@ function change(name: FromWidget["set"][0], value: string | boolean): void {
 async function command(name: string, rest: string): Promise<string> {
   if (name === "quit") return setTimeout(() => app.quit(), 50), "";
   if (!rightu) throw new Error("Rightu needs a Sarvam key first. Add it in the widget.");
-  if (name === "talk" && (rest === "start" || rest === "stop" || rest === "toggle" || rest === "cancel")) return talk[rest](), "";
+  if (name === "talk" && (rest === "down" || rest === "up" || rest === "start" || rest === "stop" || rest === "toggle" || rest === "cancel")) return talk[rest](), "";
   if (name === "say") return void rightu.say(rest), "";
   if (name === "mute" || name === "unmute") return change("muted", name === "mute"), "";
   if (name === "mic" && rest === "toggle") return toggleMic(), "";

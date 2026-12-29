@@ -27,6 +27,9 @@ export class Mic {
   #flushing: ReturnType<typeof setTimeout> | undefined;
   #settle: ReturnType<typeof setTimeout> | undefined;
   #recording = false;
+  /** Goes up with every recording, so the end of one can't end the next. */
+  #take = 0;
+  #flushed = 0;
   #always = false;
   /** Turned off while recording, so it is not kept ready afterwards. */
   #closeAfter = false;
@@ -51,6 +54,7 @@ export class Mic {
     clearTimeout(this.#idle);
     clearTimeout(this.#flushing);
     this.#recording = true;
+    this.#take++;
     this.#closeAfter = false;
     await this.#ready(() => (this.#recording = false));
   }
@@ -67,12 +71,14 @@ export class Mic {
 
   async stop(): Promise<void> {
     if (!this.#recording) return;
+    const take = this.#take;
     await this.#open?.catch(() => {});
     await new Promise((resolve) => setTimeout(resolve, TAIL_MS));
     // Asked for again, because another microphone can have been opened in the meantime.
     const now = await this.#open?.catch(() => null);
-    if (!this.#recording) return;
+    if (!this.#recording || take !== this.#take) return;
     if (!now) return this.#finish();
+    this.#flushed = take;
     this.#flushing = setTimeout(() => this.#finish(), FLUSH_MS);
     now.node.port.postMessage("flush");
   }
@@ -133,7 +139,7 @@ export class Mic {
       const node = new AudioWorkletNode(context, "recorder", { numberOfOutputs: 0 });
       context.createMediaStreamSource(stream).connect(node);
       node.port.onmessage = (event: MessageEvent<Int16Array | "flushed">) => {
-        if (event.data === "flushed") return this.#finish();
+        if (event.data === "flushed") return this.#flushed === this.#take ? this.#finish() : undefined;
         if (!this.#recording && !this.#always) return;
         let peak = 0;
         for (const sample of event.data) peak = Math.max(peak, Math.abs(sample));

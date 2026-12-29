@@ -25,7 +25,7 @@ const usage = `Usage: rightu <command>
 const [group, ...args] = process.argv.slice(2);
 if (group === 'help' || !group) { console.log(usage); process.exit(0); }
 let line;
-if (group === 'talk' && ['start', 'stop', 'toggle', 'cancel'].includes(args[0])) line = `talk ${args[0]}`;
+if (group === 'talk' && ['down', 'up', 'start', 'stop', 'toggle', 'cancel'].includes(args[0])) line = `talk ${args[0]}`;
 else if (group === 'mic' && ['on', 'off', 'toggle'].includes(args[0])) line = `mic ${args[0]}`;
 else if (group === 'say' && args.length) line = `say ${args.join(' ')}`;
 else if (['status', 'models', 'mute', 'unmute', 'quit'].includes(group) && !args.length) line = group;

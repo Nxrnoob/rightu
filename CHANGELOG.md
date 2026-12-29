@@ -44,6 +44,14 @@
 
 ## 28 December 2026
 
+### Sessions and pinning
+
+- Only sessions that are working or waiting for you are on screen. One that ends stays until you click it. When nothing is running, the most recent one is there.
+- The bubbles, the words and the buttons are smaller.
+- Sessions can be pinned, up to three. A pinned one always stays on screen, also after a restart.
+- The sessions there is no room for are all in a list that stays open while the mouse goes to it. A click brings one to the front, and a click on the number keeps the list open.
+- The top bubble is no longer cut off while the mouse is on it.
+
 ### Models and providers
 
 - "Which DeepSeek providers are there in T3 Code?" is answered, and changes nothing. "Use the Hyper one" after that picks it.
@@ -60,7 +68,9 @@
 - Words move along as they are spoken, and open up when you point at them. When you and Rightu talk at once, Rightu is on the left and you are on the right.
 - Pointing at a session behind shows what it did last and how it is doing.
 - Questions and permissions are bubbles with their answers.
-- While it hears you, the bubble turns to the right, shuts one eye, and sound waves run to its ear.
+- While it hears you, the bubble turns to the right, shuts one eye, and thin sound waves run to its ear.
+- Thinking, working, failed and needing you each look different, also for the sessions behind. The movements are small and calm.
+- **Size** in the settings makes everything smaller or bigger. **Sessions** puts the bubbles side by side.
 - Bubbles can be dragged. On Mac and Windows, clicks beside them go to the app behind.
 
 ### Rightu's voice on a poor connection
@@ -77,13 +87,17 @@
 - An icon in the menu bar, to show, hide, set up and quit Rightu.
 - Rightu says when macOS doesn't let it use the microphone, opens the right settings page, and listens as soon as it is allowed.
 - It follows the microphone when headphones connect or leave, and opens it again after sleep.
-- Keys are shown as `⇧ ⌘ Space` and can be written that way. A key that can't be used is explained, and never takes a plain letter away from other apps.
+- Keys are shown as `⇧ ⌘ Space`. A key that can't be used is explained, and never takes a plain letter away from other apps.
 - The widget stays on the screen: it grows upwards at the bottom, and comes back after a screen is unplugged.
 - `t3` is found in the usual folders, and the widget says why T3 Code could not be connected.
 - `bin/rightu.mjs` finds Rightu from every terminal.
 
 ### Everywhere
 
+- The talk key can be held while you talk, or pressed once: then Rightu hears when you have finished. Until now it had to be pressed again.
+- Pressing the key again right after letting go no longer loses what you say.
+- To change a key, click it in the settings and press the new one. It no longer has to be typed.
+- When OpenCode or T3 Code is not running, the terminal says so once, not at every try.
 - The Sarvam key can be typed, and pasted with the keyboard. Until now only the Paste button worked.
 
 ## 26 December 2026

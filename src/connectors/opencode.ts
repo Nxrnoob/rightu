@@ -503,6 +503,8 @@ export class OpenCodeConnector extends Emitter<ConnectorEvents> implements Conne
         signal: ac.signal,
       });
     } catch (error) {
+      // Its address is still noted after it has quit.
+      if (error instanceof Error && (error.cause as { code?: string } | undefined)?.code === "ECONNREFUSED") throw new Error("OpenCode is not running");
       throw new Error(this.#redact(`Failed to connect to OpenCode event stream: ${rawErrorText(error)}`));
     }
     if (!res.ok) {

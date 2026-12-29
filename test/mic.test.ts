@@ -141,3 +141,18 @@ test("turned off in the middle of a sentence, it is not kept ready afterwards", 
   await sleep(5);
   assert.equal(live(), 0);
 });
+
+test("the end of one recording doesn't end the next", async (t) => {
+  const { mic, log } = computer(t);
+  await mic.start();
+  const stopping = mic.stop();
+  await sleep(20);
+  await mic.start();
+  await stopping;
+  await sleep(400);
+  assert.deepEqual(log, [], "the second recording was ended");
+  await mic.stop();
+  await sleep(50);
+  assert.deepEqual(log, ["done"]);
+  await mic.stayOpen(false);
+});

@@ -7,6 +7,8 @@ import type { AgentName } from "../core/types.ts";
 export interface Config {
   /** "always" keeps the microphone open. "key" listens only while the talk key is used. */
   listening: "always" | "key";
+  /** With "key": hold it while talking. Otherwise one press is enough, and Rightu hears when the user has finished. */
+  hold: boolean;
   muted: boolean;
   /** The introduction still has to be shown. Only true after the very first start. */
   welcome: boolean;
@@ -19,12 +21,18 @@ export interface Config {
   voice: string;
   /** The voices for other languages, such as { "ta-IN": "nila_ta_customer" }. */
   voices: Record<string, string>;
-  /** Press once to talk, press again to finish. Works on Mac, Windows and most Linux desktops. */
+  /** The talk key. Works on Mac, Windows and most Linux desktops. */
   shortcut: string | null;
   /** Sway only: hold this key to talk, for example "Mod4+z". Set while Rightu runs, never saved in Sway's config. */
   holdKey: string | null;
   /** Turns listening all the time on and off. On Sway it is set like `holdKey`. */
   micKey: string | null;
+  /** How big it is on screen, where 1 is normal. One of SIZES in window.ts. */
+  size: number;
+  /** The sessions stand side by side, not behind one another. */
+  row: boolean;
+  /** The keys of the sessions that always stay on screen. */
+  pinned: string[];
   defaultAgent: AgentName;
   /** `model` is for new threads. Without it, Rightu uses the project's default or the model used last. */
   t3code: { enabled: boolean; home: string; permissions: "auto" | "approval-required"; model?: { instanceId: string; model: string } };
@@ -33,6 +41,7 @@ export interface Config {
 
 const DEFAULTS: Config = {
   listening: "always",
+  hold: true,
   muted: false,
   welcome: false,
   look: "bubbles",
@@ -44,6 +53,9 @@ const DEFAULTS: Config = {
   holdKey: null,
   // The talk key with Alt. Sway has its own way of writing keys, so there it is empty at first.
   micKey: process.env.SWAYSOCK ? null : "CommandOrControl+Shift+Alt+Space",
+  size: 1,
+  row: false,
+  pinned: [],
   defaultAgent: "t3code",
   t3code: { enabled: true, home: join(homedir(), ".t3"), permissions: "auto" },
   opencode: { enabled: false, url: "http://127.0.0.1:4096", username: "opencode" },
@@ -69,5 +81,6 @@ export function loadConfig(dir: string): Config {
     return first;
   }
   const saved = JSON.parse(readFileSync(file, "utf8")) as Partial<Config>;
-  return { ...DEFAULTS, ...saved, t3code: { ...DEFAULTS.t3code, ...saved.t3code }, opencode: { ...DEFAULTS.opencode, ...saved.opencode } };
+  const pinned = Array.isArray(saved.pinned) ? saved.pinned.filter((key) => typeof key === "string") : [];
+  return { ...DEFAULTS, ...saved, pinned, t3code: { ...DEFAULTS.t3code, ...saved.t3code }, opencode: { ...DEFAULTS.opencode, ...saved.opencode } };
 }

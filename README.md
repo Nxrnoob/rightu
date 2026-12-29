@@ -8,15 +8,27 @@ You run a few agents at once and can't watch all of them. Rightu tells you when 
 
 ## What you see
 
-Every session is a bubble, one behind another. The one that talks or needs you comes to the front. The colour says where it is from: peach for Claude, blue for Gemini, light grey for OpenCode, and pink for everything else in T3 Code.
+Every session that is working or waiting for you is a bubble, one behind another or side by side. One is always there: when nothing is running, the most recent. The one that talks or needs you comes to the front. The colour says where it is from: peach for Claude, blue for Gemini, light grey for OpenCode, and pink for everything else in T3 Code.
 
 - **Words** move along as they are spoken: Rightu's on black, yours on blue. Point at them to read all of it.
 - **Point at a bubble** behind to see what that session did last and how it is doing. Click it to bring it to the front.
-- **Hold the bubble in front** to talk. Click it to make Rightu quiet.
+- **When a session is done** or failed, its bubble stays until you click it.
+- **+10** next to the bubbles counts the sessions there is no room for. Point at it to list them, and click one to bring it to the front. Click the number to keep the list open.
+- **Pin a session** and it always stays on screen, also when it is old or quiet. Use the pin next to it, or the right mouse button on its bubble. Up to three can be pinned.
+- **Hold the bubble in front** to talk. Click it to make Rightu quiet. If its session is done, the next one takes its place.
 - **Drag a bubble** to move Rightu. Clicks beside the bubbles go to the app behind, on Mac and Windows.
 - **Questions and permissions** come with their answers next to them. You can click or say them.
 
-While it hears you, the bubble turns to the right, shuts one eye, and sound waves run to its ear.
+The faces show what is going on:
+
+- **Listening:** it turns to the right, shuts one eye, and thin sound waves run to its ear.
+- **Thinking** about what you said: it looks up, with three dots beside its head.
+- **Working:** a small ring turns at its top left, and its eyes move as if it reads.
+- **Needs you:** two small hops, again every 7 seconds.
+- **Failed:** a sad face.
+- **Microphone off:** it sleeps.
+
+In the settings, **Size** makes everything smaller or bigger, and **Sessions** puts the bubbles side by side.
 
 ## What you can say
 
@@ -53,7 +65,13 @@ Sound leaves your computer only while someone is talking.
 
 You hear two short notes: going up for on, going down for off. The talk key also works while listening is off.
 
-Both keys can be changed in the settings, or left empty. On a Mac you can write them with signs or in words, like `⌥ ⌘ K` or `cmd option k`. On Sway they are empty at first, and are written like `Mod4+z`. There, you hold the talk key while you speak. For other tools there is `bin/rightu.mjs mic toggle` and `bin/rightu.mjs talk toggle`.
+**Listen** in the settings has three ways:
+
+- **All the time.** Just talk. The talk key works too: press it once.
+- **Hold the key.** Hold the talk key while you talk, and let go when you are done. A quick tap only makes Rightu quiet. On Mac and Sway.
+- **Press the key.** Press the talk key once and talk. Rightu hears when you stop, and gets to work. Press again to finish sooner. When nobody talks for 8 seconds, it stops listening.
+
+Both keys can be changed in the settings, or left empty. Click the field and press the keys. Esc keeps the old one, and × leaves it empty. On Sway they are empty at first. For other tools there is `bin/rightu.mjs mic toggle` and `bin/rightu.mjs talk toggle`.
 
 ## Get it
 
@@ -104,7 +122,7 @@ To connect one later, point at Rightu, open the settings with the round button n
 | **Sarvam 105B Conversations** | Turns the agent's updates into a sentence or two, and answers questions |
 | **Bulbul v4 Flash** | Speaks |
 
-The first sound usually comes 0.5 to 0.8 seconds after Rightu knows you have finished. With a key, that is when you let go. With the open microphone, it is after a pause of 0.7 seconds. Speech then waits another 0.2 seconds, so that a piece of sound can come late without a gap. On a poor connection it learns to wait longer.
+The first sound usually comes 0.5 to 0.8 seconds after Rightu knows you have finished. When you hold the key, that is when you let go. Otherwise it is after a pause of 0.7 seconds. Speech then waits another 0.2 seconds, so that a piece of sound can come late without a gap. On a poor connection it learns to wait longer.
 
 ## How it fits together
 
@@ -127,6 +145,7 @@ npm run check   # types
 npm test        # no network needed
 node build.mjs && node test/app/mac.mjs   # the real app on a Mac, with a pretend microphone
 node test/app/bubbles.mjs   # the real app with pretend sessions, used with the mouse
+node test/app/sessions.mjs   # the hidden and pinned sessions, with a pretend OpenCode
 node test/app/welcome.mjs   # the first start and the introduction
 npm run pack && node test/app/packed.mjs   # the packaged app
 ```

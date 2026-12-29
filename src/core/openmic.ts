@@ -12,6 +12,8 @@ export interface OpenMicEvents {
 export interface OpenMicOptions {
   /** How long a pause ends a sentence. */
   pauseMs?: number;
+  /** Talking is cut off after this. */
+  longestMs?: number;
 }
 
 const FRAME = MIC_RATE / 50; // 20 ms
@@ -26,6 +28,7 @@ const QUIETEST = 0.0035;
 export class OpenMic {
   #on: OpenMicEvents;
   #pause: number;
+  #longest: number;
   /** The usual loudness of the room when nobody talks. */
   #room = 0.004;
   #before: Uint8Array[] = [];
@@ -37,6 +40,7 @@ export class OpenMic {
   constructor(on: OpenMicEvents, options: OpenMicOptions = {}) {
     this.#on = on;
     this.#pause = options.pauseMs ?? 700;
+    this.#longest = options.longestMs ?? LONGEST_MS;
   }
 
   get talking(): boolean {
@@ -63,7 +67,7 @@ export class OpenMic {
     this.#on.sound(pcm);
     // Short commands are answered fast. Somebody who explains something stops to think.
     const pause = this.#lengthMs > LONG_TALK_MS ? this.#pause + THINKING_MS : this.#pause;
-    if (this.#quietMs >= pause || this.#lengthMs > LONGEST_MS) this.#finish();
+    if (this.#quietMs >= pause || this.#lengthMs > this.#longest) this.#finish();
   }
 
   /** The microphone was turned off. */
