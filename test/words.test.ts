@@ -106,3 +106,8 @@ test("only a plain yes is one", () => {
   for (const text of ["Allow it.", "Yes, allow it", "Okay, allow the permission.", "Hello, always.", "Rightu, allow it", "just allow it this once", "अलाउ कर दो", "हाँ, हमेशा allow कर दो", "Allow பண்ணு.", "Yeah, all the permissions allowed.", "yes", "Yeah alert.", "yes, go ahead", "हाँ, कर दो"]) assert.ok(onlyYes(text), text);
   for (const text of ["Sure about that", "It always asks this", "Allow me to think", "I'll allow it later", "Explain this permission", "Yeh kya permission hai", "What are you allowed to do", "allow it but not on main"]) assert.ok(!onlyYes(text), text);
 });
+
+test("its name is heard in the ways speech recognition writes it", () => {
+  for (const text of ["Rightu, stop", "Rightuh, stop", "Rightuhh, stop", "Rightoh, stop", "Righto, stop", "Raito, stop", "Hey Raitoo, stop", "Right you, stop"]) assert.equal(withoutName(text), "stop", text);
+  for (const text of ["Right, stop", "Right uh, stop", "That's right, stop"]) assert.equal(withoutName(text), text);
+});

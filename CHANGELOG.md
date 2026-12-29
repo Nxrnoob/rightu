@@ -19,6 +19,10 @@
 - The dots have the colour of the agent in front: Claude orange, Gemini blue, OpenCode white, other agents in T3 Code pink. They are green when no thread is in front.
 - The other threads are small marks beside them: a ring works, a full dot is done, a dot with a ring waits for you, and a dash failed or was stopped.
 
+### Its name
+
+- Rightu says its name as "Rightuhh", because some voices dropped the end of it. It is still written Rightu. More spellings of the name are understood too.
+
 ### What it says when a thread is done
 
 - A permission you already answered is not mentioned again. "It wants to run npm test" used to come back when the thread was done.

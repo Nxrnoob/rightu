@@ -6,7 +6,7 @@ import { romanize } from "./romanize.ts";
 const word = (list: string) => new RegExp(`(?<![\\p{L}\\p{M}])(?:${list})(?![\\p{L}\\p{M}])`, "iu");
 
 /** Its name, also the ways speech recognition writes it. */
-export const NAME = /^\W*(?:hey|hi|ok|okay|ओके|हे|अरे)?\W*(?:right ?(?:u|tu|to|too|two|you)|raitu|ritu|राइटू|राइट ?(?:टू|तू|यू)|राईटू)(?![\p{L}\p{M}])/iu;
+export const NAME = /^\W*(?:hey|hi|ok|okay|ओके|हे|अरे)?\W*(?:right ?(?:u|tu|to|too|two|you)|right[uo]h{0,2}|raitu|raitoo?|ritu|राइटू|राइट ?(?:टू|तू|यू)|राईटू)(?![\p{L}\p{M}])/iu;
 
 /** What was said, without calling Rightu first. */
 export function withoutName(text: string): string {

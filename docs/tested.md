@@ -3,7 +3,7 @@
 Every sentence, what should happen and what did happen. This page is written by the checks themselves, with `npm run tested`.
 
 - **430 sentences and conversations** with Sarvam's real models: 421 went as they should, 9 are still open.
-- **236 automatic tests** without any model.
+- **250 automatic tests** without any model.
 
 | Check | Right | Last run (India) |
 | --- | --- | --- |
@@ -1040,13 +1040,14 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - issueT3Token tells apart a missing command and a refused one
 - issueT3Token reports when t3 printed no token
 
-**voice** (5)
+**voice** (6)
 
 - frames are found after a title, and one that is cut in two is kept for later
 - speech is asked for as MP3, and comes in whole frames with its length
 - when the sound stops coming, the sentence goes on over a new connection where it broke off
 - a connection that closes is tried once more, and then it is said
 - hushed while it tries again, it stays quiet
+- the name is said so that its end can be heard
 
 **voices** (4)
 
@@ -1068,7 +1069,7 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - bigger or smaller, all of the avatar still stays on the screen
 - side by side takes more room than behind one another
 
-**words** (16)
+**words** (17)
 
 - its name is left out, but only when something follows
 - only asking for a thread counts as a new thread
@@ -1086,3 +1087,4 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - a clear 'allow it' is noticed, and commands that can't be undone
 - asking which models there are is no order
 - only a plain yes is one
+- its name is heard in the ways speech recognition writes it

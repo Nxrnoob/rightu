@@ -107,3 +107,10 @@ test("hushed while it tries again, it stays quiet", async (t) => {
   await soon();
   assert.deepEqual([sounds, opened.at(-1)!.texts()], [0, []]);
 });
+
+test("the name is said so that its end can be heard", async (t) => {
+  const { opened, voice } = sarvam(t);
+  void voice.say("I'm Rightu, and rightu.ts is ready. That's all right.", () => {});
+  await soon();
+  assert.deepEqual(opened[0]!.texts(), ["I'm Rightuhh, and Rightuhh.ts is ready. That's all right."]);
+});

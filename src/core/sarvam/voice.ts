@@ -13,6 +13,9 @@ const KEEP_ALIVE_MS = 20_000;
 const STALL_MS = 5000;
 const SILENCE_TIMEOUT_MS = 8000;
 
+/** Written "Rightu", some voices drop the end of the name and say "Right". On screen it stays as it is. */
+const aloud = (text: string) => text.replace(/\brightu\b/gi, "Rightuhh");
+
 interface Message {
   type: "audio" | "event" | "error";
   data: { audio?: string; message?: string; code?: number };
@@ -97,7 +100,7 @@ export class Voice {
       if (this.#lines[0] !== line) return;
       this.#configure(ws, line.language, line.speaker);
       this.#rest = new Uint8Array();
-      ws.send(JSON.stringify({ type: "text", data: { text: line.text } }));
+      ws.send(JSON.stringify({ type: "text", data: { text: aloud(line.text) } }));
       ws.send('{"type":"flush"}');
       this.#watch(line);
     } catch (error) {
