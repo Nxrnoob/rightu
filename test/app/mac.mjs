@@ -255,7 +255,7 @@ try {
   const states = () => main("states");
   const listenTo = async (way) => {
     await page(`(window.rightu.send("set", "listening", ${JSON.stringify(way)}), 0)`);
-    await until("it was not saved", () => page(`[...document.querySelectorAll("#settings select")][0].value === ${JSON.stringify(way)}`));
+    await until("it was not saved", () => page(`[...document.querySelectorAll("#settings select")].find((one) => [...one.options].some(({ value }) => value === "press"))?.value === ${JSON.stringify(way)}`));
     await main("(states.length = watching.length = 0)");
   };
   await page(`(window.rightu.send("set", "talkKey", "Control+Alt+Command+F19"), 0)`);
