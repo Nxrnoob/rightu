@@ -1654,7 +1654,8 @@ export class Rightu extends Emitter<RightuEvents> {
       if (thread.pending) this.#answerBy = reading.until + this.#pace.answer;
       this.#settle();
     }
-    if (started && event.type !== "progress") this.#toldAbout.set(thread.key, this.#said);
+    // A request is over once it is answered. Kept here, "it wants to run npm test" came back when the thread was done.
+    if (started && !["progress", "approval", "question"].includes(event.type)) this.#toldAbout.set(thread.key, this.#said);
     if (started || event.type === "progress") return;
     // Cut off before the first word, or nothing came out: it is still news.
     const tries = (news.tries ?? 0) + (failed || !speech.signal.aborted ? 1 : 0);

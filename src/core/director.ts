@@ -572,7 +572,7 @@ export class Director {
       return yield this.#allowIt[style];
     }
     // The model sometimes runs on. Whatever comes first is what matters most.
-    let left = this.brief && event.type !== "question" ? 1 : event.type === "finished" || event.type === "answer" ? 5 : event.type === "question" ? 3 : 2;
+    let left = this.brief && event.type !== "question" ? 1 : event.type === "finished" ? enough(event.thread.lastReply ?? "") : event.type === "answer" ? 5 : event.type === "question" ? 3 : 2;
     for await (const sentence of this.#announcement(event, style, signal)) {
       yield sentence;
       if (--left === 0) return;
@@ -698,6 +698,11 @@ const ANNOUNCE: Record<Announcement["type"], string> = {
   failed: "The agent failed. In at most 20 words, say which task failed and why.",
   progress: "The agent is still working. In at most 12 words, say what it found or is doing now.",
 };
+
+/** Words that can bring bad news, or a question. */
+const CATCH = /\b(?:but|not|no|never|only|still|however|except|though|unless|until|so|because|need\w*|could|should|would|fail\w*|error\w*|broken|missing|skipped)\b|n't\b|[?;]/i;
+/** At most this many sentences about a report. After short, good news the model fills up with things like "It is live". */
+export const enough = (report: string): number => (report.length < 100 && !CATCH.test(report) ? Math.max(1, report.split(/[.!?।](?:\s|$)|\n+/).filter((part) => /\p{L}/u.test(part)).length) : 5);
 
 function facts(event: Announcement): object {
   const thread = { task: event.thread.title, project: event.thread.projectName };

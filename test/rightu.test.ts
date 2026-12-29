@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { homedir } from "node:os";
-import { alike, candidates, HOME, mentions, type Announcement, type Decision, type Director, type Heard } from "../src/core/director.ts";
+import { alike, candidates, enough, HOME, mentions, type Announcement, type Decision, type Director, type Heard } from "../src/core/director.ts";
 import { Emitter } from "../src/core/emitter.ts";
 import { alikeSound, type Words } from "../src/core/hearing.ts";
 import { join } from "../src/core/sarvam/ears.ts";
@@ -1046,6 +1046,27 @@ test("20. error from connector or director shows in view.problem and state retur
     assert.equal(rightu.view.problem, "director boom");
     assert.equal(rightu.view.state, "idle");
   }
+});
+
+test("107. a permission that was answered is not told again when the thread is done", async () => {
+  const { connector, director, ears, rightu } = setup();
+  const t1 = makeThread({ id: "t1", status: "waiting", pending: { kind: "approval", id: "ap1", title: "Run a command", detail: "npm test" } });
+  connector.emitThread(t1);
+  await heardOut(rightu, director);
+  director.nextDecision(makeDecision({ kind: "approval", allow: "yes" }));
+  await holdAndRelease(rightu, ears, "yes");
+  connector.emitThread({ ...t1, pending: null, status: "running" });
+  connector.emitThread({ ...t1, pending: null, status: "finished", lastReply: "All good." });
+  await waitFor(() => director.announceCalls.length === 2, 2000, "finished announced");
+  const done = director.announceCalls[1]!;
+  assert.equal(done.type === "finished" && done.told, undefined);
+  await waitIdle(rightu);
+});
+
+test("108. a very short report is not filled up, and a longer one is not cut", () => {
+  assert.deepEqual(["All tests pass.", "Fixed webhook.ts\n- 34 tests pass", ""].map(enough), [1, 2, 1]);
+  for (const bad of ["The page is ready. I did not run the tests.", "All 12 tests pass, but I could not reach the database.", "Done. Delete the old files?", "I couldn't open it."]) assert.equal(enough(bad), 5, bad);
+  assert.equal(enough("Added a toggle in the header and 14 updated components, but the settings page still flashes white, and should the print view stay light?"), 5);
 });
 
 test("21. after everything, view.state ends at idle", async () => {
