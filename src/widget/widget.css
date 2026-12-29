@@ -132,7 +132,18 @@ code { display: block; max-height: 110px; overflow: auto; padding: 7px 9px; bord
 .option[aria-checked="true"] .number { font-size: 0; opacity: 1; }
 .option[aria-checked="true"] .number::before { content: "✓"; font-size: 15px; }
 .more-about { grid-column: 2; font-size: 13px; font-weight: 400; opacity: 0.75; }
-.buttons { display: flex; justify-content: flex-end; gap: 6px; }
+.buttons { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+
+/* The introduction */
+.steps { display: flex; gap: 6px; margin-right: auto; padding: 7px 9px; border-radius: 12px; background: var(--black); box-shadow: var(--lift); }
+.steps i { width: 6px; height: 6px; border-radius: 50%; background: #4a4a53; }
+.steps .here { background: var(--white); }
+.wide { width: 86%; }
+.way { display: grid; width: 78%; text-align: left; }
+.way .more-about { grid-column: 1; }
+.say { padding: 0; list-style: none; color: #d6d6dc; }
+.colours span:nth-child(2) { overflow: visible; }
+.colours .dot:not(:first-child) { margin-left: 6px; }
 #setup input { align-self: flex-end; width: 78%; padding: 9px 15px; border: 0; border-radius: 20px; border-bottom-right-radius: 6px; font: inherit; background: var(--white); color: #17171c; box-shadow: inset 0 0 0 1.5px var(--blue), var(--lift); outline-color: var(--sky); }
 
 /* Settings */

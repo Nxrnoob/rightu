@@ -174,3 +174,6 @@ Tried with a real microphone and the T3 Code used for daily work.
 
 Simulated users type their words, so this does not test hearing. The agents they talk about are played by a model and are less reliable than real ones.
 | 06:50 | The Tamil examples in the README, with Sarvam's real models | Ten new sentences, all right. "Dark mode என்ன ஆச்சு?" is taken as a question for the thread and not as a question about its status, so the README has "எப்படி போகுது?" |
+| 06:55 | In the practice, "it wants to run npm test" came back after the thread was done | A request that was read out was kept as something the user had heard. Before: 6 of 6 reports repeated it. After: none of 6. Very short reports are also no longer filled up |
+| 06:58 | A first start in four steps, with one permission to practice with | Every step was used in the real app, off-screen, with both looks. With the real models, a spoken "Yes, allow it" ended the practice with the microphone always on and with holding |
+| 07:10 | Claude Opus read the first start | 10 findings, all corrected. The worst: on the last step, an order went to the pretend agent and Rightu said it was done. Now the real apps are back by then. After that, four of four spoken runs went well. 236 tests. Not tried by a person yet |

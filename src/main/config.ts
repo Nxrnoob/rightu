@@ -8,6 +8,8 @@ export interface Config {
   /** "always" keeps the microphone open. "key" listens only while the talk key is used. */
   listening: "always" | "key";
   muted: boolean;
+  /** The introduction still has to be shown. Only true after the very first start. */
+  welcome: boolean;
   /** "bubbles" have a face for every session. "dots" is one small bar. */
   look: "bubbles" | "dots";
   /** Notes what was heard and done, on this computer only. */
@@ -32,6 +34,7 @@ export interface Config {
 const DEFAULTS: Config = {
   listening: "always",
   muted: false,
+  welcome: false,
   look: "bubbles",
   keepLog: true,
   pace: 1.05,
@@ -61,8 +64,9 @@ export function loadConfig(dir: string): Config {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const file = join(dir, "config.json");
   if (!existsSync(file)) {
-    writeFileSync(file, `${JSON.stringify(DEFAULTS, null, 2)}\n`, { mode: 0o600 });
-    return DEFAULTS;
+    const first = { ...DEFAULTS, welcome: true };
+    saveConfig(dir, first);
+    return first;
   }
   const saved = JSON.parse(readFileSync(file, "utf8")) as Partial<Config>;
   return { ...DEFAULTS, ...saved, t3code: { ...DEFAULTS.t3code, ...saved.t3code }, opencode: { ...DEFAULTS.opencode, ...saved.opencode } };

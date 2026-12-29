@@ -2,11 +2,23 @@
 
 ## 29 December 2026
 
+### The first start
+
+- Four short steps: the Sarvam key, your apps, when Rightu listens, and one permission to practice with. The agent in the practice is pretend, and nothing on the computer is touched.
+- The microphone stays off until you have chosen when Rightu listens. A Mac asks about it only then.
+- "Introduction" in the settings shows it again. Whoever used Rightu before doesn't see it.
+- With only OpenCode connected, Rightu no longer says that T3 Code was not found.
+
 ### A small look
 
 - "Look" in the settings changes between the bubbles and dots. Dots is one small bar that opens for the words and moves with the voice.
 - The dots have the colour of the agent in front: Claude orange, Gemini blue, OpenCode white, other agents in T3 Code pink. They are green when no thread is in front.
 - The other threads are small marks beside them: a ring works, a full dot is done, a dot with a ring waits for you, and a dash failed or was stopped.
+
+### What it says when a thread is done
+
+- A permission you already answered is not mentioned again. "It wants to run npm test" used to come back when the thread was done.
+- After a very short report, Rightu no longer adds things like "It is live" that the agent never said.
 
 ### Voices
 

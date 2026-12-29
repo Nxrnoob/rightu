@@ -22,7 +22,7 @@ What it needs:
 
 ## Next
 
-- [ ] A first start that explains Rightu to somebody new, step by step
+- [x] A first start that explains Rightu to somebody new, step by step
 - [x] Test with real voice recordings (`npm run record`)
 - [ ] Record the three that are missing: noise, a video, and talking over Rightu
 - [ ] Shorter answers to "how is everything going?" when there are many threads
@@ -34,8 +34,18 @@ What it needs:
 - [ ] Try very long threads, and see what gets lost
 - [ ] Native speakers check the Tamil, Telugu, Kannada, Bengali and Marathi lines
 
+## Other coding tools
+
+T3 Code already brings Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, GitHub Copilot and every agent that speaks ACP. These are for people who use the tools without T3 Code.
+
+- [ ] Codex: `codex app-server` has threads, permissions, questions, a message while it works, stopping and forking
+- [ ] Claude Code in a terminal: hooks tell when it is done and can answer a permission, and a channel can send it messages
+
 ## Later
 
+- [ ] Undo the last change by voice
+- [ ] Change a message that is still waiting
+- [ ] Start a thread in its own worktree or branch
 - [ ] The controls that are still missing, listed in [controls.md](controls.md)
 - [x] Try the app itself on a Mac
 - [ ] Have a whole spoken conversation on a Mac

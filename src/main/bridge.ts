@@ -1,7 +1,10 @@
 // The messages between the widget and the app behind it.
 import type { Line, View } from "../core/rightu.ts";
 
-export type AppState = "connected" | "waiting" | "not-connected" | "not-installed";
+export type AppState = "connected" | "waiting" | "connecting" | "not-connected" | "not-installed";
+
+/** The steps of the introduction, after the key. */
+export type Welcome = "apps" | "listen" | "practice" | "done";
 
 export interface Setup {
   /** True when a Sarvam key is saved. The key itself never goes to the widget. */
@@ -9,6 +12,10 @@ export interface Setup {
   t3: AppState;
   opencode: AppState;
   listening: "always" | "key";
+  /** The step of the introduction that is on screen, or null. */
+  welcome: Welcome | null;
+  /** The very first start. Later, the introduction can be closed. */
+  first: boolean;
   /** The microphone was turned off for now. */
   micOff: boolean;
   muted: boolean;
@@ -18,6 +25,8 @@ export interface Setup {
   voices: Record<string, string>;
   /** The key to hold on Sway, and the shortcut elsewhere. */
   talkKey: string;
+  /** That key is held while talking. Elsewhere it is pressed once to start and once to end. */
+  holdsKey: boolean;
   /** Turns the open microphone on and off. */
   micKey: string;
   /** Why one of the keys does not work. */
@@ -73,6 +82,10 @@ export interface FromWidget {
   micSettings: [];
   saveKey: [string];
   pasteKey: [];
+  /** Opens the page where a key is made. */
+  getKey: [];
+  /** Goes to this step of the introduction, or ends it. */
+  welcome: [Welcome | null];
   connectT3: [];
   connectOpenCode: [boolean];
   set: [name: "listening" | "look" | "muted" | "voice" | "keepLog" | "talkKey" | "micKey" | "micOff", value: string | boolean];

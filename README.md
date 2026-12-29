@@ -4,7 +4,7 @@ Talk to your coding agents and hear them talk back, in English, Hindi, Tamil, Te
 
 <img src="docs/rightu.png" width="420" alt="Four sessions as bubbles, one behind another. The one in front listens with one eye shut. Below it are the words Rightu is saying, on black, and the words of the user, on blue" />
 
-You run a few agents at once and can't watch all of them. Rightu tells you when one is done, stuck or waiting for you, and you just talk back. No key, no window to open. It works with T3 Code, which also runs Claude Code and Codex, and with OpenCode.
+You run a few agents at once and can't watch all of them. Rightu tells you when one is done, stuck or waiting for you, and you just talk back. No key, no window to open. It works with OpenCode and with T3 Code, which runs Claude Code, Codex, GitHub Copilot and others.
 
 ## What you see
 
@@ -66,11 +66,11 @@ npm install
 npm start
 ```
 
-### The Sarvam key
+The first start asks for the Sarvam key, connects your apps, and lets you practice one permission with a pretend agent. **Introduction** in the settings shows it again.
 
-Copy it, click **Paste** in the widget, then **Save**. Rightu tells you if Sarvam doesn't accept it.
+### The key in a file
 
-Or put it in a file called `.env` in the `rightu` folder before you start it:
+You can also put the key in a file called `.env` in the `rightu` folder before you start it:
 
 ```bash
 echo "SARVAM_API_KEY=your-key" > .env
@@ -86,7 +86,7 @@ Rightu is not in the Dock. Its icon in the menu bar shows and hides the widget, 
 
 ### Connect your coding apps
 
-Point at Rightu, open the settings with the round button next to the bubble, and click **Connect** next to T3 Code and OpenCode. In T3 Code, Rightu can use threads and projects and read the list of models. It can't change settings or use files and terminals.
+To connect one later, point at Rightu, open the settings with the round button next to the bubble, and click **Connect**. In T3 Code, Rightu can use threads and projects and read the list of models. It can't change settings or use files and terminals.
 
 ### Config file
 
@@ -125,6 +125,7 @@ npm run check   # types
 npm test        # no network needed
 node build.mjs && node test/app/mac.mjs   # the real app on a Mac, with a pretend microphone
 node test/app/bubbles.mjs   # the real app with pretend sessions, used with the mouse
+node test/app/welcome.mjs   # the first start and the introduction
 ```
 
 `test/live` runs against Sarvam (its voice tests need `ffmpeg`) and against separate copies of T3 Code and OpenCode. `test/sim` lets small models play developers who talk to Rightu and then judge it. The first timings are in [sarvam-tests](sarvam-tests/README.md).

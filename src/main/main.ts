@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, ipcMain, Menu, net, powerMonitor, protocol, screen, session, type MenuItemConstructorOptions, type Rectangle } from "electron";
+import { app, BrowserWindow, clipboard, ipcMain, Menu, net, powerMonitor, protocol, screen, session, shell, type MenuItemConstructorOptions, type Rectangle } from "electron";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -16,13 +16,14 @@ import { Rightu } from "../core/rightu.ts";
 import { problem, SarvamApi } from "../core/sarvam/api.ts";
 import { Voice, VOICE_RATE } from "../core/sarvam/voice.ts";
 import type { Connector } from "../core/types.ts";
-import type { FromWidget, Setup, ToWidget } from "./bridge.ts";
+import type { FromWidget, Setup, ToWidget, Welcome } from "./bridge.ts";
 import { configDir, loadConfig, saveConfig } from "./config.ts";
 import { openDesktop, type Desktop } from "./desktop.ts";
 import { readable, written } from "./keys.ts";
 import { Log } from "./log.ts";
 import { menuBarIcon, openMicSettings, watchMicrophone, type MicAccess } from "./mac.ts";
 import { openCodeAccess, serviceFile } from "./opencodeaccess.ts";
+import { Practice } from "./practice.ts";
 import { Secrets } from "./secrets.ts";
 import { issueT3Token, t3Command, t3Url } from "./t3access.ts";
 import { avatarOf, dragged, heightFor, reach, START_HEIGHT, WIDTH, within, type Point } from "./window.ts";
@@ -32,6 +33,9 @@ const RETRY_MS = 10_000;
 const TAIL_LIMIT_MS = 800;
 const TAP_MS = 250;
 const KEY_REFUSED = problem(403);
+/** Waits this long for the last words of the practice. */
+const PRACTICED_MS = 5000;
+const KEY_PAGE = "https://indus.sarvam.ai";
 /** Stops listening even if the key release was missed. */
 const LONGEST_MS = 90_000;
 
@@ -66,6 +70,11 @@ let t3Refused = false;
 let t3Problem = "";
 let micOff = false;
 let micAccess: MicAccess = onMac ? "asking" : "allowed";
+/** The step of the introduction, or null once it is over. */
+let welcome: Welcome | null = config.welcome ? "apps" : null;
+/** In its first steps Rightu shows what it finds, but doesn't listen or speak yet. To practice, there is only the pretend thread. */
+const stageOf = (step: Welcome | null) => (step === "apps" || step === "listen" ? "quiet" : step === "practice" ? "practice" : "real");
+let t3Connecting = false;
 /** What was wrong with a key that was typed in the settings. */
 let typedWrong: { talkKey?: string; micKey?: string } = {};
 
@@ -87,7 +96,7 @@ let strayStop = 0;
 const talk = {
   start() {
     // On Sway, press and release are two separate commands, and on a quick tap they can arrive swapped.
-    if (!rightu || Date.now() - strayStop < 150) return;
+    if (!rightu || stageOf(welcome) === "quiet" || Date.now() - strayStop < 150) return;
     // The widget says what to do about it.
     if (micAccess !== "allowed") return show();
     pressedAt = Date.now();
@@ -135,7 +144,7 @@ const openMic = new OpenMic({
   sound: (pcm) => rightu?.audio(pcm),
   end: () => void rightu?.speechEnd(),
 });
-const alwaysOn = () => config.listening === "always" && !micOff && micAccess === "allowed" && Boolean(rightu);
+const alwaysOn = () => config.listening === "always" && !micOff && micAccess === "allowed" && stageOf(welcome) !== "quiet" && Boolean(rightu);
 /** A key as the settings show it. Sway has its own way of writing them. */
 const shown = (key: string | null) => (key && !process.env.SWAYSOCK ? readable(key) : (key ?? ""));
 
@@ -178,15 +187,18 @@ function setup(): Setup {
   const openCodeInstalled = existsSync(dirname(serviceFile())) || Boolean(process.env.OPENCODE_SERVER_PASSWORD);
   return {
     key: Boolean(sarvamKey()) && !askForKey,
-    t3: up("t3code") ? "connected" : up("t3code") === false && !t3Refused ? "waiting" : t3Installed ? "not-connected" : "not-installed",
+    t3: up("t3code") ? "connected" : t3Connecting ? "connecting" : up("t3code") === false && !t3Refused ? "waiting" : t3Installed ? "not-connected" : "not-installed",
     opencode: up("opencode") ? "connected" : up("opencode") === false ? "waiting" : openCodeInstalled ? "not-connected" : "not-installed",
     listening: config.listening,
+    welcome,
+    first: config.welcome,
     micOff,
     muted: config.muted,
     look: config.look === "dots" ? "dots" : "bubbles",
     keepLog: config.keepLog,
     voices: speakers(),
     talkKey: shown(process.env.SWAYSOCK ? config.holdKey : config.shortcut),
+    holdsKey: Boolean(process.env.SWAYSOCK),
     micKey: shown(config.micKey),
     talkKeyProblem: typedWrong.talkKey ?? desktop?.problems.talk ?? "",
     micKeyProblem: typedWrong.micKey ?? desktop?.problems.mic ?? "",
@@ -210,10 +222,11 @@ function begin(): void {
   const voice = new Voice({ key, speaker: speakers()[language.code]!, language: language.code, pace: config.pace });
   const connectors: Connector[] = [];
   const token = t3Token();
-  if (config.t3code.enabled && token) {
+  if (stageOf(welcome) === "practice") connectors.push(new Practice(practiced));
+  else if (config.t3code.enabled && token) {
     connectors.push(new T3CodeConnector({ access: async () => ({ url: await t3Url(config.t3code.home), token }), permissions: config.t3code.permissions, ...(config.t3code.model && { model: config.t3code.model }) }));
   }
-  if (config.opencode.enabled) connectors.push(new OpenCodeConnector({ access: () => openCodeAccess(config.opencode) }));
+  if (config.opencode.enabled && stageOf(welcome) !== "practice") connectors.push(new OpenCodeConnector({ access: () => openCodeAccess(config.opencode) }));
 
   const made = new Rightu({
     ears,
@@ -221,9 +234,9 @@ function begin(): void {
     speakers: speakers(),
     director: new Director(new SarvamApi(key), language),
     language,
-    muted: config.muted,
+    muted: config.muted || stageOf(welcome) === "quiet",
     connectors,
-    defaultAgent: config.defaultAgent,
+    defaultAgent: connectors.length === 1 ? connectors[0]!.agent : config.defaultAgent,
     termsFor: async (project, titles, names) => pickTerms({ titles, names, project: project ? await projectTerms(project.path) : [] }),
   });
   made.on("view", (view) => {
@@ -251,6 +264,45 @@ function begin(): void {
   send("setup", setup());
   send("view", made.view);
   updateMic();
+}
+
+/** The pretend thread is done. The last step waits until Rightu has said so. */
+function practiced(): void {
+  const mine = rightu;
+  const before = mine?.view.said;
+  const from = Date.now();
+  let told = false;
+  const timer = setInterval(() => {
+    if (rightu !== mine || welcome !== "practice") return clearInterval(timer);
+    if (mine?.view.state === "speaking" && mine.view.said !== before) told = true;
+    if (mine?.view.state !== "idle" || !(told || Date.now() - from > PRACTICED_MS)) return;
+    clearInterval(timer);
+    introduce("done");
+  }, 200);
+}
+
+/** Goes to a step of the introduction. Null ends it. */
+function introduce(step: Welcome | null): void {
+  const before = stageOf(welcome);
+  welcome = step;
+  if ((!step || step === "done") && config.welcome) (config.welcome = false), saveConfig(dir, config);
+  if (step === "practice") micOff = false;
+  if (stageOf(step) !== "quiet") askForMic();
+  if (stageOf(step) !== before) return begin();
+  updateMic();
+  send("setup", setup());
+}
+
+let unwatch: (() => void) | null = null;
+/** A Mac asks the user about the microphone. In the introduction that comes after they chose how Rightu listens. */
+function askForMic(): void {
+  if (!onMac || unwatch) return;
+  unwatch = watchMicrophone((access) => {
+    micAccess = access;
+    if (access === "blocked") talk.cancel();
+    updateMic();
+    send("setup", setup());
+  });
 }
 
 /** The coding app may be started after Rightu. Once connected, the connector reconnects by itself. */
@@ -449,7 +501,7 @@ function listenToWidget(): void {
   hear("connectOpenCode", (on) => {
     config.opencode.enabled = on;
     saveConfig(dir, config);
-    begin();
+    connected();
   });
   hear("soundEnd", talk.finish);
   hear("micProblem", (message) => (console.log(`mic: ${message}`), talk.cancel()));
@@ -466,15 +518,23 @@ function listenToWidget(): void {
     // Only for the key field, and only when the user clicks Paste.
     if (!setup().key) void Promise.resolve(clipboard.readText()).then((text) => send("pasted", text.slice(0, 400)), () => {});
   });
+  hear("getKey", () => void shell.openExternal(KEY_PAGE).catch(() => {}));
+  hear("welcome", (step) => (step === null || ["apps", "listen", "practice", "done"].includes(step)) && introduce(step));
   hear("saveKey", (typed) => void saveKey(typed).catch((error: Error) => console.log(error.message)));
   hear("connectT3", () => {
+    if (t3Connecting) return;
     t3Problem = "";
+    t3Connecting = true;
+    send("setup", setup());
     issueT3Token(config.t3code.home)
       .then((token) => secrets.set("t3code", token))
-      .then(begin)
-      .catch((error: Error) => (console.log(error.message), (t3Problem = error.message), send("setup", setup())));
+      .then(() => ((t3Connecting = false), connected()))
+      .catch((error: Error) => (console.log(error.message), (t3Connecting = false), (t3Problem = error.message), send("setup", setup())));
   });
 }
+
+/** An app was added. During the practice it is only noted, or the practice would start again. */
+const connected = () => (stageOf(welcome) === "practice" ? send("setup", setup()) : begin());
 
 /** The same menu on the widget and in a Mac's menu bar. */
 function menu(first: MenuItemConstructorOptions[] = []): Menu {
@@ -482,7 +542,7 @@ function menu(first: MenuItemConstructorOptions[] = []): Menu {
     ...first,
     { label: config.muted ? "Turn voice on" : "Turn voice off", enabled: Boolean(rightu), click: () => change("muted", !config.muted) },
     ...(config.listening === "always" ? [{ label: micOff ? "Turn microphone on" : "Turn microphone off", click: () => change("micOff", !micOff) }] : []),
-    { label: "Settings", click: () => (show(), send("settings")) },
+    { label: "Settings", enabled: stageOf(welcome) === "real", click: () => (show(), send("settings")) },
     { label: "Change Sarvam key", click: () => ((askForKey = true), send("setup", setup()), show(), window?.show(), app.focus({ steal: true }), window?.focus()) },
     { type: "separator" },
     { label: "Quit Rightu", click: () => app.quit() },
@@ -516,7 +576,7 @@ function cliCommand(): string {
 
 function change(name: FromWidget["set"][0], value: string | boolean): void {
   if (name === "listening" && (value === "always" || value === "key")) config.listening = value;
-  else if (name === "muted") (config.muted = Boolean(value)), rightu?.mute(config.muted);
+  else if (name === "muted") (config.muted = Boolean(value)), rightu?.mute(config.muted || stageOf(welcome) === "quiet");
   else if (name === "voice" && typeof value === "string" && languagesOf(value).length) {
     const [code = ""] = languagesOf(value);
     if (languagesOf(value).includes("hi-IN")) config.voice = value;
@@ -606,18 +666,15 @@ if (!app.requestSingleInstanceLock()) {
         return menu([{ label: visible ? "Hide Rightu" : "Show Rightu", click: () => (visible ? window?.hide() : show()) }, { type: "separator" }]);
       });
       // Asking now means the first sentence is not lost to the question.
-      const unwatch = watchMicrophone((access) => {
-        micAccess = access;
-        if (access === "blocked") talk.cancel();
-        updateMic();
-        send("setup", setup());
-      });
-      app.on("will-quit", () => (unwatch(), tray.destroy()));
+      if (!welcome) askForMic();
+      app.on("will-quit", () => (unwatch?.(), tray.destroy()));
       const settled = () => setTimeout(() => bringBack(true), 500);
       screen.on("display-removed", settled);
       screen.on("display-added", settled);
       screen.on("display-metrics-changed", settled);
     }
+    // Nothing says when T3 Code or OpenCode is installed.
+    setInterval(() => (welcome === "apps" || (!rightu?.view.connections.length && !welcome)) && send("setup", setup()), 3000);
     // A microphone that was open when the computer went to sleep can stay silent afterwards.
     powerMonitor.on("resume", () => (send("openMic", false), updateMic()));
   });

@@ -1,7 +1,7 @@
 import { LANGUAGES } from "../core/languages.ts";
 import type { Card, View } from "../core/rightu.ts";
 import { voiceGroups } from "../core/voices.ts";
-import type { Bridge, Setup } from "../main/bridge.ts";
+import type { Bridge, Setup, Welcome } from "../main/bridge.ts";
 import type { Mood, Who } from "./avatar.ts";
 import { Dots } from "./dots.ts";
 import { charsSaid, Prompter } from "./prompter.ts";
@@ -97,6 +97,9 @@ function bubble(side: "it" | "me", ...parts: Node[]): HTMLElement {
   return element;
 }
 
+/** The first steps of the introduction. Nothing is heard or said yet. */
+const early = () => setup?.welcome === "apps" || setup?.welcome === "listen";
+
 const drawn = new Map<string, string>();
 
 /** Redraws a section only when what it shows has changed. A redraw during a click would lose the click. */
@@ -120,7 +123,7 @@ const HIGHEST = 760;
 function draw(): void {
   const room = `${Math.min(HIGHEST, screen.availHeight || HIGHEST)}px`;
   if (stage.style.getPropertyValue("--room") !== room) stage.style.setProperty("--room", room);
-  const asking = view?.card ?? null;
+  const asking = early() ? null : (view?.card ?? null);
   const focused = view?.threads.find((thread) => thread.focused)?.key ?? null;
   const front = (view?.state === "idle" && asking?.thread.key) || focused;
   const standing = arrange(view?.threads ?? [], front, Date.now());
@@ -131,7 +134,7 @@ function draw(): void {
 
   const { text, always } = headline();
   $("state").textContent = text;
-  $("gear").classList.toggle("on", near || showSettings);
+  $("gear").classList.toggle("on", (near && !setup?.welcome) || showSettings);
 
   const about = showSettings || pointed === null ? null : aboutOf(pointed, standing);
   fill("about", about, () => about!.map(drawAbout));
@@ -139,8 +142,10 @@ function draw(): void {
     bubble("it", make("p", "", "Rightu can't hear you. Turn it on under Microphone in System Settings.")),
     button("Open System Settings", "choice", () => app.send("micSettings")),
   ]);
-  const needsSetup = setup && !showSettings && (!setup.key || setup.t3 !== "connected") && (!setup.key || near || !view?.connections.length);
-  fill("setup", needsSetup && { key: setup!.key, t3: setup!.t3, problem: setup!.keyProblem, t3Problem: setup!.t3Problem, pastes }, () => drawSetup(setup!));
+  // A connection that T3 Code has ended is there, but doesn't count as connected.
+  const refused = near && setup?.t3 === "not-connected" && view?.connections.some(({ agent }) => agent === "t3code");
+  const needsSetup = setup && !showSettings && (!setup.key || setup.welcome || !view?.connections.length || refused);
+  fill("setup", needsSetup && { key: setup!.key, welcome: setup!.welcome, t3: setup!.t3, opencode: setup!.opencode, first: setup!.first, listening: setup!.listening, talkKey: setup!.talkKey, talkKeyProblem: setup!.talkKeyProblem, problem: setup!.keyProblem, t3Problem: setup!.t3Problem, pastes }, () => drawSetup(setup!));
   fill("ask", asking && { asking, picked: [...picked] }, () => drawAsk(asking!));
   fill("settings", showSettings && setup && { setup, voiceOf }, () => drawSettings(setup!));
 
@@ -158,7 +163,7 @@ function talk(): void {
   const now = Date.now();
   const speaking = view?.state === "speaking" || speaker.playing;
   if (speaking) saidAt = now;
-  const showSaid = Boolean(view?.said) && (now - saidAt < SAID_MS || said.element.matches(":hover"));
+  const showSaid = Boolean(view?.said) && !early() && (now - saidAt < SAID_MS || said.element.matches(":hover"));
   const showHeard = Boolean(view?.heard) && (now - heardAt < HEARD_MS || view?.state === "thinking" || heard.element.matches(":hover"));
   if (showSaid) said.show(view!.said, view!.muted ? null : charsSaid(view!.said, speaker.lines));
   else said.hide();
@@ -182,6 +187,7 @@ const followNow = () => void (frame ||= requestAnimationFrame(follow));
 function mood(): Mood {
   if (!setup) return "ready";
   if (!setup.key) return "needs";
+  if (early()) return "ready";
   if (setup.mic === "blocked" || setup.micOff) return "asleep";
   // Its own voice reaches the microphone too. Only words show that somebody else is talking.
   if (view?.hearing && (view.state !== "speaking" || Date.now() - heardAt < 1500)) return "listening";
@@ -194,7 +200,8 @@ function mood(): Mood {
 function headline(): { text: string; always: boolean } {
   const tell = (text: string, always = false) => ({ text, always });
   if (!setup) return tell("");
-  if (!setup.key) return tell("needs a key", true);
+  if (!setup.key) return tell(setup.welcome ? "" : "needs a key", true);
+  if (early()) return tell("");
   if (setup.mic !== "allowed") return tell(setup.hint, true);
   if (view?.state === "listening" || view?.hearing) return tell("listening");
   if (view?.state === "thinking") return tell("one second");
@@ -277,6 +284,7 @@ function toggle(on: boolean, change: (on: boolean) => void): HTMLInputElement {
 function appRow(name: string, state: Setup["t3"], connect: () => void, problem = ""): HTMLElement {
   if (state === "connected") return row(name, make("span", "finished", "connected"));
   if (state === "waiting") return row(name, make("span", "label", "not running"));
+  if (state === "connecting") return row(name, make("span", "label", "connecting…"));
   if (state === "not-installed") return row(name, make("span", "label", "not found"));
   const line = make("div", "row");
   line.append(make("span", "", name), button("Connect", "small", connect));
@@ -335,6 +343,8 @@ function drawSettings(now: Setup): Node[] {
   micKey.value = now.micKey;
   micKey.placeholder = "none";
   micKey.onchange = () => app.send("set", "micKey", micKey.value);
+  const again = make("div", "row");
+  again.append(make("span", "", "Introduction"), button("Show", "small", () => ((showSettings = false), app.send("welcome", "apps"))));
   return [
     row("Look", looks),
     row("Listen", listening, now.listening === "always" ? "Sound is sent to Sarvam only while someone is talking." : ""),
@@ -346,12 +356,76 @@ function drawSettings(now: Setup): Node[] {
     row("Keep a log on this computer", toggle(now.keepLog, (on) => app.send("set", "keepLog", on))),
     appRow("T3 Code", now.t3, () => app.send("connectT3"), now.t3Problem),
     appRow("OpenCode", now.opencode, () => app.send("connectOpenCode", true)),
+    again,
   ];
 }
 
 /** Kept here, because drawing again makes a new field. */
 let typedKey = "";
 let pastes = 0;
+
+/** The introduction: the key, the apps, how it listens, and one permission to practice with. */
+const STEPS: (Welcome | "key")[] = ["key", "apps", "listen", "practice"];
+
+/** The buttons under a step, with the dots that say how far it is. */
+function under(step: Welcome | "key" | null, ...buttons: Node[]): HTMLElement {
+  const line = make("div", "buttons");
+  if (step && setup?.welcome) {
+    const dots = make("div", "steps");
+    dots.append(...STEPS.map((one) => make("i", one === step ? "here" : "")));
+    line.append(dots);
+  }
+  line.append(...buttons);
+  return line;
+}
+
+const goTo = (step: Welcome | null) => () => app.send("welcome", step);
+
+function drawApps(now: Setup): HTMLElement {
+  const none = now.t3 === "not-installed" && now.opencode === "not-installed";
+  const box = bubble(
+    "it",
+    make("p", "", none ? "I work with T3 Code and OpenCode. Install one of them, then connect it here." : "Which app do your agents run in?"),
+    appRow("T3 Code", now.t3, () => app.send("connectT3"), now.t3Problem),
+    appRow("OpenCode", now.opencode, () => app.send("connectOpenCode", true)),
+  );
+  box.classList.add("wide");
+  return box;
+}
+
+function drawWelcome(now: Setup, step: Welcome): Node[] {
+  const key = now.talkKeyProblem ? "" : now.talkKey;
+  const close = now.first ? [] : [button("Close", "choice", goTo(null))];
+  if (step === "apps") {
+    const ready = [now.t3, now.opencode].some((state) => state === "connected" || state === "waiting");
+    return [drawApps(now), under(step, ...close, button(ready ? "Next" : "Later", ready ? "choice send" : "choice", goTo("listen")))];
+  }
+  if (step === "listen") {
+    const way = (name: string, about: string, value: Setup["listening"]) => {
+      const one = button("", "choice way", () => (app.send("set", "listening", value), app.send("welcome", "practice")));
+      one.append(make("span", "", name), make("span", "more-about", about));
+      return one;
+    };
+    return [
+      bubble("it", make("p", "", "When should I listen?"), make("p", "label", "Sound goes to Sarvam only while someone is talking.")),
+      way("All the time", "Just talk. I work out what is meant for me.", "always"),
+      way("Only when I hold you", key ? `Or with ${key}.` : "Hold me while you talk.", "key"),
+      under(step, ...close),
+    ];
+  }
+  if (step === "practice") {
+    const how = now.listening === "always" ? "" : `Hold me while you talk.${!key ? "" : now.holdsKey ? ` Or hold ${key}.` : ` Or press ${key}, talk, and press it again.`}`;
+    return [bubble("it", make("p", "", "Let's practice with a pretend agent. When it asks, say “Yes, allow it.”"), ...(how ? [make("p", "label", how)] : [])), under(step, button("Skip", "choice", goTo("done")))];
+  }
+  const say = make("ul", "say");
+  say.append(...["“In the shop project, fix the login bug”", "“How is it going?”", "“Stop”"].map((line) => make("li", "", line)));
+  const colours = make("div", "who colours");
+  for (const [from, name] of [["claude", "Claude"], ["gemini", "Gemini"], ["opencode", "OpenCode"], ["t3", "others"]]) colours.append(make("span", `dot ${from}`), make("span", "", name));
+  return [
+    bubble("it", make("p", "", "That's all. Things you can say:"), say, make("p", "label", `Hold me to talk, tap me to make me quiet.${now.listening === "always" ? " If I don't react, start with “Rightu”." : ""}`), colours),
+    under(null, button("Start", "choice send", goTo(null))),
+  ];
+}
 
 function drawSetup(now: Setup): Node[] {
   if (!now.key) {
@@ -366,17 +440,13 @@ function drawSetup(now: Setup): Node[] {
     input.onkeydown = (event) => {
       if (event.key === "Enter") save();
     };
-    const buttons = make("div", "buttons");
-    // Works even when the window doesn't get the keyboard.
-    buttons.append(button("Paste", "choice", () => app.send("pasteKey")), button("Save", "choice send", save));
+    // Paste works even when the window doesn't get the keyboard.
+    const buttons = under("key", button("Get a key", "choice", () => app.send("getKey")), button("Paste", "choice", () => app.send("pasteKey")), button("Save", "choice send", save));
     queueMicrotask(() => input.focus());
-    return [bubble("it", make("p", "", "Hi! Add your Sarvam API key to start."), ...(now.keyProblem ? [make("p", "problem", now.keyProblem)] : [])), input, buttons];
+    const hello = now.welcome ? [make("p", "", "Hi, I'm Rightu. I tell you when your coding agents are done or stuck, and you just talk back."), make("p", "label", "First, I need your Sarvam API key.")] : [make("p", "", "Add your Sarvam API key.")];
+    return [bubble("it", ...hello, ...(now.keyProblem ? [make("p", "problem", now.keyProblem)] : [])), input, buttons];
   }
-  if (now.t3 === "not-installed") return [bubble("it", make("p", "", "T3 Code was not found on this computer."))];
-  return [
-    bubble("it", make("p", "", "Connect to T3 Code to see your threads and send them messages."), ...(now.t3Problem ? [make("p", "problem", now.t3Problem)] : [])),
-    button("Connect T3 Code", "choice send", () => app.send("connectT3")),
-  ];
+  return now.welcome ? drawWelcome(now, now.welcome) : [drawApps(now)];
 }
 
 // --- Sound ---

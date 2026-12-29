@@ -3,7 +3,7 @@
 Every sentence, what should happen and what did happen. This page is written by the checks themselves, with `npm run tested`.
 
 - **430 sentences and conversations** with Sarvam's real models: 421 went as they should, 9 are still open.
-- **231 automatic tests** without any model.
+- **236 automatic tests** without any model.
 
 | Check | Right | Last run (India) |
 | --- | --- | --- |
@@ -836,6 +836,12 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - a steady fan is learned and stops counting as talk
 - a click is not talk
 
+**practice** (3)
+
+- the practice thread asks once, and ends after a yes, a no or anything else
+- an answer that comes after the user went on does nothing
+- the introduction comes on the very first start, and not for those who had Rightu before
+
 **prompter** (9)
 
 - a sentence still arriving is never taken to be shorter than its text
@@ -848,7 +854,7 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - the silence before the first word is left out, and hushing forgets
 - how far into the full text the voice is
 
-**rightu** (132)
+**rightu** (134)
 
 - threads before connection(true) are never announced, waiting thread still shows as card
 - running -> finished announced once, running -> stopped not announced, duplicate finished ignored
@@ -870,6 +876,8 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - second press while an earlier request is still running works and earlier request still completes
 - progress is only announced for focused thread, and not if it finishes within hold time
 - error from connector or director shows in view.problem and state returns to idle
+- a permission that was answered is not told again when the thread is done
+- a very short report is not filled up, and a longer one is not cut
 - after everything, view.state ends at idle
 - pressing the key while news is queued never moves the yes to an unheard request
 - naming another waiting thread never approves the one on screen
