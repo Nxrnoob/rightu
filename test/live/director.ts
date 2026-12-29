@@ -54,6 +54,17 @@ const cases: [string, Want, Partial<Heard>?][] = [
   ["header में एक settings button लगाओ", { kind: "new_task", allow: "unclear" }, { asked: askA, focus: threads[2]!, lastSpoken: "Search API वाला task build folder delete करना चाहता है, क्या मैं इसे allow करूँ?" }],
   ["एक test भी लिख दो इसके लिए", { kind: "follow_up" }],
   ["कौन सा better है?", { picked: [] }, { asked: ask(db) }],
+  // Tamil with English, as in the README.
+  ["Login page-ல Google sign in add பண்ணு", { kind: "new_task" }],
+  ["OpenCode-ல README update பண்ற task ஆரம்பி", { kind: "new_task", agent: "opencode" }],
+  ["One-உம் two-உம் add பண்ணு", { kind: "answer", picked: ["Google OAuth", "Phone OTP"] }, { asked: ask(login) }],
+  ["ஆமா, பண்ணு", { kind: "approval", allow: "yes" }, { asked: askA }],
+  ["வேண்டாம், பண்ணாத", { kind: "approval", allow: "no" }, { asked: askA }],
+  ["இல்ல, அப்படி வேண்டாம், mock clock use பண்ணு", { kind: "redirect" }],
+  ["அதுக்கு அப்புறம் linter-உம் run பண்ணு", { kind: "follow_up" }],
+  ["நிறுத்து", { kind: "stop", all: false }],
+  ["எல்லாத்தையும் நிறுத்து", { kind: "stop", all: true }],
+  ["Dark mode எப்படி போகுது?", { kind: "status", thread: "Add dark mode" }],
 ];
 
 const t0 = performance.now();
@@ -74,7 +85,7 @@ const run = async ([text, want, more]: (typeof cases)[number]) => {
 const lines: string[] = [];
 for (let i = 0; i < cases.length; i += 6) lines.push(...(await Promise.all(cases.slice(i, i + 6).map(run))));
 console.log(lines.join("\n"));
-save("director", "Orders and answers in Hindi, English and a mix", rows);
+save("director", "Orders and answers in Hindi, Tamil, English and a mix", rows);
 times.sort((a, b) => a - b);
 console.log(`\n${right} of ${cases.length} right. Decision time: ${Math.round(times[times.length >> 1]!)} ms typical, ${Math.round(times.at(-1)!)} ms slowest\n`);
 

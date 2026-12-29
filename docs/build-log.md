@@ -173,3 +173,4 @@ Tried with a real microphone and the T3 Code used for daily work.
 | 02:39 | A second, smaller look with dots, in the colour of each agent | Every state was looked at once in the app, without a screen. No full test run yet, and not tried by a person |
 
 Simulated users type their words, so this does not test hearing. The agents they talk about are played by a model and are less reliable than real ones.
+| 06:50 | The Tamil examples in the README, with Sarvam's real models | Ten new sentences, all right. "Dark mode என்ன ஆச்சு?" is taken as a question for the thread and not as a question about its status, so the README has "எப்படி போகுது?" |

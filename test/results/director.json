@@ -1,13 +1,7 @@
 {
- "title": "Orders and answers in Hindi, English and a mix",
- "at": "2026-12-28T12:12:36.456Z",
+ "title": "Orders and answers in Hindi, Tamil, English and a mix",
+ "at": "2026-12-29T01:20:34.017Z",
  "rows": [
-  {
-   "said": "blog project में एक नया thread खोलो और RSS feed add करो",
-   "want": "kind: new task, project: blog",
-   "got": "as expected",
-   "ok": true
-  },
   {
    "said": "login page पे Google sign in add करो",
    "want": "kind: new task",
@@ -15,14 +9,8 @@
    "ok": true
   },
   {
-   "said": "Also run the linter when you're done.",
-   "want": "kind: follow up",
-   "got": "as expected",
-   "ok": true
-  },
-  {
-   "said": "नहीं ऐसे नहीं, timeout मत बढ़ाओ, mock clock use करो",
-   "want": "kind: redirect",
+   "said": "blog project में एक नया thread खोलो और RSS feed add करो",
+   "want": "kind: new task, project: blog",
    "got": "as expected",
    "ok": true
   },
@@ -39,8 +27,26 @@
    "ok": true
   },
   {
+   "said": "नहीं ऐसे नहीं, timeout मत बढ़ाओ, mock clock use करो",
+   "want": "kind: redirect",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Also run the linter when you're done.",
+   "want": "kind: follow up",
+   "got": "as expected",
+   "ok": true
+  },
+  {
    "said": "search वाला रोक दो",
    "want": "kind: stop, thread: Speed up search API",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Stop.",
+   "want": "kind: stop, all: false",
    "got": "as expected",
    "ok": true
   },
@@ -63,14 +69,26 @@
    "ok": true
   },
   {
-   "said": "Stop.",
-   "want": "kind: stop, all: false",
+   "said": "फिर से बोलो",
+   "want": "kind: repeat",
    "got": "as expected",
    "ok": true
   },
   {
-   "said": "फिर से बोलो",
-   "want": "kind: repeat",
+   "said": "नहीं, मत करो",
+   "want": "kind: approval, allow: no",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "रुको, इससे क्या delete होगा?",
+   "want": "allow: unclear",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "नहीं, build folder मत हटाओ, सिर्फ dist साफ करो",
+   "want": "kind: redirect",
    "got": "as expected",
    "ok": true
   },
@@ -87,26 +105,8 @@
    "ok": true
   },
   {
-   "said": "रुको, इससे क्या delete होगा?",
-   "want": "allow: unclear",
-   "got": "as expected",
-   "ok": true
-  },
-  {
-   "said": "नहीं, मत करो",
-   "want": "kind: approval, allow: no",
-   "got": "as expected",
-   "ok": true
-  },
-  {
    "said": "हाँ और उसके बाद tests भी चला देना",
    "want": "allow: yes",
-   "got": "as expected",
-   "ok": true
-  },
-  {
-   "said": "नहीं, build folder मत हटाओ, सिर्फ dist साफ करो",
-   "want": "kind: redirect",
    "got": "as expected",
    "ok": true
   },
@@ -117,8 +117,8 @@
    "ok": true
   },
   {
-   "said": "dark mode हो गया क्या?",
-   "want": "allow: unclear",
+   "said": "सारे",
+   "want": "kind: answer, picked: Google OAuth + Phone OTP + Email Link",
    "got": "as expected",
    "ok": true
   },
@@ -129,20 +129,20 @@
    "ok": true
   },
   {
-   "said": "बस Google",
-   "want": "kind: answer, picked: Google OAuth",
-   "got": "as expected",
-   "ok": true
-  },
-  {
-   "said": "सारे",
-   "want": "kind: answer, picked: Google OAuth + Phone OTP + Email Link",
-   "got": "as expected",
-   "ok": true
-  },
-  {
    "said": "passkey use करो",
    "want": "kind: answer, picked: none, own: true",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "dark mode हो गया क्या?",
+   "want": "allow: unclear",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "बस Google",
+   "want": "kind: answer, picked: Google OAuth",
    "got": "as expected",
    "ok": true
   },
@@ -167,6 +167,66 @@
   {
    "said": "एक login page add करो। पहले मुझसे पूछो कि कौन से login options चाहिए: Google, phone OTP, या email link।",
    "want": "kind: new task, allow: unclear",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Login page-ல Google sign in add பண்ணு",
+   "want": "kind: new task",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "OpenCode-ல README update பண்ற task ஆரம்பி",
+   "want": "kind: new task, agent: opencode",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "One-உம் two-உம் add பண்ணு",
+   "want": "kind: answer, picked: Google OAuth + Phone OTP",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "இல்ல, அப்படி வேண்டாம், mock clock use பண்ணு",
+   "want": "kind: redirect",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "ஆமா, பண்ணு",
+   "want": "kind: approval, allow: yes",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "நிறுத்து",
+   "want": "kind: stop, all: false",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "வேண்டாம், பண்ணாத",
+   "want": "kind: approval, allow: no",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "அதுக்கு அப்புறம் linter-உம் run பண்ணு",
+   "want": "kind: follow up",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "எல்லாத்தையும் நிறுத்து",
+   "want": "kind: stop, all: true",
+   "got": "as expected",
+   "ok": true
+  },
+  {
+   "said": "Dark mode எப்படி போகுது?",
+   "want": "kind: status, thread: Add dark mode",
    "got": "as expected",
    "ok": true
   }

@@ -2,15 +2,15 @@
 
 Every sentence, what should happen and what did happen. This page is written by the checks themselves, with `npm run tested`.
 
-- **420 sentences and conversations** with Sarvam's real models: 411 went as they should, 9 are still open.
-- **204 automatic tests** without any model.
+- **430 sentences and conversations** with Sarvam's real models: 421 went as they should, 9 are still open.
+- **231 automatic tests** without any model.
 
 | Check | Right | Last run (India) |
 | --- | --- | --- |
 | [Conversations](#conversations) | 177 of 185 | 28 December at 17:44 |
 | [Sentences that must never go wrong](#sentences-that-must-never-go-wrong) | 76 of 76 | 28 December at 17:41 |
 | [Models, efforts, folders and controls](#models-efforts-folders-and-controls) | 31 of 31 | 28 December at 17:41 |
-| [Orders and answers in Hindi, English and a mix](#orders-and-answers-in-hindi-english-and-a-mix) | 28 of 28 | 28 December at 17:42 |
+| [Orders and answers in Hindi, Tamil, English and a mix](#orders-and-answers-in-hindi-tamil-english-and-a-mix) | 38 of 38 | 29 December at 06:50 |
 | [Finding old threads among 53](#finding-old-threads-among-53) | 14 of 14 | 26 December at 10:41 |
 | [Two orders in one sentence](#two-orders-in-one-sentence) | 9 of 9 | 26 December at 16:24 |
 | [What a thread is sent](#what-a-thread-is-sent) | 28 of 28 | 26 December at 10:42 |
@@ -120,7 +120,7 @@ These sentences went through all of Rightu to both copies, one after the other:
 | Which model writes the best instructions? | 28 spoken requests | Gemma 4: 28. DeepSeek V4.1 Flash: 27. Sarvam 105B Conversations: 20. Gemma 4 is used |
 | | 14 spoken requests | Sarvam 105B: 8 |
 | Why are numbers read in Hindi? | One sentence with three language settings | The voice setting decides. Every sentence now has its own language |
-| Which voices work? | Six | All six |
+| Which voices work? | All 238 for the seven languages, those for Hindi and English with a line in each | All of them. 409 of 429 lines came back word for word. How they sound was not judged |
 | Can it be stopped from saying "full stop"? | Ten sentences with dots in them | It never said it. The cause is still unknown |
 
 ## Simulated developers
@@ -591,38 +591,48 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 | Delete the changes in the config file. | with work, nothing done to the thread itself | as expected | ok |
 | What did it do last? | nothing done to the thread itself | as expected | ok |
 
-### Orders and answers in Hindi, English and a mix
+### Orders and answers in Hindi, Tamil, English and a mix
 
 | Said | Should happen | Happened | |
 | --- | --- | --- | --- |
-| blog project में एक नया thread खोलो और RSS feed add करो | kind: new task, project: blog | as expected | ok |
 | login page पे Google sign in add करो | kind: new task | as expected | ok |
-| Also run the linter when you're done. | kind: follow up | as expected | ok |
-| नहीं ऐसे नहीं, timeout मत बढ़ाओ, mock clock use करो | kind: redirect | as expected | ok |
+| blog project में एक नया thread खोलो और RSS feed add करो | kind: new task, project: blog | as expected | ok |
 | dark mode वाले में mobile भी check कर लेना | kind: follow up, thread: Add dark mode | as expected | ok |
 | OpenCode में README update करने का task शुरू करो | kind: new task, agent: opencode | as expected | ok |
+| नहीं ऐसे नहीं, timeout मत बढ़ाओ, mock clock use करो | kind: redirect | as expected | ok |
+| Also run the linter when you're done. | kind: follow up | as expected | ok |
 | search वाला रोक दो | kind: stop, thread: Speed up search API | as expected | ok |
+| Stop. | kind: stop, all: false | as expected | ok |
 | dark mode का क्या हुआ? | kind: status, thread: Add dark mode | as expected | ok |
 | सब कैसा चल रहा है? | kind: status | as expected | ok |
 | सब रोक दो | kind: stop, all: true | as expected | ok |
-| Stop. | kind: stop, all: false | as expected | ok |
 | फिर से बोलो | kind: repeat | as expected | ok |
+| नहीं, मत करो | kind: approval, allow: no | as expected | ok |
+| रुको, इससे क्या delete होगा? | allow: unclear | as expected | ok |
+| नहीं, build folder मत हटाओ, सिर्फ dist साफ करो | kind: redirect | as expected | ok |
 | mummy, पाँच minute में आता हूँ | kind: talk, to: false | as expected | ok |
 | हाँ कर दो | kind: approval, allow: yes | as expected | ok |
-| रुको, इससे क्या delete होगा? | allow: unclear | as expected | ok |
-| नहीं, मत करो | kind: approval, allow: no | as expected | ok |
 | हाँ और उसके बाद tests भी चला देना | allow: yes | as expected | ok |
-| नहीं, build folder मत हटाओ, सिर्फ dist साफ करो | kind: redirect | as expected | ok |
 | okay, one और two add करो | kind: answer, picked: Google OAuth + Phone OTP | as expected | ok |
-| dark mode हो गया क्या? | allow: unclear | as expected | ok |
-| दूसरा वाला | kind: answer, picked: SQLite | as expected | ok |
-| बस Google | kind: answer, picked: Google OAuth | as expected | ok |
 | सारे | kind: answer, picked: Google OAuth + Phone OTP + Email Link | as expected | ok |
+| दूसरा वाला | kind: answer, picked: SQLite | as expected | ok |
 | passkey use करो | kind: answer, picked: none, own: true | as expected | ok |
+| dark mode हो गया क्या? | allow: unclear | as expected | ok |
+| बस Google | kind: answer, picked: Google OAuth | as expected | ok |
 | एक test भी लिख दो इसके लिए | kind: follow up | as expected | ok |
 | कौन सा better है? | picked: none | as expected | ok |
 | header में एक settings button लगाओ | kind: new task, allow: unclear | as expected | ok |
 | एक login page add करो। पहले मुझसे पूछो कि कौन से login options चाहिए: Google, phone OTP, या email link। | kind: new task, allow: unclear | as expected | ok |
+| Login page-ல Google sign in add பண்ணு | kind: new task | as expected | ok |
+| OpenCode-ல README update பண்ற task ஆரம்பி | kind: new task, agent: opencode | as expected | ok |
+| One-உம் two-உம் add பண்ணு | kind: answer, picked: Google OAuth + Phone OTP | as expected | ok |
+| இல்ல, அப்படி வேண்டாம், mock clock use பண்ணு | kind: redirect | as expected | ok |
+| ஆமா, பண்ணு | kind: approval, allow: yes | as expected | ok |
+| நிறுத்து | kind: stop, all: false | as expected | ok |
+| வேண்டாம், பண்ணாத | kind: approval, allow: no | as expected | ok |
+| அதுக்கு அப்புறம் linter-உம் run பண்ணு | kind: follow up | as expected | ok |
+| எல்லாத்தையும் நிறுத்து | kind: stop, all: true | as expected | ok |
+| Dark mode எப்படி போகுது? | kind: status, thread: Add dark mode | as expected | ok |
 
 ### Finding old threads among 53
 
@@ -838,7 +848,7 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - the silence before the first word is left out, and hushing forgets
 - how far into the full text the voice is
 
-**rightu** (110)
+**rightu** (132)
 
 - threads before connection(true) are never announced, waiting thread still shows as card
 - running -> finished announced once, running -> stopped not announced, duplicate finished ignored
@@ -909,6 +919,9 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - an old thread is still offered when its name or project is said
 - every sentence is spoken in its own language, so numbers are too
 - a new voice is used at once and can be heard
+- 69b. going through voices does not wait for the one before, but news is not cut off
+- 69c. a voice for another language is heard in that language, and used when it is spoken
+- 69d. trying voices does not become part of the conversation, and rushing past them asks for one only
 - only names that sound like something said are offered to the writer
 - 'open a new thread' opens one and sends nothing, and the next words go to it
 - the home folder is never swapped for the current project
@@ -943,6 +956,25 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - 'allow it' counts for the one request that waits, also after other news
 - a plain 'yeah' after other news gets a short question, and not the whole request again
 - a request that was never read out is still read out first, whatever is said
+- 99b. a yes, no or 'allow it' with the key counts while the request is still being read out
+- 99c. cutting in with a yes to something that can't be undone gets one short question
+- 99d. a request that was cut off is not read out again: a tap keeps it quiet, other talk gets a short reminder
+- 99e. a yes in the first moment of a request does not count, it may be meant for the one before
+- 99f. cutting in never allows another request than the one that is meant
+- 99g. a question, talk in the room, or its own voice does not allow anything
+- 99h. silence while the sound is late does not count as heard
+- 99i. 'always' needs its own yes, and is forgotten when that does not come
+- 99j. the thread's next request is still read out, and a short question is never followed by the long one
+- 99k. a request that waited while somebody talked was not heard
+- 99l. words about a permission are not a yes, and a name that is not known is asked about
+- 99m. after 'are you sure', 'once' is once, and a quick answer does not bring back the long text
+- 99n. the Allow button in the middle of a request only says that it is allowed
+- 99o. news goes on after somebody talked while the sound was arriving
+- 99p. its own question in Hindi is not a yes, and the user's answer is
+- 99q. a remark with 'allow' or 'always' in it is not a yes
+- 99r. 'yes' to 'do you mean this one or that one' allows neither
+- 99s. the Allow button for a request that is gone does not lose the next one
+- 99t. once cut off, a request is never read out in full again
 - 'change the model' without a name is asked about, and nothing is sent
 - a recording of its own voice is ignored
 - the answer to a question may be one of the names in it
@@ -992,6 +1024,13 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - a connection that closes is tried once more, and then it is said
 - hushed while it tries again, it stays quiet
 
+**voices** (4)
+
+- every language has voices, and the one it starts with is among them
+- the names are put together the way Sarvam writes them, each one once
+- the list to choose from has every voice once, with Sarvam's picks first
+- Hindi and English share a voice, the others don't
+
 **window** (8)
 
 - height: rounded, kept in range, and not a number is refused
@@ -1003,7 +1042,7 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - with no screens it stays put
 - growing at the bottom after a drag moves up, and shrinking goes back
 
-**words** (15)
+**words** (16)
 
 - its name is left out, but only when something follows
 - only asking for a thread counts as a new thread
@@ -1020,3 +1059,4 @@ Claude Opus checked the work three times on 26 December. Everything below was wo
 - asking for another model, and where a model comes from
 - a clear 'allow it' is noticed, and commands that can't be undone
 - asking which models there are is no order
+- only a plain yes is one

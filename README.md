@@ -22,15 +22,15 @@ While it hears you, the bubble turns to the right, shuts one eye, and sound wave
 
 | You say | What happens |
 | --- | --- |
-| "Login page पे Google sign in add करो" | Starts a new thread with a clear written instruction |
-| "OpenCode में README update करने का task शुरू करो" | Starts it in the app you named |
-| "One और two add करो" | Answers the agent's question |
-| "हाँ, कर दो" / "नहीं, मत करो" | Allows or refuses what the agent wants to do |
+| "Login page-ல Google sign in add பண்ணு" | Starts a new thread with a clear written instruction |
+| "OpenCode-ல README update பண்ற task ஆரம்பி" | Starts it in the app you named |
+| "One-உம் two-உம் add பண்ணு" | Answers the agent's question |
+| "ஆமா, பண்ணு" / "வேண்டாம், பண்ணாத" | Allows or refuses what the agent wants to do |
 | "Allow always" | The agent won't ask about this kind of command again |
-| "नहीं ऐसे नहीं, mock clock use करो" | Stops and starts again with the new plan |
-| "उसके बाद linter भी चला देना" | Adds to the same thread |
-| "रुको" / "सब रोक दो" | Stops one thread, or all of them |
-| "Dark mode का क्या हुआ?" | Tells you how it is going |
+| "இல்ல, அப்படி வேண்டாம், mock clock use பண்ணு" | Stops and starts again with the new plan |
+| "அதுக்கு அப்புறம் linter-உம் run பண்ணு" | Adds to the same thread |
+| "நிறுத்து" / "எல்லாத்தையும் நிறுத்து" | Stops one thread, or all of them |
+| "Dark mode எப்படி போகுது?" | Tells you how it is going |
 | "Which port is the vicious server on?" | Looks in that project's thread, and asks the thread if the answer isn't there |
 | "Add tests in the shop, and update the README in the blog" | Sends each part to the right place |
 
