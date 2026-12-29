@@ -41,6 +41,10 @@
       {
         "from": "bin",
         "to": "bin"
+      },
+      {
+        "from": "assets/licenses",
+        "to": "licenses"
       }
     ],
     "icon": "assets/icon.png",
@@ -56,19 +60,28 @@
     },
     "mac": {
       "target": [
-        "zip"
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
       ],
       "category": "public.app-category.developer-tools",
       "extendInfo": {
         "NSMicrophoneUsageDescription": "Rightu listens all the time, or only when you use the talk key. Sound is sent to Sarvam only while someone is talking.",
         "LSUIElement": true
-      }
+      },
+      "identity": "-",
+      "hardenedRuntime": false
     },
     "win": {
       "target": [
         "zip"
       ]
-    }
+    },
+    "artifactName": "Rightu-${os}-${arch}.${ext}"
   },
   "desktopName": "rightu.desktop",
   "author": "Rightu"

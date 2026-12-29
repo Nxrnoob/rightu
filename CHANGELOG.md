@@ -2,6 +2,10 @@
 
 ## 29 December 2026
 
+### Downloads
+
+- Packages for Mac (Apple silicon and Intel), Windows and Linux. Each one is started once in the build, except the one for Intel.
+
 ### The first start
 
 - Four short steps: the Sarvam key, your apps, when Rightu listens, and one permission to practice with. The agent in the practice is pretend, and nothing on the computer is touched.

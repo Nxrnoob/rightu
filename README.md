@@ -55,9 +55,11 @@ You hear two short notes: going up for on, going down for off. The talk key also
 
 Both keys can be changed in the settings, or left empty. On a Mac you can write them with signs or in words, like `⌥ ⌘ K` or `cmd option k`. On Sway they are empty at first, and are written like `Mod4+z`. There, you hold the talk key while you speak. For other tools there is `bin/rightu.mjs mic toggle` and `bin/rightu.mjs talk toggle`.
 
-## Run it
+## Get it
 
-Needs Node 22.18 or newer and a [Sarvam API key](https://indus.sarvam.ai).
+[Download Rightu](https://github.com/Nxrnoob/rightu/releases/latest) for Mac, Windows or Linux. You need a [Sarvam API key](https://indus.sarvam.ai).
+
+Or run it from source, with Node 22.18 or newer:
 
 ```bash
 git clone https://github.com/Nxrnoob/rightu.git
@@ -126,6 +128,7 @@ npm test        # no network needed
 node build.mjs && node test/app/mac.mjs   # the real app on a Mac, with a pretend microphone
 node test/app/bubbles.mjs   # the real app with pretend sessions, used with the mouse
 node test/app/welcome.mjs   # the first start and the introduction
+npm run pack && node test/app/packed.mjs   # the packaged app
 ```
 
 `test/live` runs against Sarvam (its voice tests need `ffmpeg`) and against separate copies of T3 Code and OpenCode. `test/sim` lets small models play developers who talk to Rightu and then judge it. The first timings are in [sarvam-tests](sarvam-tests/README.md).
