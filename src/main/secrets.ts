@@ -11,6 +11,7 @@ export class Secrets {
   #file: string;
   #saved: Partial<Record<SecretName, string>> = {};
   #open = new Map<SecretName, string>();
+  #writing: Promise<void> = Promise.resolve();
 
   private constructor(file: string) {
     this.#file = file;
@@ -49,8 +50,12 @@ export class Secrets {
       .then((can) => (can ? safeStorage.encryptStringAsync(value) : null))
       .catch(() => null);
     this.#saved[name] = locked ? `locked:${locked.toString("base64")}` : `plain:${value}`;
-    const fresh = `${this.#file}.new`;
-    await writeFile(fresh, JSON.stringify(this.#saved), { mode: 0o600 });
-    await rename(fresh, this.#file);
+    // One after the other, because the key and a token can be ready in the same moment.
+    const write = async () => {
+      const fresh = `${this.#file}.new`;
+      await writeFile(fresh, JSON.stringify(this.#saved), { mode: 0o600 });
+      await rename(fresh, this.#file);
+    };
+    await (this.#writing = this.#writing.catch(() => {}).then(write));
   }
 }

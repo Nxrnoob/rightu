@@ -527,8 +527,12 @@ function listenToWidget(): void {
     t3Connecting = true;
     send("setup", setup());
     issueT3Token(config.t3code.home)
-      .then((token) => secrets.set("t3code", token))
-      .then(() => ((t3Connecting = false), connected()))
+      .then((token) => {
+        // Like the Sarvam key, it is used at once, and doesn't wait for the keychain.
+        secrets.set("t3code", token).catch((error: Error) => console.log(`T3 Code's token not saved: ${error.message}`));
+        t3Connecting = false;
+        connected();
+      })
       .catch((error: Error) => (console.log(error.message), (t3Connecting = false), (t3Problem = error.message), send("setup", setup())));
   });
 }

@@ -22,7 +22,7 @@ writeFileSync(
   const win = () => electron.BrowserWindow.getAllWindows()[0];
   electron.shell.openExternal = async (url) => void opened.push(url);
   const opened = [];
-  electron.safeStorage.isEncryptionAvailable = () => false; // Nothing is saved in the keychain.
+  electron.safeStorage.isAsyncEncryptionAvailable = () => new Promise(() => {}); // The keychain asks the user something, and nobody answers.
   // Sarvam accepts every key here, and answers nothing else.
   globalThis.fetch = async (url) => (String(url).endsWith("/systemone") ? Response.json({ answers: { ok: { type: "noul", noul: 1 } } }) : new Response("{}", { status: 500 }));
   const mouse = (type, x, y, more) => { const at = win().getBounds(); win().webContents.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), globalX: Math.round(at.x + x), globalY: Math.round(at.y + y), button: "left", clickCount: 1, ...more }); };
